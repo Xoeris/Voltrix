@@ -1,0 +1,9 @@
+[Unit]
+Description=Portal service (Voltrix file chooser, uses Filewave)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.voltrix
+ExecStart=/usr/local/bin/voltrix-portal

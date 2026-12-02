@@ -1,0 +1,63 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Voltrix.Terminal.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <!-- Draw menus, drop-downs and flyouts inside the window instead of as separate xdg_popup surfaces: the Voltrix
+         compositor's popup path (grab/positioning on framed windows) made them fail to appear. -->
+    <Style Selector="Popup">
+      <Setter Property="ShouldUseOverlayLayer" Value="True" />
+    </Style>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#FFC94A" />
+        <ColorPaletteResources x:Key="Light" Accent="#FFC94A" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <Style Selector="Border.tab">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="12,0,6,0" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="MinWidth" Value="110" />
+      <Setter Property="MaxWidth" Value="220" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.tab:pointerover">
+      <Setter Property="Background" Value="{DynamicResource XcuTabHoverBrush}" />
+    </Style>
+    <Style Selector="Border.tab.active">
+      <Setter Property="Background" Value="{DynamicResource XcuTabActiveBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.tab.pinned">
+      <Setter Property="MinWidth" Value="60" />
+      <Setter Property="MaxWidth" Value="110" />
+      <Setter Property="Padding" Value="10,0,10,0" />
+      <Setter Property="Background" Value="#28FFC94A" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Border.tab.pinned.active">
+      <Setter Property="Background" Value="#42FFC94A" />
+    </Style>
+    <Style Selector="Button.chrome">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource XcuChromeFgBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector="Button.chrome:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource XcuChromeHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+  </Application.Styles>
+</Application>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <path fill="#fff" d="M40,108a72,72 0 1,1 144,0a72,72 0 1,1 -144,0ZM80,92a10,10 0 1,0 20,0a10,10 0 1,0 -20,0ZM124,92a10,10 0 1,0 20,0a10,10 0 1,0 -20,0ZM86,138L112,148L138,138L148,120L76,120Z"/>
+  <path fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".6" d="M28,230L72,206L108,222L160,178L218,200"/>
+  <path fill="#fff" opacity=".6" d="M210,200a12,12 0 1,1 24,0a12,12 0 1,1 -24,0Z"/>
+</svg>

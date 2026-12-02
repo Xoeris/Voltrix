@@ -1,0 +1,668 @@
+#!/usr/bin/env python3
+"""Voltrix compositor supervisor supporting standby staging, seamless handoff, and stale-session cleanup."""
+
+from __future__ import annotations
+
+import json
+import re
+import os
+import select
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+COMPOSITOR_BIN = "/usr/local/bin/voltrix-compositor"
+
+PROTECTED_PROCESS_NAMES = frozenset({
+    "voltrix-compositor",
+    "voltrix-supervisor",
+    "voltrix-recovery-hotkey",
+    "voltrix-ariasphere",
+    "Voltrix.LockScreen",
+    "Voltrix.Session",
+    "pipewire",
+    "pipewire-pulse",
+    "wireplumber",
+    "dbus-daemon",
+    "dbus-broker",
+    "systemd",
+    "login",
+    "seatd",
+})
+
+
+def runtime_dir() -> Path:
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    if base:
+        return Path(base)
+    return Path(f"/run/user/{os.getuid()}")
+
+
+def _read_stat_ppid_state(proc_root: Path, pid: int) -> tuple[int, str] | None:
+    try:
+        stat = (proc_root / str(pid) / "stat").read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return None
+    close = stat.rfind(")")
+    if close < 0 or close + 2 >= len(stat):
+        return None
+    parts = stat[close + 2 :].split()
+    if len(parts) < 2:
+        return None
+    try:
+        return int(parts[1]), parts[0]
+    except ValueError:
+        return None
+
+
+def _read_exe_basename(proc_root: Path, pid: int) -> str:
+    try:
+        target = os.readlink(proc_root / str(pid) / "exe")
+    except OSError:
+        return ""
+    if target.endswith(" (deleted)"):
+        target = target[: -len(" (deleted)")]
+    return os.path.basename(target)
+
+
+def _read_comm(proc_root: Path, pid: int) -> str:
+    try:
+        return (proc_root / str(pid) / "comm").read_text(encoding="utf-8", errors="ignore").strip()
+    except OSError:
+        return ""
+
+
+def _read_frame_asset_dir(proc_root: Path, pid: int) -> str:
+    try:
+        raw = (proc_root / str(pid) / "environ").read_bytes()
+    except OSError:
+        return ""
+    prefix = b"VOLTRIX_FRAME_ASSET_DIR="
+    for entry in raw.split(b"\0"):
+        if entry.startswith(prefix):
+            return entry[len(prefix) :].decode("utf-8", errors="ignore").strip()
+    return ""
+
+
+def _is_systemd_service_cgroup(proc_root: Path, pid: int) -> bool:
+    """Never kill long-lived systemd user/system services (ariasphere, pipewire, etc.)."""
+    try:
+        cg = (proc_root / str(pid) / "cgroup").read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return False
+    for line in cg.splitlines():
+        path = line.rsplit(":", 1)[-1].strip()
+        if path.endswith(".service"):
+            return True
+    return False
+
+
+def _owned_by_current_uid(proc_root: Path, pid: int, uid: int) -> bool:
+    try:
+        return (proc_root / str(pid)).stat().st_uid == uid
+    except OSError:
+        return False
+
+
+def _process_alive(proc_root: Path, pid: int) -> bool:
+    info = _read_stat_ppid_state(proc_root, pid)
+    return info is not None and info[1] != "Z"
+
+
+def live_compositor_pids(
+    extra: set[int] | None = None,
+    *,
+    proc_root: Path = Path("/proc"),
+    uid: int | None = None,
+) -> set[int]:
+    my_uid = os.getuid() if uid is None else uid
+    live = set(extra or ())
+    try:
+        entries = list(proc_root.iterdir())
+    except OSError:
+        return live
+    for entry in entries:
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        if pid <= 1 or not _owned_by_current_uid(proc_root, pid, my_uid):
+            continue
+        if not _process_alive(proc_root, pid):
+            continue
+        if _read_exe_basename(proc_root, pid) == "voltrix-compositor":
+            live.add(pid)
+    return live
+
+
+def _build_process_maps(proc_root: Path) -> tuple[dict[int, int], dict[int, list[int]]]:
+    parents: dict[int, int] = {}
+    children: dict[int, list[int]] = {}
+    try:
+        entries = list(proc_root.iterdir())
+    except OSError:
+        return parents, children
+    for entry in entries:
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        info = _read_stat_ppid_state(proc_root, pid)
+        if info is None or info[1] == "Z":
+            continue
+        ppid = info[0]
+        parents[pid] = ppid
+        children.setdefault(ppid, []).append(pid)
+    return parents, children
+
+
+def _ancestors(pid: int, parents: dict[int, int]) -> set[int]:
+    out: set[int] = set()
+    cur = pid
+    for _ in range(64):
+        ppid = parents.get(cur, 0)
+        if ppid <= 1 or ppid in out:
+            break
+        out.add(ppid)
+        cur = ppid
+    return out
+
+
+def _descendants_and_self(root: int, children: dict[int, list[int]]) -> list[int]:
+    result: list[int] = []
+    seen: set[int] = set()
+    stack = [root]
+    while stack:
+        pid = stack.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        result.append(pid)
+        stack.extend(children.get(pid, ()))
+    return result
+
+
+def collect_stale_session_pids(
+    runtime: Path,
+    keep_compositors: set[int] | None = None,
+    *,
+    proc_root: Path = Path("/proc"),
+    uid: int | None = None,
+    self_pid: int | None = None,
+) -> tuple[set[int], set[int]]:
+    """Return (stale_pids_to_reap, live_compositor_pids).
+
+    Any user process whose VOLTRIX_FRAME_ASSET_DIR points to `<runtime>/voltrix-frame-<cid>`
+    where `<cid>` is no longer a live `voltrix-compositor` is an unreachable ghost left behind
+    after `vlt restart` or a previous session exit.
+    """
+    my_uid = os.getuid() if uid is None else uid
+    my_pid = os.getpid() if self_pid is None else self_pid
+    live = live_compositor_pids(keep_compositors, proc_root=proc_root, uid=my_uid)
+    parents, children = _build_process_maps(proc_root)
+
+    protected: set[int] = {1, my_pid} | _ancestors(my_pid, parents) | live
+    for cid in list(live):
+        protected |= _ancestors(cid, parents)
+        protected.update(_descendants_and_self(cid, children))
+
+    for pid in parents:
+        if pid <= 1 or pid in protected:
+            continue
+        if _read_exe_basename(proc_root, pid) in PROTECTED_PROCESS_NAMES or _read_comm(proc_root, pid) in PROTECTED_PROCESS_NAMES:
+            protected.add(pid)
+        elif _is_systemd_service_cgroup(proc_root, pid):
+            protected.add(pid)
+
+    frame_prefix = str(runtime / "voltrix-frame-")
+    roots: set[int] = set()
+    for pid in parents:
+        if pid <= 1 or pid in protected or not _owned_by_current_uid(proc_root, pid, my_uid):
+            continue
+        fad = _read_frame_asset_dir(proc_root, pid)
+        if not fad.startswith(frame_prefix):
+            continue
+        suffix = fad[len(frame_prefix) :].split("/", 1)[0]
+        if not suffix.isdigit():
+            continue
+        cid = int(suffix)
+        if cid in live:
+            continue
+        roots.add(pid)
+
+    targets: set[int] = set()
+    for root in roots:
+        tree = _descendants_and_self(root, children)
+        if any(p in protected for p in tree):
+            continue
+        for p in tree:
+            if p > 1 and p not in protected and _owned_by_current_uid(proc_root, p, my_uid):
+                targets.add(p)
+
+    return targets, live
+
+
+def cleanup_stale_frame_dirs(runtime: Path, live_compositors: set[int]) -> int:
+    removed = 0
+    try:
+        entries = list(runtime.iterdir())
+    except OSError:
+        return 0
+    for entry in entries:
+        if not entry.name.startswith("voltrix-frame-") or not entry.is_dir():
+            continue
+        suffix = entry.name[len("voltrix-frame-") :]
+        if not suffix.isdigit():
+            continue
+        if int(suffix) in live_compositors:
+            continue
+        try:
+            shutil.rmtree(entry, ignore_errors=True)
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def reap_stale_sessions(
+    runtime: Path,
+    keep_compositors: set[int] | None = None,
+    *,
+    wait_for_pid: int | None = None,
+    wait_timeout: float = 4.0,
+    term_timeout: float = 2.0,
+    proc_root: Path = Path("/proc"),
+) -> int:
+    """Terminate orphaned processes from dead Voltrix compositor sessions and remove stale frame dirs."""
+    if wait_for_pid is not None and wait_for_pid > 1:
+        deadline = time.monotonic() + wait_timeout
+        while time.monotonic() < deadline and _process_alive(proc_root, wait_for_pid):
+            time.sleep(0.1)
+
+    targets, live = collect_stale_session_pids(runtime, keep_compositors, proc_root=proc_root)
+    if targets:
+        for pid in targets:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+        deadline = time.monotonic() + term_timeout
+        while time.monotonic() < deadline:
+            remaining = [pid for pid in targets if _process_alive(proc_root, pid)]
+            if not remaining:
+                break
+            time.sleep(0.1)
+        for pid in targets:
+            if _process_alive(proc_root, pid):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
+
+    cleanup_stale_frame_dirs(runtime, live)
+    return len(targets)
+
+
+def display_clients_from_ss(ss_text: str, owner_pids: set[int]) -> set[int]:
+    """Pids connected to a Wayland or X11 socket that one of `owner_pids` listens on (`ss -xanp` output)."""
+    pids_of: dict[str, set[int]] = {}
+    peer_of: dict[str, str] = {}
+    path_of: dict[str, str] = {}
+    listening: set[str] = set()
+    for line in ss_text.splitlines():
+        fields = line.split()
+        if len(fields) < 8 or fields[0] != "u_str":
+            continue
+        local, inode, peer = fields[4], fields[5], fields[7]
+        pids = {int(pid) for pid in re.findall(r"pid=(\d+)", line)}
+        pids_of[inode] = pids
+        if fields[1] == "LISTEN":
+            if pids & owner_pids and ("wayland-" in local or "X11-unix" in local):
+                listening.add(local)
+        else:
+            peer_of[inode], path_of[inode] = peer, local
+    clients: set[int] = set()
+    for inode, path in path_of.items():
+        if path in listening and pids_of.get(inode, set()) & owner_pids:
+            clients |= pids_of.get(peer_of[inode], set())
+    return clients - owner_pids
+
+
+def blocking_apps(compositor_pid: int, ss_text: str, *, proc_root: Path = Path("/proc")) -> list[str]:
+    """Apps that would close if this compositor retired: its display clients, minus its own children (shell, Xwayland,
+    lock screen, which the next compositor starts again) and systemd services (portals), which come back."""
+    _, children = _build_process_maps(proc_root)
+    own = {compositor_pid, *children.get(compositor_pid, [])}
+    clients = display_clients_from_ss(ss_text, own)
+    def name(pid: int) -> str:
+        exe = _read_exe_basename(proc_root, pid)
+        # Some tools install as a bare version file (Claude Code: ".../versions/2.1.331"); the process name reads better.
+        return exe if any(ch.isalpha() for ch in exe) else (_read_comm(proc_root, pid) or exe or str(pid))
+    # Session furniture the new compositor's shell starts again (the animated wallpaper player), not an app.
+    restarted_by_session = {"mpvpaper"}
+    return sorted({name(pid) for pid in clients
+                   if not _is_systemd_service_cgroup(proc_root, pid) and name(pid) not in restarted_by_session})
+
+
+def _reply(conn: socket.socket, payload: bytes) -> None:
+    """A client that hung up before reading its answer must not take the whole session down (EPIPE in the main loop)."""
+    try:
+        conn.sendall(payload)
+    except OSError:
+        pass
+
+
+def send_compositor(sock_path: Path, payload: bytes, timeout: float = 5.0) -> bytes:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(timeout)
+        client.connect(str(sock_path))
+        client.sendall(payload)
+        return client.recv(16)
+
+
+def wait_for_standby(sock_path: Path, proc: subprocess.Popen[bytes], timeout: float = 10.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            return False
+        if sock_path.exists():
+            try:
+                if send_compositor(sock_path, b"ping", timeout=0.5) in (b"S", b"A"):
+                    return True
+            except OSError:
+                pass
+        time.sleep(0.05)
+    return False
+
+
+def retire_proc(
+    proc: subprocess.Popen[bytes],
+    sock_path: Path,
+    *,
+    runtime: Path | None = None,
+    keep_compositors: set[int] | None = None,
+) -> None:
+    try:
+        if sock_path.exists():
+            send_compositor(sock_path, b"retire", timeout=1.5)
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=3.0)
+    except subprocess.TimeoutExpired:
+        proc.terminate()
+        try:
+            proc.wait(timeout=1.5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    try:
+        sock_path.unlink(missing_ok=True)
+    except OSError:
+        pass
+    if runtime is not None:
+        reap_stale_sessions(runtime, keep_compositors)
+
+
+class Supervisor:
+    def __init__(self) -> None:
+        self.runtime = runtime_dir()
+        self.supervisor_sock = self.runtime / "voltrix-supervisor.sock"
+        self.active_link = self.runtime / "voltrix-lock-active.sock"
+        self.generation = 0
+        self.active_proc: subprocess.Popen[bytes] | None = None
+        self.active_sock: Path | None = None
+        self.standby_proc: subprocess.Popen[bytes] | None = None
+        self.standby_sock: Path | None = None
+        self.switching = False
+        self.stopping = False
+        # Set by `vlt restart` while apps are open: switch to the staged compositor the moment none would be closed.
+        self.pending_switch = False
+        self._next_pending_check = 0.0
+
+    def _next_sock(self) -> Path:
+        self.generation += 1
+        return self.runtime / f"voltrix-compositor-{self.generation}.sock"
+
+    def _spawn(self, standby: bool) -> tuple[subprocess.Popen[bytes], Path]:
+        sock_path = self._next_sock()
+        sock_path.unlink(missing_ok=True)
+        env = os.environ.copy()
+        env["VOLTRIX_COMPOSITOR_CONTROL_SOCK"] = str(sock_path)
+        cmd = [COMPOSITOR_BIN, "--session"]
+        if standby:
+            cmd.append("--standby")
+        proc = subprocess.Popen(cmd, env=env)
+        return proc, sock_path
+
+    def _update_active_link(self, sock_path: Path) -> None:
+        tmp = self.runtime / f"voltrix-lock-active.{os.getpid()}.tmp"
+        try:
+            tmp.unlink(missing_ok=True)
+            os.symlink(str(sock_path), str(tmp))
+            os.replace(str(tmp), str(self.active_link))
+        except OSError:
+            tmp.unlink(missing_ok=True)
+
+    def _keep_set(self) -> set[int]:
+        keep: set[int] = set()
+        if self.active_proc is not None and self.active_proc.poll() is None:
+            keep.add(self.active_proc.pid)
+        if self.standby_proc is not None and self.standby_proc.poll() is None:
+            keep.add(self.standby_proc.pid)
+        return keep
+
+    def start_initial(self) -> None:
+        self.active_proc, self.active_sock = self._spawn(standby=False)
+        self._update_active_link(self.active_sock)
+        threading.Thread(
+            target=reap_stale_sessions,
+            args=(self.runtime, self._keep_set()),
+            daemon=True,
+        ).start()
+
+    def stage_standby(self) -> bool:
+        if self.standby_proc is not None and self.standby_sock is not None:
+            if self.standby_proc.poll() is None:
+                retire_proc(self.standby_proc, self.standby_sock)
+            self.standby_proc = None
+            self.standby_sock = None
+        proc, sock_path = self._spawn(standby=True)
+        if not wait_for_standby(sock_path, proc, timeout=10.0):
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+            sock_path.unlink(missing_ok=True)
+            return False
+        self.standby_proc = proc
+        self.standby_sock = sock_path
+        return True
+
+    def active_outdated(self) -> bool:
+        """The running compositor's binary was replaced by Install.sh (the kernel marks the old inode deleted)."""
+        if self.active_proc is None or self.active_proc.poll() is not None:
+            return False
+        try:
+            return os.readlink(f"/proc/{self.active_proc.pid}/exe").endswith(" (deleted)")
+        except OSError:
+            return False
+
+    def current_blockers(self) -> list[str]:
+        if self.active_proc is None:
+            return []
+        try:
+            ss_text = subprocess.run(["ss", "-xanp"], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ["(could not list display clients)"]  # unknown: never risk closing apps
+        return blocking_apps(self.active_proc.pid, ss_text)
+
+    def switch_when_free(self) -> dict[str, object]:
+        """Seamless switch: only when no app would be closed; otherwise wait for that moment."""
+        if not self.active_outdated():
+            self.pending_switch = False
+            return {"state": "current"}
+        blockers = self.current_blockers()
+        if not blockers and self.switch_to_standby(reap=False):
+            self.pending_switch = False
+            return {"state": "switched"}
+        self.pending_switch = True
+        return {"state": "pending", "apps": blockers}
+
+    def _check_pending_switch(self) -> None:
+        now = time.monotonic()
+        if not self.pending_switch or self.switching or now < self._next_pending_check:
+            return
+        self._next_pending_check = now + 2.0
+        if self.switch_when_free()["state"] == "switched":
+            print("voltrix-supervisor: the last app closed; switched to the updated compositor", file=sys.stderr, flush=True)
+
+    def switch_to_standby(self, reap: bool = True) -> bool:
+        if self.active_proc is None or self.active_sock is None:
+            return False
+        if self.standby_proc is None or self.standby_sock is None or self.standby_proc.poll() is not None:
+            if not self.stage_standby():
+                return False
+        assert self.standby_proc is not None and self.standby_sock is not None
+
+        self.switching = True
+        try:
+            try:
+                if send_compositor(self.active_sock, b"enter-standby", timeout=5.0) != b"1":
+                    return False
+            except OSError:
+                return False
+
+            activated = False
+            try:
+                activated = send_compositor(self.standby_sock, b"activate", timeout=8.0) == b"1"
+            except OSError:
+                activated = False
+
+            if not activated:
+                try:
+                    send_compositor(self.active_sock, b"resume-standby", timeout=5.0)
+                except OSError:
+                    pass
+                retire_proc(self.standby_proc, self.standby_sock)
+                self.standby_proc = None
+                self.standby_sock = None
+                return False
+
+            old_proc, old_sock = self.active_proc, self.active_sock
+            self.active_proc, self.active_sock = self.standby_proc, self.standby_sock
+            self.standby_proc, self.standby_sock = None, None
+            self._update_active_link(self.active_sock)
+
+            threading.Thread(
+                target=retire_proc,
+                args=(old_proc, old_sock),
+                # The seamless switch keeps everything the user started; the orphan reaper is for `vlt restart`.
+                kwargs={"runtime": self.runtime if reap else None, "keep_compositors": self._keep_set()},
+                daemon=True,
+            ).start()
+            return True
+        finally:
+            self.switching = False
+
+    def cleanup(self) -> None:
+        self.stopping = True
+        for proc, sock_path in ((self.standby_proc, self.standby_sock), (self.active_proc, self.active_sock)):
+            if proc is not None and proc.poll() is None:
+                if sock_path is not None:
+                    retire_proc(proc, sock_path)
+                else:
+                    proc.terminate()
+        self.supervisor_sock.unlink(missing_ok=True)
+        self.active_link.unlink(missing_ok=True)
+
+    def run(self) -> int:
+        self.supervisor_sock.unlink(missing_ok=True)
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        server.bind(str(self.supervisor_sock))
+        os.chmod(self.supervisor_sock, 0o600)
+        server.listen(8)
+        server.setblocking(False)
+
+        def _handle_sig(_signum: int, _frame: object) -> None:
+            self.stopping = True
+
+        signal.signal(signal.SIGTERM, _handle_sig)
+        signal.signal(signal.SIGINT, _handle_sig)
+
+        self.start_initial()
+        exit_code = 0
+        try:
+            while not self.stopping:
+                if self.active_proc is not None and not self.switching:
+                    rc = self.active_proc.poll()
+                    if rc is not None:
+                        exit_code = rc
+                        break
+                self._check_pending_switch()
+                readable, _, _ = select.select([server], [], [], 0.25)
+                if server not in readable:
+                    continue
+                try:
+                    conn, _ = server.accept()
+                except OSError:
+                    continue
+                with conn:
+                    conn.settimeout(2.0)
+                    try:
+                        cmd = conn.recv(128).strip()
+                    except OSError:
+                        continue
+                    if cmd == b"stage-standby":
+                        ok = self.stage_standby()
+                        _reply(conn, b"1" if ok else b"0")
+                    elif cmd == b"switch":
+                        ok = self.switch_to_standby()
+                        _reply(conn, b"1" if ok else b"0")
+                    elif cmd == b"switch-when-free":
+                        _reply(conn, json.dumps(self.switch_when_free()).encode("utf-8"))
+                    elif cmd == b"reap-stale":
+                        threading.Thread(
+                            target=reap_stale_sessions,
+                            args=(self.runtime, self._keep_set()),
+                            daemon=True,
+                        ).start()
+                        _reply(conn, b"1")
+                    elif cmd == b"status":
+                        payload = json.dumps({
+                            "active_pid": self.active_proc.pid if self.active_proc else None,
+                            "standby_pid": self.standby_proc.pid if self.standby_proc and self.standby_proc.poll() is None else None,
+                            "active_sock": str(self.active_sock) if self.active_sock else None,
+                            "standby_sock": str(self.standby_sock) if self.standby_sock else None,
+                            "active_outdated": self.active_outdated(),
+                            "pending_switch": self.pending_switch,
+                        }).encode("utf-8")
+                        _reply(conn, payload)
+                    else:
+                        _reply(conn, b"0")
+        finally:
+            server.close()
+            self.cleanup()
+        return exit_code
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if "--reap-stale" in args:
+        wait_pid: int | None = None
+        if "--wait-pid" in args:
+            idx = args.index("--wait-pid")
+            if idx + 1 < len(args) and args[idx + 1].isdigit():
+                wait_pid = int(args[idx + 1])
+        reap_stale_sessions(runtime_dir(), wait_for_pid=wait_pid)
+        return 0
+    return Supervisor().run()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

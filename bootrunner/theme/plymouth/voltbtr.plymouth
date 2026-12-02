@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=VoltBtr
+Description=Voltrix boot logo with a progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/voltbtr
+ScriptFile=/usr/share/plymouth/themes/voltbtr/voltbtr.script

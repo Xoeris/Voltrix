@@ -1,0 +1,7 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Name=Voltrix
+Comment=Voltrix Wayland Desktop
+Exec=/usr/local/bin/voltrix-session-start
+Type=Application
+DesktopNames=Voltrix

@@ -1,0 +1,18 @@
+[Unit]
+Description=Voltrix Ariasphere real-time PipeWire DSP
+After=pipewire.service wireplumber.service
+Wants=pipewire.service wireplumber.service
+PartOf=pipewire.service wireplumber.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/voltrix-ariasphere
+ExecStartPost=/usr/local/bin/voltrix-ariasphere-rt
+Environment="ARIASPHERE_SINK_NAME=ariasphere_sink"
+Environment="ARIASPHERE_SINK_DESCRIPTION=Ariasphere"
+Environment="ARIASPHERE_OUTPUT_NAME=ariasphere_processed_output"
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=default.target

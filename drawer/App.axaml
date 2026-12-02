@@ -1,0 +1,24 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Voltrix.Launcher.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#C7C2FF" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <Style Selector="Button.app-result">
+      <Setter Property="Background" Value="#24242B" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="17" />
+      <Setter Property="Padding" Value="14,11" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.app-result:pointerover">
+      <Setter Property="Background" Value="#303039" />
+      <Setter Property="BorderBrush" Value="#59536F" />
+    </Style>
+  </Application.Styles>
+</Application>

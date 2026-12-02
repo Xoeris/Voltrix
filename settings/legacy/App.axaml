@@ -1,0 +1,588 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             xmlns:dt="using:Avalonia.Markup.Xaml.Templates"
+             xmlns:local="using:Voltrix.Settings"
+             x:Class="Voltrix.Settings.App"
+             RequestedThemeVariant="Dark" xmlns:shared="using:Voltrix.Shared">
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <!-- No system-blue accent: checkboxes, toggles, selections and accent buttons follow the Voltrix yellow -->
+        <ColorPaletteResources x:Key="Dark" Accent="#FFC94A"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <!-- Caption button hover (same as Horizone IDE): subtle light for minimize/maximize, red for close -->
+    <Style Selector="Button#PART_MinimizeButton:pointerover /template/ ContentPresenter, Button#PART_MaximizeButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource IconHoverBackgroundBrush}"/>
+    </Style>
+    <Style Selector="Button#PART_MinimizeButton:pressed /template/ ContentPresenter, Button#PART_MaximizeButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource IconPressedBackgroundBrush}"/>
+    </Style>
+    <Style Selector="Button#PART_CloseButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E81123"/>
+    </Style>
+    <Style Selector="Button#PART_CloseButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F1707A"/>
+    </Style>
+    <Style Selector="Button#PART_CloseButton:pointerover Path">
+      <Setter Property="Fill" Value="White"/>
+    </Style>
+    <Style Selector="Button#PART_FullScreenButton">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </Application.Styles>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <!-- Popups / menus / tooltips in Horizone IDE's colours (IDEStyles.axaml "Menu popups: #1F1F1F panel, #333 border, 6px radius") -->
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#1F1F1F"/>
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#333333"/>
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#2D3139"/>
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#252830"/>
+      <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPointerOver" Color="#2D3139"/>
+      <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundSubMenuOpened" Color="#2D3139"/>
+      <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#1F1F1F"/>
+      <SolidColorBrush x:Key="FlyoutBorderThemeBrush" Color="#333333"/>
+      <SolidColorBrush x:Key="ToolTipBackground" Color="#1F1F1F"/>
+      <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#333333"/>
+      <SolidColorBrush x:Key="ToolTipForeground" Color="#ECECEC"/>
+
+      <!-- Window frame + caption buttons, identical to Horizone IDE (App.axaml there): custom drawn
+           decorations with the caption buttons pinned top-right, no fullscreen button, transparent drag fill so
+           our title bar shows through. PART_ names keep Avalonia's min/max/close wiring and native hit-testing
+           (drag to the top to maximize, Aero Snap, the Windows 11 snap-layout flyout on the maximize button). -->
+      <ControlTheme x:Key="{x:Type chrome:WindowDrawnDecorations}" TargetType="chrome:WindowDrawnDecorations">
+        <Setter Property="DefaultTitleBarHeight" Value="38" />
+        <Setter Property="DefaultFrameThickness" Value="0" />
+        <Setter Property="DefaultShadowThickness" Value="0" />
+        <Setter Property="Template">
+          <dt:WindowDrawnDecorationsTemplate>
+            <chrome:WindowDrawnDecorationsContent>
+              <chrome:WindowDrawnDecorationsContent.Underlay>
+                <Panel x:Name="PART_UnderlayWrapper">
+                  <Border x:Name="PART_WindowBorder"
+                          Background="{DynamicResource SystemControlTransparentBrush}"
+                          BorderThickness="{TemplateBinding FrameThickness}"
+                          BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                          IsHitTestVisible="False" />
+                  <Panel x:Name="PART_TitleBar" VerticalAlignment="Top"
+                         Height="{TemplateBinding TitleBarHeight}"
+                         Background="{DynamicResource TitleBarBackgroundBrush}"
+                         IsVisible="{TemplateBinding HasTitleBar}"
+                         WindowDecorationProperties.ElementRole="TitleBar" />
+                </Panel>
+              </chrome:WindowDrawnDecorationsContent.Underlay>
+              <chrome:WindowDrawnDecorationsContent.Overlay>
+                <Panel x:Name="PART_OverlayWrapper">
+                  <StackPanel x:Name="PART_OverlayPanel"
+                              VerticalAlignment="Top"
+                              HorizontalAlignment="Right"
+                              Height="{TemplateBinding TitleBarHeight}"
+                              IsVisible="{TemplateBinding HasTitleBar}"
+                              Orientation="Horizontal"
+                              Spacing="2"
+                              TextElement.FontSize="10">
+                    <Button x:Name="PART_MinimizeButton" Height="{TemplateBinding TitleBarHeight}" VerticalAlignment="Stretch"
+                            Theme="{StaticResource FluentDrawnCaptionButton}"
+                            WindowDecorationProperties.ElementRole="MinimizeButton">
+                      <Viewbox Width="11" Margin="2">
+                        <Path Stretch="UniformToFill"
+                              Fill="{DynamicResource CaptionButtonForeground}"
+                              Data="M2048 1229v-205h-2048v205h2048z" />
+                      </Viewbox>
+                    </Button>
+                    <Button x:Name="PART_MaximizeButton" Height="{TemplateBinding TitleBarHeight}" VerticalAlignment="Stretch"
+                            Theme="{StaticResource FluentDrawnCaptionButton}"
+                            WindowDecorationProperties.ElementRole="MaximizeButton">
+                      <Panel>
+                        <Viewbox Width="11" Margin="2"
+                                 IsVisible="{Binding $parent[Window].WindowState, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static WindowState.Maximized}}">
+                          <Viewbox.RenderTransform>
+                            <RotateTransform Angle="-90" />
+                          </Viewbox.RenderTransform>
+                          <Path Stretch="UniformToFill"
+                                Fill="{DynamicResource CaptionButtonForeground}"
+                                Data="M2048 2048v-2048h-2048v2048h2048zM1843 1843h-1638v-1638h1638v1638z" />
+                        </Viewbox>
+                        <local:SvgIcon Source="avares://Voltrix.Settings/resources/svg/xoeris_window_restore.svg"
+                                       Width="11" Height="11" Margin="2" StretchMode="RawViewBox"
+                                       Foreground="{DynamicResource CaptionButtonForeground}"
+                                       IsVisible="{Binding $parent[Window].WindowState, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static WindowState.Maximized}}" />
+                      </Panel>
+                    </Button>
+                    <Button x:Name="PART_CloseButton" Height="{TemplateBinding TitleBarHeight}" VerticalAlignment="Stretch"
+                            Theme="{StaticResource FluentDrawnCaptionButton}"
+                            WindowDecorationProperties.ElementRole="CloseButton">
+                      <Viewbox Width="11" Margin="2">
+                        <Path Stretch="UniformToFill"
+                              Fill="{DynamicResource CaptionButtonForeground}"
+                              Data="M1169 1024l879 -879l-145 -145l-879 879l-879 -879l-145 145l879 879l-879 879l145 145l879 -879l879 879l145 -145z" />
+                      </Viewbox>
+                    </Button>
+                  </StackPanel>
+                </Panel>
+              </chrome:WindowDrawnDecorationsContent.Overlay>
+              <chrome:WindowDrawnDecorationsContent.FullscreenPopover>
+                <Panel Height="{TemplateBinding DefaultTitleBarHeight}"
+                       VerticalAlignment="Top"
+                       Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                       WindowDecorationProperties.ElementRole="TitleBar">
+                  <shared:MarqueeTextBlock Text="{TemplateBinding Title}" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="12" />
+                  <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="2" TextElement.FontSize="10">
+                    <Button x:Name="PART_PopoverCloseButton"
+                            Theme="{StaticResource FluentDrawnCaptionButton}"
+                            WindowDecorationProperties.ElementRole="CloseButton">
+                      <Viewbox Width="11" Margin="2">
+                        <Path Stretch="UniformToFill"
+                              Fill="{DynamicResource CaptionButtonForeground}"
+                              Data="M1169 1024l879 -879l-145 -145l-879 879l-879 -879l-145 145l879 879l-879 879l145 145l879 -879l879 879l145 -145z" />
+                      </Viewbox>
+                    </Button>
+                  </StackPanel>
+                </Panel>
+              </chrome:WindowDrawnDecorationsContent.FullscreenPopover>
+            </chrome:WindowDrawnDecorationsContent>
+          </dt:WindowDrawnDecorationsTemplate>
+        </Setter>
+      </ControlTheme>
+      <SolidColorBrush x:Key="IconHoverBackgroundBrush" Color="#2D3139"/>
+      <SolidColorBrush x:Key="IconPressedBackgroundBrush" Color="#252830"/>
+
+      <!-- Colors (1:1 with the WPF App.xaml) -->
+      <Color x:Key="BgMain">#1B1B1F</Color>
+      <Color x:Key="BgCard">#242428</Color>
+      <Color x:Key="BgSidebar">#111116</Color>
+      <Color x:Key="BgSidebarActive">#1E2030</Color>
+      <Color x:Key="AccentGreen">#6DBE47</Color>
+      <Color x:Key="AccentYellow">#FFC94A</Color>
+      <Color x:Key="AccentYellowDark">#FFB020</Color>
+      <Color x:Key="TextPrimary">#F0F0F5</Color>
+      <Color x:Key="TextSecondary">#888899</Color>
+      <Color x:Key="TextMuted">#4A4A5A</Color>
+      <Color x:Key="Border">#2E2E38</Color>
+
+      <!-- Brushes -->
+      <SolidColorBrush x:Key="BgMainBrush" Color="{StaticResource BgMain}"/>
+      <SolidColorBrush x:Key="BgCardBrush" Color="{StaticResource BgCard}"/>
+      <SolidColorBrush x:Key="BgSidebarBrush" Color="{StaticResource BgSidebar}"/>
+      <SolidColorBrush x:Key="BgSidebarActiveBrush" Color="{StaticResource BgSidebarActive}"/>
+      <SolidColorBrush x:Key="AccentGreenBrush" Color="{StaticResource AccentGreen}"/>
+      <SolidColorBrush x:Key="AccentYellowBrush" Color="{StaticResource AccentYellow}"/>
+      <SolidColorBrush x:Key="AccentYellowDarkBrush" Color="{StaticResource AccentYellowDark}"/>
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimary}"/>
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondary}"/>
+      <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMuted}"/>
+      <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource Border}"/>
+
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <!-- Sidebar nav buttons -->
+    <Style Selector="Button.navButton">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="FontWeight" Value="Normal"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="10" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.navButton:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#18181E"/>
+    </Style>
+    <Style Selector="Button.navButton:pointerover">
+      <Setter Property="Foreground" Value="#BBBBCC"/>
+    </Style>
+
+    <Style Selector="Button.navButtonActive">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Background" Value="{StaticResource BgSidebarActiveBrush}"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="10" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+
+    <!-- Log out button (navButton, dimmer text) -->
+    <Style Selector="Button.logOutButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#666677"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="10" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.logOutButton:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#18181E"/>
+    </Style>
+
+    <!-- Dashboard card -->
+    <Style Selector="Border.dashCard">
+      <Setter Property="Background" Value="{StaticResource BgCardBrush}"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="20"/>
+      <Setter Property="Margin" Value="0"/>
+    </Style>
+
+    <!-- "This session" outline pill -->
+    <Style Selector="Button.pillOutline">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="Padding" Value="18,8"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="20" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.pillOutline:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#1E1E26"/>
+    </Style>
+
+    <!-- "Export Log" yellow pill -->
+    <Style Selector="Button.pillYellow">
+      <Setter Property="Background" Value="{StaticResource AccentYellowBrush}"/>
+      <Setter Property="Foreground" Value="#1B1B1F"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="20,8"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="20" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.pillYellow:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{StaticResource AccentYellowDarkBrush}"/>
+    </Style>
+
+    <!-- "View all" pill -->
+    <Style Selector="Button.viewAllButton">
+      <Setter Property="Background" Value="#2A2A35"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="14,6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="16" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.viewAllButton:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#34344A"/>
+    </Style>
+
+    <!-- Dropdown pill -->
+    <Style Selector="Button.dropdownPill">
+      <Setter Property="Background" Value="#2A2A35"/>
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="14,7"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border CornerRadius="14" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+
+    <!-- Borderless WPF-style text fields (consoles, inline inputs): no Fluent min height, padding or hover/focus fill -->
+    <Style Selector="TextBox.flat">
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="TextBox.flat:pointerover /template/ Border#PART_BorderElement, TextBox.flat:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+
+    <!-- Read-only log / output text (same idea as Horizone IDE's termText): no fill, no border, no focus or hover ring, no blinking caret.
+         Fluent paints a black fill and an accent-yellow ring on hover / focus, which looked like a stray box inside the card. -->
+    <Style Selector="TextBox.termText">
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New, monospace"/>
+      <Setter Property="SelectionBrush" Value="#55FFC94A"/>
+    </Style>
+    <Style Selector="TextBox.termText /template/ Border#PART_BorderElement, TextBox.termText:pointerover /template/ Border#PART_BorderElement, TextBox.termText:focus /template/ Border#PART_BorderElement, TextBox.termText:focus-within /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="TextBox.termText[IsReadOnly=True]">
+      <Setter Property="CaretBrush" Value="Transparent"/>
+    </Style>
+
+    <!-- Custom thin vertical scrollbar -->
+    <Style Selector="ScrollBar">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="MinWidth" Value="10"/>
+    </Style>
+    <Style Selector="ScrollBar /template/ Thumb">
+      <Setter Property="Background" Value="#3A3A50"/>
+      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="Margin" Value="3,0"/>
+    </Style>
+    <Style Selector="ScrollBar /template/ Thumb:pointerover">
+      <Setter Property="Background" Value="#5A5A78"/>
+    </Style>
+    <Style Selector="ScrollBar:horizontal">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+
+    <!-- Chrome buttons (custom-drawn min/max/close, matching the WPF window chrome) -->
+    <Style Selector="Button.winChromeButton">
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="Height" Value="37.5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#888899"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Arrow"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.winChromeButton:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#2A2A35"/>
+    </Style>
+    <Style Selector="Button.winChromeButton:pressed /template/ Border#Bd">
+      <Setter Property="Background" Value="#3A3A45"/>
+    </Style>
+
+    <Style Selector="Button.winChromeButtonClose">
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="Height" Value="37.5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#888899"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Arrow"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.winChromeButtonClose:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#C42B1C"/>
+    </Style>
+    <Style Selector="Button.winChromeButtonClose:pointerover">
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.winChromeButtonClose:pressed /template/ Border#Bd">
+      <Setter Property="Background" Value="#A01F13"/>
+    </Style>
+
+    <!-- Round icon button (player transport, like/shuffle/repeat) -->
+    <Style Selector="Button.iconButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="20" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.iconButton:pointerover">
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+    </Style>
+    <Style Selector="Button.iconButton:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#1E1E26"/>
+    </Style>
+    <Style Selector="Button.iconButton.on">
+      <Setter Property="Foreground" Value="{StaticResource AccentYellowBrush}"/>
+    </Style>
+
+    <!-- Big yellow play/pause circle -->
+    <Style Selector="Button.playButton">
+      <Setter Property="Background" Value="{StaticResource AccentYellowBrush}"/>
+      <Setter Property="Foreground" Value="#0A0A0F"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="999" Background="{TemplateBinding Background}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.playButton:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{StaticResource AccentYellowDarkBrush}"/>
+    </Style>
+
+    <!-- Card: same look as the Voltrix dashCard (no border, no hover highlight) -->
+    <Style Selector="Border.mCard">
+      <Setter Property="Background" Value="{StaticResource BgCardBrush}"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+
+    <!-- Imported-page buttons in the original Voltrix pill look: .squareButton (grey pill) and .squareButton.accent (yellow pill) -->
+    <Style Selector="Button.squareButton">
+      <Setter Property="Background" Value="#2A2A35"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="18"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Padding" Value="16,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.squareButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#34344A"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+    </Style>
+    <Style Selector="Button.squareButton.accent">
+      <Setter Property="Background" Value="{StaticResource AccentYellowBrush}"/>
+      <Setter Property="Foreground" Value="#1B1B1F"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Padding" Value="20,0"/>
+    </Style>
+    <Style Selector="Button.squareButton.accent /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentYellowBrush}"/>
+      <Setter Property="Foreground" Value="#1B1B1F"/>
+    </Style>
+    <Style Selector="Button.squareButton.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentYellowDarkBrush}"/>
+      <Setter Property="Foreground" Value="#1B1B1F"/>
+    </Style>
+
+    <!-- Input boxes on cards -->
+    <Style Selector="TextBox.mInput">
+      <Setter Property="Background" Value="#1B1B1F"/>
+      <Setter Property="BorderBrush" Value="#2E2E38"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBox.mInput:pointerover /template/ Border#PART_BorderElement, TextBox.mInput:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="#1B1B1F"/>
+      <Setter Property="BorderBrush" Value="#3A3A4A"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <!-- Selected rows / tabs: neutral highlight instead of a coloured fill -->
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#2E2E38"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover:not(:selected) /template/ ContentPresenter">
+      <Setter Property="Background" Value="#202028"/>
+    </Style>
+
+    <!-- Toggle switch in the accent colour -->
+    <Style Selector="ToggleSwitch /template/ Border#SwitchKnobBounds">
+      <Setter Property="Background" Value="{StaticResource AccentYellowBrush}"/>
+    </Style>
+      <!-- Title-bar menus (Horizone IDE's IDEStyles.axaml): a compact pill inset from the window edge, not a full-height block -->
+    <Style Selector="Menu > MenuItem">
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="10,0"/>
+    </Style>
+    <Style Selector="Menu > MenuItem /template/ Border#PART_LayoutRoot">
+      <Setter Property="Margin" Value="1,0"/>
+    </Style>
+    <Style Selector="Menu > MenuItem /template/ TextBlock#PART_InputGestureText, Menu > MenuItem /template/ Panel#CheckHost">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Menu > MenuItem /template/ Popup#PART_Popup">
+      <Setter Property="Placement" Value="BottomEdgeAlignedLeft"/>
+      <Setter Property="VerticalOffset" Value="3"/>
+    </Style>
+    <!-- Context menus / flyouts / tooltips: Horizone IDE's popup panel -->
+    <Style Selector="ContextMenu">
+      <Setter Property="Background" Value="#1F1F1F"/>
+      <Setter Property="BorderBrush" Value="#333333"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="0,4"/>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter, FlyoutPresenter">
+      <Setter Property="Background" Value="#1F1F1F"/>
+      <Setter Property="BorderBrush" Value="#333333"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="#1F1F1F"/>
+      <Setter Property="BorderBrush" Value="#333333"/>
+      <Setter Property="Foreground" Value="#ECECEC"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+</Application.Styles>
+</Application>

@@ -1,0 +1,188 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Voltrix.Settings"
+        x:Class="Voltrix.Settings.SettingsWindow"
+        Title="Settings"
+        Icon="avares://Voltrix.Settings/Assets/logo.ico"
+        Background="#0A0A0F"
+        Width="900" Height="620" MinWidth="680" MinHeight="500"
+        WindowDecorations="Full"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="38" xmlns:shared="using:Voltrix.Shared">
+  <Window.Styles>
+    <Style Selector="Button.navButtonActive">
+      <Setter Property="Background" Value="#18140A" />
+      <Setter Property="Foreground" Value="{StaticResource AccentYellowBrush}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Margin" Value="0,2" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="10" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="2,0,0,0" BorderBrush="{StaticResource AccentYellowBrush}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.navButtonActive:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#201A0C" />
+    </Style>
+    <Style Selector="Button.settings-row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+  </Window.Styles>
+
+  <Border Background="#0A0A0F" BorderBrush="#24242C" BorderThickness="1">
+    <Grid RowDefinitions="38,*" ColumnDefinitions="222,*">
+      <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#0A0A0F" BorderBrush="#22222A" BorderThickness="0,0,0,1" ZIndex="2">
+        <Grid ColumnDefinitions="Auto,*,Auto" PointerPressed="TitleBar_PointerPressed">
+          <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0" IsHitTestVisible="False">
+            <Image Source="avares://Voltrix.Settings/Assets/logo.ico" Width="18" Height="18" Margin="0,0,9,0" />
+            <shared:MarqueeTextBlock Text="Settings" FontSize="13" FontWeight="Bold" Foreground="#F0F0F5" VerticalAlignment="Center" />
+          </StackPanel>
+          <shared:MarqueeTextBlock Grid.Column="1" Text="Voltrix" FontSize="12" Foreground="#777783" VerticalAlignment="Center" HorizontalAlignment="Center" />
+        </Grid>
+      </Border>
+
+      <Border Grid.Row="1" Grid.Column="0" Background="#0D0D13" BorderBrush="#22222A" BorderThickness="0,0,1,0" Padding="12,20">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <StackPanel Grid.Row="0" Spacing="0">
+            <shared:MarqueeTextBlock Text="SYSTEM" Foreground="#555565" FontSize="10" FontWeight="Bold" LetterSpacing="1.5" Margin="12,0,0,9" />
+            <Button Name="GeneralNav" Classes="navButton navButtonActive" Content="⌂   General" Tag="General" Click="Navigate_Click" />
+            <Button Name="AppearanceNav" Classes="navButton" Content="◐   Appearance" Tag="Appearance" Click="Navigate_Click" />
+            <Button Name="DisplayNav" Classes="navButton" Content="▣   Display" Tag="Display" Click="Navigate_Click" />
+            <Button Name="ConnectivityNav" Classes="navButton" Content="⌁   Connectivity" Tag="Connectivity" Click="Navigate_Click" />
+            <Button Name="DockNav" Classes="navButton" Content="▤   Dock &amp; Island" Tag="Dock" Click="Navigate_Click" />
+            <Button Name="ShortcutsNav" Classes="navButton" Content="⌨   Shortcuts" Tag="Shortcuts" Click="Navigate_Click" />
+          </StackPanel>
+          <Border Grid.Row="2" Height="1" Background="#25252E" Margin="8,0,8,12" VerticalAlignment="Top" />
+          <Button Grid.Row="2" Name="AboutNav" Classes="navButton" Content="ⓘ   About" Tag="About" Click="Navigate_Click" VerticalAlignment="Bottom" />
+        </Grid>
+      </Border>
+
+      <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="34,28,34,36" RowDefinitions="Auto,*" RowSpacing="22">
+          <StackPanel Spacing="5">
+            <shared:MarqueeTextBlock Name="PageTitle" Text="General" FontSize="30" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <shared:MarqueeTextBlock Name="PageDescription" Text="Manage your Voltrix desktop preferences." FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+          </StackPanel>
+
+          <Grid Grid.Row="1">
+            <StackPanel Name="GeneralPage" Spacing="16">
+              <Border Classes="dashCard">
+                <StackPanel Spacing="8">
+                  <shared:MarqueeTextBlock Text="Voltrix DESKTOP" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <shared:MarqueeTextBlock Text="Your desktop, your way." FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                  <shared:MarqueeTextBlock Text="Personalize the look, display scale, Dock, Island, and shortcuts for this Voltrix session." FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+              </Border>
+              <Border Classes="dashCard">
+                <StackPanel Spacing="14">
+                  <shared:MarqueeTextBlock Text="SESSION" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="14">
+                    <StackPanel Spacing="3"><shared:MarqueeTextBlock Text="Show Dock when the pointer reaches the bottom edge" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/><shared:MarqueeTextBlock Text="Reveal the Dock on hover." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/></StackPanel>
+                    <ToggleSwitch Name="DockEnabledToggle" Grid.Column="1" IsChecked="True" VerticalAlignment="Center" Click="PreferenceChanged_Click" />
+                    <StackPanel Grid.Row="1" Spacing="3"><shared:MarqueeTextBlock Text="Enable the Island" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/><shared:MarqueeTextBlock Text="Keep the top Island available for desktop controls." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/></StackPanel>
+                    <ToggleSwitch Name="IslandEnabledToggle" Grid.Row="1" Grid.Column="1" IsChecked="True" VerticalAlignment="Center" Click="PreferenceChanged_Click" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Classes="dashCard">
+                <StackPanel Spacing="5">
+                  <shared:MarqueeTextBlock Text="QUICK SETTINGS" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <shared:MarqueeTextBlock Text="Wi-Fi, Bluetooth, and Battery flyouts open from the Voltrix sidebar. Display controls are available on the Display page." FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Name="AppearancePage" Spacing="16" IsVisible="False">
+              <Border Classes="dashCard">
+                <StackPanel Spacing="14">
+                  <shared:MarqueeTextBlock Text="THEME" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <shared:MarqueeTextBlock Text="Voltrix dark" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                  <shared:MarqueeTextBlock Text="Settings uses the Voltrix dark surface palette and Voltrix yellow accent." FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Border Width="74" Height="48" CornerRadius="9" Background="#0A0A0F" BorderBrush="#FFC94A" BorderThickness="2"><shared:MarqueeTextBlock Text="Dark" Foreground="#F0F0F5" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/></Border>
+                    <Border Width="74" Height="48" CornerRadius="9" Background="#292932" BorderBrush="#383842" BorderThickness="1"><shared:MarqueeTextBlock Text="Yellow" Foreground="#FFC94A" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Center"/></Border>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Border Classes="dashCard">
+                <StackPanel Spacing="10">
+                  <shared:MarqueeTextBlock Text="SIDEBAR" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <shared:MarqueeTextBlock Text="System controls" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                  <shared:MarqueeTextBlock Text="Wi-Fi, Bluetooth, Monitors, and Battery are grouped at the top of the desktop rail. Settings and Power stay at the bottom." FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Name="DisplayPage" Spacing="16" IsVisible="False">
+              <Border Classes="dashCard">
+                <StackPanel Spacing="12">
+                  <shared:MarqueeTextBlock Text="DISPLAY &amp; MONITORS" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <shared:MarqueeTextBlock Text="Scale, orientation, and projection" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                  <Grid ColumnDefinitions="*,180" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12" ColumnSpacing="14">
+                    <shared:MarqueeTextBlock Text="Display scale" VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <ComboBox Name="DisplayScalePicker" Grid.Column="1" SelectedIndex="2"><ComboBoxItem Content="100%"/><ComboBoxItem Content="125%"/><ComboBoxItem Content="150%"/><ComboBoxItem Content="175%"/><ComboBoxItem Content="200%"/></ComboBox>
+                    <shared:MarqueeTextBlock Grid.Row="1" Text="Orientation" VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <ComboBox Name="DisplayRotationPicker" Grid.Row="1" Grid.Column="1" SelectedIndex="0"><ComboBoxItem Content="Landscape" Tag="0"/><ComboBoxItem Content="Portrait" Tag="90"/><ComboBoxItem Content="Landscape (flipped)" Tag="180"/><ComboBoxItem Content="Portrait (flipped)" Tag="270"/></ComboBox>
+                    <shared:MarqueeTextBlock Grid.Row="2" Text="Multiple displays" VerticalAlignment="Center" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <ComboBox Name="DisplayProjectionPicker" Grid.Row="2" Grid.Column="1" SelectedIndex="0"><ComboBoxItem Content="Extend these displays" Tag="extend"/><ComboBoxItem Content="Duplicate these displays" Tag="duplicate"/><ComboBoxItem Content="Show only on display 1" Tag="first"/><ComboBoxItem Content="Show only on display 2" Tag="second"/></ComboBox>
+                    <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="10">
+                      <Button Content="Apply display settings" Click="ApplyDisplaySettings_Click" />
+                      <shared:MarqueeTextBlock Name="DisplaySettingsStatus" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+              <Border Classes="dashCard">
+                <StackPanel Spacing="10">
+                  <shared:MarqueeTextBlock Text="BRIGHTNESS" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                    <Slider Name="DisplayBrightnessSlider" Minimum="0" Maximum="100" Value="70" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="DisplayBrightnessSlider_ValueChanged" />
+                    <shared:MarqueeTextBlock Name="DisplayBrightnessValue" Grid.Column="1" Text="70%" VerticalAlignment="Center" Foreground="{StaticResource AccentYellowBrush}" />
+                  </Grid>
+                  <Button Content="Apply brightness" HorizontalAlignment="Left" Click="ApplyBrightness_Click" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Name="ConnectivityPage" Spacing="16" IsVisible="False">
+              <Border Classes="dashCard"><StackPanel Spacing="12"><shared:MarqueeTextBlock Text="NETWORK &amp; INTERNET" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}"/><shared:MarqueeTextBlock Text="Wi-Fi networks" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Refresh networks" Click="RefreshWifi_Click"/><Button Content="Wi-Fi on" Click="WifiOn_Click"/><Button Content="Wi-Fi off" Click="WifiOff_Click"/></StackPanel><TextBox Name="WifiStatus" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100" Background="#111117"/></StackPanel></Border>
+              <Border Classes="dashCard"><StackPanel Spacing="12"><shared:MarqueeTextBlock Text="BLUETOOTH &amp; DEVICES" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}"/><shared:MarqueeTextBlock Text="Paired devices" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Refresh devices" Click="RefreshBluetooth_Click"/><Button Content="Bluetooth on" Click="BluetoothOn_Click"/><Button Content="Bluetooth off" Click="BluetoothOff_Click"/></StackPanel><TextBox Name="BluetoothStatus" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="100" Background="#111117"/></StackPanel></Border>
+            </StackPanel>
+
+            <StackPanel Name="DockPage" Spacing="16" IsVisible="False">
+              <Border Classes="dashCard">
+                <StackPanel Spacing="14">
+                  <shared:MarqueeTextBlock Text="DOCK &amp; ISLAND" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}" />
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="16">
+                    <StackPanel Spacing="3"><shared:MarqueeTextBlock Text="Show Dock" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/><shared:MarqueeTextBlock Text="Reveal pinned and running apps at the bottom edge." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/></StackPanel>
+                    <ToggleSwitch Name="DockPageToggle" Grid.Column="1" IsChecked="True" Click="PreferenceChanged_Click" />
+                    <StackPanel Grid.Row="1" Spacing="3"><shared:MarqueeTextBlock Text="Show Island" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/><shared:MarqueeTextBlock Text="Keep quick controls and media at the top edge." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}"/></StackPanel>
+                    <ToggleSwitch Name="IslandPageToggle" Grid.Row="1" Grid.Column="1" IsChecked="True" Click="PreferenceChanged_Click" />
+                  </Grid>
+                  <shared:MarqueeTextBlock Text="Preferences are saved to your Voltrix user configuration." FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+
+            <StackPanel Name="ShortcutsPage" Spacing="16" IsVisible="False">
+              <Border Classes="dashCard"><StackPanel Spacing="14"><shared:MarqueeTextBlock Text="WINDOWS" FontSize="11" FontWeight="Bold" LetterSpacing="1.2" Foreground="{StaticResource TextSecondaryBrush}"/><Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="12"><shared:MarqueeTextBlock Text="Open applications drawer" Foreground="{StaticResource TextPrimaryBrush}"/><shared:MarqueeTextBlock Grid.Column="1" Text="Super" Foreground="{StaticResource AccentYellowBrush}"/><shared:MarqueeTextBlock Grid.Row="1" Text="Quit active application" Foreground="{StaticResource TextPrimaryBrush}"/><shared:MarqueeTextBlock Grid.Row="1" Grid.Column="1" Text="Ctrl + Shift + Q" Foreground="{StaticResource AccentYellowBrush}"/><shared:MarqueeTextBlock Grid.Row="2" Text="Lock the session" Foreground="{StaticResource TextPrimaryBrush}"/><shared:MarqueeTextBlock Grid.Row="2" Grid.Column="1" Text="Super + L" Foreground="{StaticResource AccentYellowBrush}"/></Grid></StackPanel></Border>
+            </StackPanel>
+
+            <StackPanel Name="AboutPage" Spacing="16" IsVisible="False">
+              <Border Classes="dashCard"><StackPanel Spacing="8"><Image Source="avares://Voltrix.Settings/Assets/logo.ico" Width="52" Height="52" HorizontalAlignment="Left"/><shared:MarqueeTextBlock Text="Settings" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/><shared:MarqueeTextBlock Text="Voltrix desktop settings" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"/><shared:MarqueeTextBlock Text="Built with the Voltrix desktop design system." FontSize="12" Foreground="{StaticResource TextMutedBrush}"/></StackPanel></Border>
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </ScrollViewer>
+    </Grid>
+  </Border>
+</Window>

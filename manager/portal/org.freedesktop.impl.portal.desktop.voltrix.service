@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.voltrix
+Exec=/usr/local/bin/voltrix-portal
+SystemdService=xdg-desktop-portal-voltrix.service

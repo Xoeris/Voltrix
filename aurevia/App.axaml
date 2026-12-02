@@ -1,0 +1,64 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             xmlns:dt="using:Avalonia.Markup.Xaml.Templates"
+             x:Class="Aurevia.App"
+             RequestedThemeVariant="Dark">
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- Horizone IDE palette (dark). Accent* keys are set at runtime by Theme.ApplyAccent (GX-style accent colour). -->
+            <SolidColorBrush x:Key="T_000000" Color="#000000"/>
+            <SolidColorBrush x:Key="T_121212" Color="#121212"/>
+            <SolidColorBrush x:Key="T_141418" Color="#141418"/>
+            <SolidColorBrush x:Key="T_15161A" Color="#15161A"/>
+            <SolidColorBrush x:Key="T_181818" Color="#181818"/>
+            <SolidColorBrush x:Key="T_18181E" Color="#18181E"/>
+            <SolidColorBrush x:Key="T_1E1E1E" Color="#1E1E1E"/>
+            <SolidColorBrush x:Key="T_1F1F1F" Color="#1F1F1F"/>
+            <SolidColorBrush x:Key="T_232528" Color="#232528"/>
+            <SolidColorBrush x:Key="T_24242E" Color="#24242E"/>
+            <SolidColorBrush x:Key="T_2A2A38" Color="#2A2A38"/>
+            <SolidColorBrush x:Key="T_2B2B2B" Color="#2B2B2B"/>
+            <SolidColorBrush x:Key="T_2D3139" Color="#2D3139"/>
+            <SolidColorBrush x:Key="T_2F333E" Color="#2F333E"/>
+            <SolidColorBrush x:Key="T_333333" Color="#333333"/>
+            <SolidColorBrush x:Key="T_36393E" Color="#36393E"/>
+            <SolidColorBrush x:Key="T_666D7D" Color="#666D7D"/>
+            <SolidColorBrush x:Key="T_6B7280" Color="#6B7280"/>
+            <SolidColorBrush x:Key="T_888888" Color="#888888"/>
+            <SolidColorBrush x:Key="T_9DA1A6" Color="#9DA1A6"/>
+            <SolidColorBrush x:Key="T_BBBBCC" Color="#BBBBCC"/>
+            <SolidColorBrush x:Key="T_CCCCCC" Color="#CCCCCC"/>
+            <SolidColorBrush x:Key="T_E0E0E8" Color="#E0E0E8"/>
+            <SolidColorBrush x:Key="T_ECECEC" Color="#ECECEC"/>
+            <SolidColorBrush x:Key="T_FF6B6B" Color="#FF6B6B"/>
+            <SolidColorBrush x:Key="T_FFFFFF" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Accent" Color="#FFC94A"/>
+            <SolidColorBrush x:Key="OnAccent" Color="#1E1E1E"/>
+            <SolidColorBrush x:Key="IconHoverBackgroundBrush" Color="#2D3139"/>
+            <SolidColorBrush x:Key="IconPressedBackgroundBrush" Color="#252830"/>
+            <SolidColorBrush x:Key="IconHoverForegroundBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="BtnInactiveBackgroundBrush" Color="#25272C"/>
+            <SolidColorBrush x:Key="BtnInactiveHoverBrush" Color="#2D3139"/>
+            <SolidColorBrush x:Key="BtnInactivePressedBrush" Color="#1F2126"/>
+            <SolidColorBrush x:Key="BtnInactiveForegroundBrush" Color="#CCCCCC"/>
+            <SolidColorBrush x:Key="BtnInactiveBorderBrush" Color="#33353B"/>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+        <StyleInclude Source="avares://Aurevia/Styles/AureviaStyles.axaml"/>
+        <Style Selector="Button#PART_MinimizeButton:pointerover /template/ ContentPresenter, Button#PART_MaximizeButton:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource IconHoverBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Button#PART_MinimizeButton:pressed /template/ ContentPresenter, Button#PART_MaximizeButton:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource IconPressedBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Button#PART_CloseButton:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#E81123"/></Style>
+        <Style Selector="Button#PART_CloseButton:pressed /template/ ContentPresenter"><Setter Property="Background" Value="#F1707A"/></Style>
+        <Style Selector="Button#PART_CloseButton:pointerover Path"><Setter Property="Fill" Value="White"/></Style>
+        <Style Selector="Button#PART_FullScreenButton"><Setter Property="IsVisible" Value="False" /></Style>
+    </Application.Styles>
+</Application>

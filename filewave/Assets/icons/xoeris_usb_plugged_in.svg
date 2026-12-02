@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+
+      .st1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <rect class="st0" x="86" y="28" width="84" height="58" rx="8"/>
+  <line class="st0" x1="112" y1="50" x2="112" y2="64"/>
+  <line class="st0" x1="144" y1="50" x2="144" y2="64"/>
+  <rect class="st0" x="64" y="86" width="128" height="142" rx="24"/>
+  <circle class="st1" cx="128" cy="186" r="10"/>
+</svg>

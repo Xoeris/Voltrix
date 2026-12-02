@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:VoltDsk"
+             x:Class="VoltDsk.WindowFrameControlStrip"
+             Width="138" Height="40">
+  <Grid Width="138" Height="40">
+    <StackPanel Orientation="Horizontal" Spacing="0"
+                HorizontalAlignment="Right" VerticalAlignment="Stretch">
+      <Border Width="46" Height="40" Background="Transparent">
+        <local:SvgIcon Source="avares://VoltDsk/Assets/window-frame/xoeris_window_minimize.svg" Width="12" Height="12" Foreground="#E6E6EB" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <Border Width="46" Height="40" Background="Transparent">
+        <local:SvgIcon Source="avares://VoltDsk/Assets/window-frame/xoeris_window_maximize.svg" Width="12" Height="12" Foreground="#E6E6EB" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <Border Width="46" Height="40" Background="Transparent">
+        <local:SvgIcon Source="avares://VoltDsk/Assets/window-frame/xoeris_window_close.svg" Width="12" Height="12" Foreground="#E6E6EB" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+    </StackPanel>
+  </Grid>
+</UserControl>

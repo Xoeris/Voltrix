@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Filewave
+Comment=Browse files and folders
+Exec=/usr/lib/voltrix/filewave/Filewave %F
+Icon=voltrix-filewave
+Terminal=false
+MimeType=inode/directory;
+Categories=System;Utility;FileManager;
+StartupWMClass=Filewave
+Keywords=flw;file;wave;files;

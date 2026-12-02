@@ -1,0 +1,213 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Ported from Horizone IDE Styles/IDEStyles.axaml; the gold is now the runtime "Accent" key. -->
+  <Styles.Resources>
+    <ResourceDictionary>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <!-- ActivityButton (Horizone left activity bar) -->
+  <Style Selector="Button.activity">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="Height" Value="38"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource T_888888}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Bd" CornerRadius="6" Background="{TemplateBinding Background}" Margin="4,2" Padding="{TemplateBinding Padding}">
+          <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.activity:pointerover /template/ Border#Bd"><Setter Property="Background" Value="#18181E"/></Style>
+  <Style Selector="Button.activity:pointerover"><Setter Property="Foreground" Value="#BBBBCC"/></Style>
+  <Style Selector="Button.activity:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.activity:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="Button.activity[Tag=Active]">
+    <Setter Property="Background" Value="{DynamicResource AccentDim}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Bd" CornerRadius="6" Background="{TemplateBinding Background}" BorderThickness="2,0,0,0"
+                BorderBrush="{DynamicResource Accent}" Margin="4,2" Padding="{TemplateBinding Padding}">
+          <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.activity[Tag=Active]:pointerover /template/ Border#Bd"><Setter Property="Background" Value="{DynamicResource AccentDimHover}"/></Style>
+
+  <!-- TitleBarToggleButton (also used for the toolbar) -->
+  <Style Selector="Button.titleToggle, ToggleButton.titleToggle">
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Width" Value="32"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource T_888888}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+          <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.titleToggle:pointerover /template/ Border#Bd, ToggleButton.titleToggle:pointerover /template/ Border#Bd">
+    <Setter Property="Background" Value="{DynamicResource IconHoverBackgroundBrush}"/>
+  </Style>
+  <Style Selector="Button.titleToggle:pointerover, ToggleButton.titleToggle:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource IconHoverForegroundBrush}"/>
+  </Style>
+  <Style Selector="Button.titleToggle:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
+  <Style Selector="Button.titleToggle[Tag=Active], ToggleButton.titleToggle:checked">
+    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+  </Style>
+  <Style Selector="ToggleButton.titleToggle /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+
+  <!-- Fluent paints PART_ContentPresenter on hover/press/disabled, which showed as a square behind the icon (e.g. the disabled
+       back/forward arrows). The hover look belongs on Border#Bd only, so the presenter stays clear in every state. -->
+  <Style Selector="Button.titleToggle /template/ ContentPresenter#PART_ContentPresenter, Button.titleToggle:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.titleToggle:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.titleToggle:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.popupItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.popupItem:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.popupItem:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.inactive:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.inactive:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.inactive:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.accentFlat:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.accentFlat:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.accentFlat:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.activity:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+
+  <!-- PopupMenuItemStyle -->
+  <Style Selector="Button.popupItem">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource T_CCCCCC}"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Padding" Value="8,6"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Margin" Value="0,1"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+          <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.popupItem:pointerover /template/ Border#Bd"><Setter Property="Background" Value="{DynamicResource T_2A2A38}"/></Style>
+  <Style Selector="Button.popupItem:pointerover"><Setter Property="Foreground" Value="{DynamicResource IconHoverForegroundBrush}"/></Style>
+
+  <!-- Standard buttons: accentFlat (accent fill) and inactive (subtle) -->
+  <Style Selector="Button.inactive, Button.accentFlat">
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="Padding" Value="12,5"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+          <ContentPresenter x:Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.accentFlat">
+    <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+  </Style>
+  <Style Selector="Button.accentFlat:pointerover /template/ Border#Bd"><Setter Property="Background" Value="{DynamicResource AccentHover}"/><Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/></Style>
+  <Style Selector="Button.accentFlat:pressed /template/ Border#Bd"><Setter Property="Background" Value="{DynamicResource AccentPressed}"/></Style>
+  <Style Selector="Button.inactive">
+    <Setter Property="Background" Value="{DynamicResource BtnInactiveBackgroundBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BtnInactiveBorderBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource BtnInactiveForegroundBrush}"/>
+  </Style>
+  <Style Selector="Button.inactive:pointerover /template/ Border#Bd"><Setter Property="Background" Value="{DynamicResource BtnInactiveHoverBrush}"/></Style>
+  <Style Selector="Button.inactive:pressed /template/ Border#Bd"><Setter Property="Background" Value="{DynamicResource BtnInactivePressedBrush}"/></Style>
+
+  <!-- Browser tabs: Horizone editor-tab look, active tab gets the accent wash and a 2px accent edge (as the activity bar) -->
+  <Style Selector="Border.tab">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="6,6,0,0"/>
+    <Setter Property="BorderThickness" Value="0,2,0,0"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Border.tab:pointerover"><Setter Property="Background" Value="{DynamicResource T_18181E}"/></Style>
+  <Style Selector="Border.tab.active">
+    <Setter Property="Background" Value="{DynamicResource AccentDim}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+  </Style>
+  <Style Selector="Border.tab.pinned">
+    <Setter Property="Background" Value="#14141A"/>
+  </Style>
+  <Style Selector="Border.tab.pinned.active">
+    <Setter Property="Background" Value="{DynamicResource AccentDim}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+  </Style>
+  <Style Selector="Border.tab.sleeping"><Setter Property="Opacity" Value="0.55"/></Style>
+  <Style Selector="Button.tabClose">
+    <Setter Property="Width" Value="18"/><Setter Property="Height" Value="18"/>
+    <Setter Property="Padding" Value="0"/><Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource T_888888}"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.tabClose:pointerover /template/ Border#Bd"><Setter Property="Background" Value="{DynamicResource T_2D3139}"/></Style>
+  <Style Selector="Button.tabClose:pointerover"><Setter Property="Foreground" Value="{DynamicResource T_FFFFFF}"/></Style>
+
+  <!-- Address / search boxes: the surrounding Border draws the field, the inner TextBox stays bare -->
+  <Style Selector="AutoCompleteBox.bare /template/ TextBox, TextBox.bare">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Padding" Value="4,0"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="AutoCompleteBox.bare /template/ TextBox:focus /template/ Border#PART_BorderElement, AutoCompleteBox.bare /template/ TextBox:pointerover /template/ Border#PART_BorderElement, TextBox.bare:focus /template/ Border#PART_BorderElement, TextBox.bare:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="AutoCompleteBox.bare /template/ ListBox#PART_SelectingItemsControl">
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+  </Style>
+  <Style Selector="AutoCompleteBox.bare /template/ ListBox#PART_SelectingItemsControl ListBoxItem">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="Border.field">
+    <Setter Property="Background" Value="{DynamicResource T_15161A}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource T_2F333E}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="6"/>
+  </Style>
+  <Style Selector="Border.field:focus-within"><Setter Property="BorderBrush" Value="{DynamicResource Accent}"/></Style>
+
+  <!-- Side panel headings (Horizone "EXPLORER" style) -->
+  <Style Selector="TextBlock.panelTitle">
+    <Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Foreground" Value="{DynamicResource T_E0E0E8}"/><Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="TextBlock.section">
+    <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Foreground" Value="{DynamicResource T_9DA1A6}"/><Setter Property="Margin" Value="0,14,0,6"/>
+  </Style>
+  <Style Selector="TextBlock.dim"><Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{DynamicResource T_666D7D}"/></Style>
+</Styles>

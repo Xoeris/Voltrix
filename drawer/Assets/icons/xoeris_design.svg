@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+    </style>
+  </defs>
+  <!-- pen-tool nib -->
+  <path class="st0" d="M128,20l56,84-20,60h-72l-20-60Z"/>
+  <path class="st0" d="M128,20v78"/>
+  <circle class="st0" cx="128" cy="112" r="10"/>
+  <!-- nib base -->
+  <path class="st0" d="M92,164v24h72v-24"/>
+  <!-- bezier path with anchors -->
+  <path class="st0" d="M36,228c30-30,60,0,92-12s60,12,92,0"/>
+  <rect class="st0" x="24" y="216" width="24" height="24" rx="4"/>
+  <rect class="st0" x="208" y="216" width="24" height="24" rx="4"/>
+</svg>

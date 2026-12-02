@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Device discovery commands and serialized background scan scheduling."""
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def config_path():
+    return Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config'))) / 'voltrix' / 'scan-intervals.json'
+
+
+def settings():
+    try:
+        value = json.loads(config_path().read_text())
+        return {key: value[key] for key in ('wifi', 'bluetooth') if type(value.get(key)) is int and value[key] >= 0}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def discover(kind, background=False):
+    runtime = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}'))
+    runtime.mkdir(parents=True, exist_ok=True)
+    with (runtime / 'voltrix-wireless-operation.lock').open('w') as gate:
+        try:
+            fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        if kind == 'wifi' and background:
+            connected = subprocess.run(['bluetoothctl', 'devices', 'Connected'], capture_output=True, text=True, timeout=5)
+            # Off-channel background scans can interrupt a shared Bluetooth radio.
+            # Explicit scans remain available; NetworkManager owns recovery.
+            if connected.returncode or connected.stdout.strip():
+                return
+        if kind == 'wifi':
+            radio = subprocess.run(['nmcli', 'radio', 'wifi'], capture_output=True, text=True, timeout=5)
+            if radio.returncode or radio.stdout.strip() != 'enabled':
+                return
+            devices = subprocess.run(['nmcli', '-t', '-f', 'TYPE,STATE', 'device'], capture_output=True, text=True, timeout=5)
+            # Leave association, roaming and recovery scans to NetworkManager.
+            if devices.returncode or any(line.startswith('wifi:') and line.split(':', 1)[1] not in ('connected', 'disconnected') for line in devices.stdout.splitlines()):
+                return
+        if kind == 'bluetooth':
+            devices = subprocess.run(['nmcli', '-t', '-f', 'TYPE,STATE', 'device'], capture_output=True, text=True, timeout=5)
+            if devices.returncode or any(line.startswith('wifi:') and line.split(':', 1)[1] not in ('connected', 'disconnected', 'unavailable') for line in devices.stdout.splitlines()):
+                return
+            connected = subprocess.run(['bluetoothctl', 'devices', 'Connected'], capture_output=True, text=True, timeout=5)
+            if connected.returncode == 0 and connected.stdout.strip():
+                return
+        command = ['nmcli', '--wait', '10', 'device', 'wifi', 'rescan'] if kind == 'wifi' else ['bluetoothctl', '--timeout', '5', 'scan', 'on']
+        result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+        if result.returncode:
+            raise RuntimeError((result.stderr or result.stdout).strip())
+        (runtime / f'voltrix-{kind}-scan-completed').write_text(str(time.time_ns()))
+        subprocess.run(['nmcli', '-t', '-f', 'SSID,SIGNAL,SECURITY', 'device', 'wifi', 'list', '--rescan', 'no'] if kind == 'wifi' else ['bluetoothctl', 'devices'], check=True, timeout=10)
+
+
+def worker():
+    due = {}
+    while True:
+        for kind, interval in settings().items():
+            if time.monotonic() >= due.get(kind, 0):
+                try:
+                    discover(kind, background=True)
+                except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                    print(f'[Voltrix] {kind} scan: {error}', file=sys.stderr, flush=True)
+                # Avoid repeated off-channel Wi-Fi scans starving traffic.
+                delay = max(30.0, interval / 1000)
+                due[kind] = time.monotonic() + delay
+        time.sleep(0.1)
+
+
+def main(args):
+    if len(args) not in (2, 4) or args[0] != 'scan' or args[1] not in ('wifi', 'bluetooth') or (len(args) == 4 and args[2] != 'interval'):
+        print('Usage: vlt scan wifi|bluetooth [interval MILLISECONDS]', file=sys.stderr)
+        return 1
+    kind = args[1]
+    try:
+        if len(args) == 4:
+            interval = int(args[3])
+            if interval < 0:
+                raise ValueError('interval must be zero or greater')
+            path = config_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.with_suffix('.lock').open('w') as gate:
+                fcntl.flock(gate, fcntl.LOCK_EX)
+                value = settings()
+                value[kind] = interval
+                with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as temp:
+                    json.dump(value, temp)
+                os.replace(temp.name, path)
+            print(f'[Voltrix] {kind} scan interval saved: {interval} ms.' + (' Continuous scanning consumes more power.' if interval == 0 else ''))
+            subprocess.run(['systemctl', '--user', 'start', 'voltrix-hardware-watch.service'], check=True)
+        else:
+            print(f'[Voltrix] Scanning {kind}...', flush=True)
+            discover(kind)
+            print('[Voltrix] Scan completed.')
+        return 0
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        print(f'[Voltrix] Scan failed: {error}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

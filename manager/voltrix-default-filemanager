@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Makes Filewave the default for folders (inode/directory) unless the user already has a working file manager there.
+
+"Working" means: the default resolves to an installed desktop entry in the FileManager category. A default that points at a
+program that is not installed (for example dolphin.desktop without Dolphin) silently falls back to whichever app lists
+inode/directory first - on this system that was a text editor - so it counts as not set.
+"""
+import configparser
+import os
+import re
+import subprocess
+import sys
+
+ENTRY = "voltrix-filewave.desktop"
+
+
+def run(*command):
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def entry_path(desktop_id):
+    data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    data_dirs = (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
+    for base in [data_home, *data_dirs]:
+        candidate = os.path.join(base, "applications", desktop_id)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def is_file_manager(path):
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        parser.read(path, encoding="utf-8")
+        return "FileManager" in parser.get("Desktop Entry", "Categories", fallback="").split(";")
+    except (configparser.Error, OSError, UnicodeDecodeError):
+        return False
+
+
+def main():
+    if entry_path(ENTRY) is None:
+        print("Filewave desktop entry is not installed; nothing changed")
+        return 0
+    text = run("gio", "mime", "inode/directory")
+    match = re.search(r"[^\s“”\"]+\.desktop", (text or "").split("\n", 1)[0])
+    current = match.group(0) if match else ""
+    path = entry_path(current) if current else None
+    if current == ENTRY or (path and is_file_manager(path)):
+        print(f"folders already open with {current}; kept")
+        return 0
+    if run("xdg-mime", "default", ENTRY, "inode/directory") is None:
+        print("could not set the default", file=sys.stderr)
+        return 1
+    print(f"folders now open with Filewave (was: {current or 'nothing'})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

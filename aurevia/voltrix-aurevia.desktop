@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Aurevia
+GenericName=Web Browser
+Comment=Web browser with GX Control, sidebar messengers and Speed Dial
+Exec=/usr/lib/voltrix/aurevia/Aurevia %U
+Icon=voltrix-aurevia
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=Aurevia
+Keywords=aurevia;browser;web;internet;

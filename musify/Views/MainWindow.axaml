@@ -1,0 +1,357 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Musify"
+        xmlns:views="using:Musify.Views"
+        xmlns:core="using:Musify.Core"
+        x:Class="Musify.Views.MainWindow"
+        Title="Musify"
+        Icon="avares://Musify/Assets/logo.ico"
+        Background="{DynamicResource BgMainBrush}"
+        Width="1280" Height="760" MinWidth="960" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="Full"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="40">
+
+  <Window.Styles>
+    <!-- Active nav item: yellow left accent + tinted background (same as Horizone Engine Hub) -->
+    <Style Selector="Button.navButtonActive">
+      <Setter Property="Background" Value="{DynamicResource AccentA26}"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="10" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                  BorderThickness="2,0,0,0" BorderBrush="{DynamicResource AccentBrush}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.navButtonActive:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource AccentA33}"/>
+    </Style>
+
+    <Style Selector="Menu">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="MenuItem">
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="MenuItem:selected">
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
+    </Style>
+    <Style Selector="MenuItem /template/ Border#PopupBorder">
+      <Setter Property="Background" Value="{DynamicResource VoltPanelBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}"/>
+    </Style>
+
+    <!-- Sidebar icons follow the button's foreground (hover / active colours) -->
+    <Style Selector="Button.navButton Path.navIcon">
+      <Setter Property="Fill" Value="{Binding $parent[Button].Foreground}"/>
+    </Style>
+
+    <Style Selector="Button.popupItem">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.popupItem:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.popupItem:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+    </Style>
+
+    <!-- Accent flat yellow button for Upgrade Plan / Sign In -->
+    <Style Selector="Button.accentFlat">
+      <Setter Property="Background" Value="#FFC94A"/>
+      <Setter Property="BorderBrush" Value="#FFC94A"/>
+      <Setter Property="Foreground" Value="#1E1E1E"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.accentFlat:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#FFD770"/>
+    </Style>
+    <Style Selector="Button.accentFlat:pressed /template/ Border#Bd">
+      <Setter Property="Background" Value="#E6B23F"/>
+    </Style>
+  </Window.Styles>
+
+  <Border Name="WindowOutlineBorder" Background="{DynamicResource BgMainBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0">
+  <Grid Name="RootGrid">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="40"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="84"/>
+    </Grid.RowDefinitions>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- TOP MENU BAR -->
+    <Border Grid.Row="0" Grid.ColumnSpan="2" Background="{DynamicResource BgSidebarBrush}" ZIndex="10" Name="TopBar">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel x:Name="TitleBarLogoStack" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+          <TextBlock Text="MUSIFY" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="Black" VerticalAlignment="Center" Margin="12,0,8,0" IsHitTestVisible="False"/>
+
+          <Grid>
+            <Menu Name="TopMenu" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center">
+            <MenuItem Header="_File">
+              <MenuItem Header="Add Music Folder..." Click="AddFolder_Click"/>
+              <MenuItem Header="Scan Library" Click="ScanLibrary_Click"/>
+              <MenuItem Header="Refresh" InputGesture="F5" Click="Refresh_Click"/>
+              <MenuItem Header="Import Playlist..." Click="MenuImport_Click"/>
+              <MenuItem Header="Export All Playlists..." Click="MenuExport_Click"/>
+              <MenuItem Header="Exit" InputGesture="Ctrl+Shift+Q" Click="CloseButton_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Playback">
+              <MenuItem Header="Play / Pause" InputGesture="Space" Click="MenuPlayPause_Click"/>
+              <MenuItem Header="Next" InputGesture="PageDown" Click="MenuNext_Click"/>
+              <MenuItem Header="Previous" InputGesture="PageUp" Click="MenuPrevious_Click"/>
+              <MenuItem Header="Shuffle" Click="MenuShuffle_Click"/>
+              <MenuItem Header="Repeat" Click="MenuRepeat_Click"/>
+              <MenuItem Header="Now Playing" Click="ExpandPlayer_Click"/>
+            </MenuItem>
+            <MenuItem Header="_View">
+              <MenuItem Header="Home" Click="NavButton_Click" Tag="Home"/>
+              <MenuItem Header="Search" Click="NavButton_Click" Tag="Search"/>
+              <MenuItem Header="Library" Click="NavButton_Click" Tag="Library"/>
+              <MenuItem Header="Playlists" Click="NavButton_Click" Tag="Playlists"/>
+              <MenuItem Header="Languages" Click="NavButton_Click" Tag="Languages"/>
+              <MenuItem Header="Download" Click="NavButton_Click" Tag="Download"/>
+              <MenuItem Header="Settings" Click="NavButton_Click" Tag="Settings"/>
+            </MenuItem>
+          </Menu>
+            <TextBlock Name="SettingsHeaderLabel" Text="Settings" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0"
+                       IsVisible="False" Opacity="0"/>
+          </Grid>
+        </StackPanel>
+
+        <Border Grid.Column="1" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar"/>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+          <Button x:Name="ThemeToggleBtn" Classes="navButton" Width="28" Height="28" Padding="0" Margin="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+            <PathIcon Name="ThemeToggleIcon" Width="14" Height="14" />
+          </Button>
+          <Button x:Name="SettingsBtn" Classes="navButton" Width="28" Height="28" Padding="0" Margin="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Settings (Ctrl+,)">
+            <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_settings.svg" Width="14" Height="14"/>
+          </Button>
+
+          <!-- Room for the native caption buttons (drawn by the window chrome in App.axaml, as in Horizone IDE). -->
+          <Border x:Name="CaptionButtonsSpace" Width="142" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ANIMATED BLOB LAYER (behind sidebar + content + player) -->
+    <Canvas Name="BlobCanvas" Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="2" Background="{DynamicResource BgMainBrush}" IsHitTestVisible="False" ClipToBounds="True">
+      <Ellipse Name="Blob1" Width="500" Height="500" Canvas.Left="-120" Canvas.Top="-160">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#CCFFC94A" Offset="0"/><GradientStop Color="#00FFC94A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="Blob2" Width="560" Height="560" Canvas.Left="640" Canvas.Top="120">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#AA3B82F6" Offset="0"/><GradientStop Color="#003B82F6" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="Blob3" Width="420" Height="420" Canvas.Left="-60" Canvas.Top="360">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#88FFB020" Offset="0"/><GradientStop Color="#00FFB020" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="Blob4" Width="440" Height="440" Canvas.Left="820" Canvas.Top="-130">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#776366D4" Offset="0"/><GradientStop Color="#006366D4" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="Blob5" Width="320" Height="320" Canvas.Left="160" Canvas.Top="180">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#55FFC94A" Offset="0"/><GradientStop Color="#00FFC94A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+    </Canvas>
+
+    <!-- SIDEBAR (collapsible, same layout as APEX) -->
+    <Border Name="SidebarPanel" Grid.Row="1" Grid.Column="0" Background="{DynamicResource BgSidebarBrush}">
+      <DockPanel LastChildFill="True">
+        <StackPanel VerticalAlignment="Top">
+          <!-- Hamburger -->
+          <StackPanel Margin="10,12,10,0">
+            <Button Classes="navButton" Click="SidebarToggle_Click" ToolTip.Tip="Toggle Sidebar" Padding="10,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Viewbox Width="17" Height="17">
+                  <Canvas Width="24" Height="24">
+                    <Path Classes="navIcon" Data="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/>
+                  </Canvas>
+                </Viewbox>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <TextBlock Name="TxtHeaderMain" Text="M A I N" Foreground="{DynamicResource VoltMutedBrush}" FontSize="9" FontWeight="Bold" Margin="22,16,0,6"/>
+          <StackPanel Margin="10,0">
+          <Button Name="NavHome" Classes="navButton" Click="NavButton_Click" Tag="Home" ToolTip.Tip="Home" Padding="10,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_home.svg" Width="17" Height="17"/>
+              <TextBlock Name="TxtHome" Text="Home" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button Name="NavSearch" Classes="navButton" Click="NavButton_Click" Tag="Search" ToolTip.Tip="Search" Padding="10,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_search.svg" Width="17" Height="17"/>
+              <TextBlock Name="TxtSearch" Text="Search" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button Name="NavLibrary" Classes="navButton" Click="NavButton_Click" Tag="Library" ToolTip.Tip="Library" Padding="10,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_music_library.svg" Width="17" Height="17"/>
+              <TextBlock Name="TxtLibrary" Text="Library" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button Name="NavPlaylists" Classes="navButton" Click="NavButton_Click" Tag="Playlists" ToolTip.Tip="Playlists" Padding="10,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_playlist.svg" Width="17" Height="17"/>
+              <TextBlock Name="TxtPlaylists" Text="Playlists" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button Name="NavDownload" Classes="navButton" Click="NavButton_Click" Tag="Download" ToolTip.Tip="Download" Padding="10,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_download.svg" Width="17" Height="17"/>
+              <TextBlock Name="TxtDownload" Text="Download" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+          </Button>
+          <Button Name="NavLanguages" Classes="navButton" Click="NavButton_Click" Tag="Languages" ToolTip.Tip="Languages" Padding="10,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_globe.svg" Width="17" Height="17"/>
+              <TextBlock Name="TxtLanguages" Text="Languages" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </StackPanel>
+          </Button>
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- MAIN CONTENT -->
+    <Border Name="MainPageBorder" Grid.Row="1" Grid.Column="1" BorderThickness="1,1,0,0" Background="{DynamicResource BgMainBrush}">
+      <Border.BorderBrush>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Color="#FFC94A" Offset="0.0"/>
+          <GradientStop Color="#FFB020" Offset="0.05"/>
+          <GradientStop Color="#3A3A4A" Offset="0.35"/>
+          <GradientStop Color="#1E1E2A" Offset="0.6"/>
+          <GradientStop Color="#1E1E2A" Offset="1.0"/>
+        </LinearGradientBrush>
+      </Border.BorderBrush>
+      <Grid>
+        <views:HomePage      Name="PageHome"/>
+        <views:SearchPage    Name="PageSearch"    IsVisible="False"/>
+        <views:LibraryPage   Name="PageLibrary"   IsVisible="False"/>
+        <views:PlaylistsPage Name="PagePlaylists" IsVisible="False"/>
+        <views:LanguagesPage Name="PageLanguages" IsVisible="False"/>
+        <views:DownloadPage  Name="PageDownload"  IsVisible="False"/>
+      </Grid>
+    </Border>
+
+    <!-- Morphing Settings Shell Screen (matches Horizone IDEWindow.Settings) -->
+    <Grid Name="SettingsShellHost" Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="2" RowDefinitions="Auto,*"
+          IsVisible="False" Opacity="0" Background="{DynamicResource BgMainBrush}" ZIndex="30">
+      <Border Grid.Row="0" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+        <Button Name="ShellBackBtn" Classes="navButton" Padding="10,4" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <TextBlock Text="&#x2190;" FontSize="14" VerticalAlignment="Center"/>
+            <TextBlock Text="Back to Musify" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Border>
+      <views:SettingsPage Name="PageSettings" Grid.Row="1"/>
+    </Grid>
+
+    <!-- PLAYER BAR -->
+    <Border Name="PlayerBar" Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,1,0,0">
+      <local:SpectrumLayout Name="PlayerBarSpectrum" BarColor="#60FFC94A" TargetUnitWidth="7.0" MinBarHeight="3.0" Padding="16,0">
+        <Grid ColumnDefinitions="300,*,300">
+          <!-- Now playing -->
+          <Grid Grid.Column="0" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center" Cursor="Hand" PointerPressed="NowPlaying_PointerPressed" Background="Transparent">
+            <Border Width="52" Height="52" CornerRadius="8" Background="{DynamicResource VoltSubtleBrush}" ClipToBounds="True">
+              <Grid>
+                <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_music_note.svg" Width="22" Height="22" Foreground="{DynamicResource VoltMutedBrush}"/>
+                <Image Source="{Binding CurrentTrack.AlbumArt, Converter={x:Static core:AlbumArtConverter.Instance}}" Stretch="UniformToFill"/>
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
+              <TextBlock Text="{Binding CurrentTrack.Title, FallbackValue='Not playing', TargetNullValue='Not playing'}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding CurrentTrack.Artist, FallbackValue='Pick a song to start', TargetNullValue='Pick a song to start'}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <Button Grid.Column="2" Classes="iconButton" Command="{Binding ToggleLikeCommand}" IsVisible="{Binding HasTrack}" ToolTip.Tip="Like">
+              <local:SvgIcon Source="{Binding LikeIcon}" Foreground="{Binding LikeBrush}" Width="16" Height="16"/>
+            </Button>
+          </Grid>
+
+          <!-- Transport + seek -->
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Stretch" MaxWidth="560" Spacing="4">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+              <Button Name="BtnShuffle" Classes="iconButton" Command="{Binding ToggleShuffleCommand}" ToolTip.Tip="Shuffle">
+                <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_shuffle.svg" Width="16" Height="16"/>
+              </Button>
+              <Button Classes="iconButton" Command="{Binding PreviousCommand}" ToolTip.Tip="Previous (PgUp)">
+                <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_previous.svg" Width="16" Height="16"/>
+              </Button>
+              <Button Classes="playButton" Width="38" Height="38" Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play / Pause">
+                <local:SvgIcon Source="{Binding PlayPauseIcon}" Width="14" Height="14"/>
+              </Button>
+              <Button Classes="iconButton" Command="{Binding NextCommand}" ToolTip.Tip="Next (PgDn)">
+                <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_next.svg" Width="16" Height="16"/>
+              </Button>
+              <Button Name="BtnRepeat" Classes="iconButton" Command="{Binding ToggleRepeatCommand}" ToolTip.Tip="Repeat">
+                <local:SvgIcon Source="{Binding RepeatIcon}" Width="16" Height="16"/>
+              </Button>
+            </StackPanel>
+            <Grid ColumnDefinitions="44,*,44">
+              <TextBlock Grid.Column="0" Text="{Binding FormattedPosition}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+              <local:CrossfadeLane Grid.Column="1" Duration="{Binding Duration}" ZoneMs="{Binding CrossfadeSettingMs}" FadeMs="{Binding ActiveCrossfadeMs}" Progress="{Binding CrossfadeProgress}" Height="3" VerticalAlignment="Center" Margin="7,14,7,0" ToolTip.Tip="Crossfade"/>
+              <local:XimeProgressBar Grid.Column="1" Name="SeekSlider" Maximum="{Binding SeekMaximum}" Value="{Binding Position, Mode=OneWay}" ProgressStyle="Segments" IsSeekable="True" Cursor="Hand" VerticalAlignment="Center" Margin="0,-10"/>
+              <TextBlock Grid.Column="2" Text="{Binding FormattedRemaining}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </Grid>
+          </StackPanel>
+
+          <!-- Right: Play On-Device + Queue + Fullscreen -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="4">
+            <Button Classes="iconButton" Click="ExpandPlayer_Click" ToolTip.Tip="Now playing and queue">
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_queue.svg" Width="16" Height="16"/>
+            </Button>
+            <Button Classes="iconButton" Click="ExpandPlayer_Click" ToolTip.Tip="Full-screen player">
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_expand.svg" Width="16" Height="16"/>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </local:SpectrumLayout>
+    </Border>
+
+    <!-- EXPANDED PLAYER (overlay over content + player bar) -->
+    <views:NowPlayingView Name="ExpandedPlayer" Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="2" IsVisible="False" ZIndex="20"/>
+  </Grid>
+  </Border>
+</Window>

@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply saved Voltrix USB 3.0+, Thunderbolt, MTP, and fast-charging settings
+ConditionPathExists=/var/lib/voltrix/usb.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vlt.usb apply
+
+[Install]
+WantedBy=multi-user.target

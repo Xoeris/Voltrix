@@ -1,0 +1,12 @@
+[Unit]
+Description=Voltrix audio and connectivity device watcher
+After=pipewire.service pipewire-pulse.service wireplumber.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/vlt.hardware audio-watch
+Restart=always
+RestartSec=2s
+
+[Install]
+WantedBy=default.target

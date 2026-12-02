@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Musify"
+             xmlns:views="using:Musify.Views"
+             x:Class="Musify.Views.HomePage"
+             Background="Transparent">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="30,24,30,28">
+
+      <!-- HEADER -->
+      <DockPanel Margin="0,0,0,28">
+        <Border DockPanel.Dock="Right" Background="#121218" Width="280" Height="36" CornerRadius="18" BorderBrush="#202028" BorderThickness="1"
+                Cursor="Hand" PointerPressed="SearchBox_PointerPressed" VerticalAlignment="Center">
+          <Grid>
+            <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_search.svg" Foreground="#5A5A68" Width="16" Height="16" HorizontalAlignment="Left" Margin="12,0,0,0"/>
+            <TextBlock Text="SEARCH SONGS, ARTISTS, ALBUMS" Foreground="#5A5A68" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="38,0,0,0"/>
+          </Grid>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Greeting}" Foreground="#F0F0F5" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="Your music, on every desktop." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- EMPTY STATE -->
+      <Border Classes="dashCard" Padding="32" IsVisible="{Binding IsEmpty}" Margin="0,0,0,28">
+        <StackPanel HorizontalAlignment="Center" Spacing="10">
+          <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_music_note.svg" Width="44" Height="44" Foreground="#555566"/>
+          <TextBlock Text="No music found yet" Foreground="#F0F0F5" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
+          <TextBlock Text="Musify scans your Music and Downloads folders. Add another folder to include more songs." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"/>
+          <Button Classes="squareButton accent" Content="+  ADD MUSIC FOLDER" HorizontalAlignment="Center" Margin="0,8,0,0" Click="AddFolder_Click"/>
+        </StackPanel>
+      </Border>
+
+      <!-- STAT CARDS (APEX dashboard row) -->
+      <Grid ColumnDefinitions="*,16,*,16,*" Margin="0,0,0,16" IsVisible="{Binding !IsEmpty}">
+        <Border Grid.Column="0" Classes="dashCard" Padding="20,16">
+          <StackPanel>
+            <TextBlock Text="Songs" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding TotalTracks}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="36" FontWeight="Bold" Margin="0,8,0,4"/>
+            <TextBlock Text="in your library" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"/>
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="2" Classes="dashCard" Padding="20,16">
+          <StackPanel>
+            <TextBlock Text="Liked Songs" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding LikedCount}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="36" FontWeight="Bold" Margin="0,8,0,4"/>
+            <TextBlock Text="saved favourites" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"/>
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="4" Classes="dashCard" Padding="20,16">
+          <StackPanel>
+            <TextBlock Text="Recently Played" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding PlayedCount}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="36" FontWeight="Bold" Margin="0,8,0,4"/>
+            <TextBlock Text="recent tracks" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- RECENTLY PLAYED -->
+      <Border Name="RecentlyPlayedSection" Classes="dashCard" Margin="0,0,0,16">
+        <StackPanel>
+          <TextBlock Text="Recently Played" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,14"/>
+
+        <ItemsControl Name="RecentlyPlayedList" ItemsSource="{Binding RecentlyPlayed}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- LIKED -->
+      <Border Name="LikedSection" Classes="dashCard" Margin="0,0,0,16">
+        <StackPanel>
+          <TextBlock Text="Liked Songs" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,14"/>
+
+        <ItemsControl Name="LikedList" ItemsSource="{Binding Liked}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- RECENTLY ADDED -->
+      <Border Name="RecentlyAddedSection" Classes="dashCard" Margin="0,0,0,16">
+        <StackPanel>
+          <TextBlock Text="Recently Added" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,14"/>
+
+        <ItemsControl Name="RecentlyAddedList" ItemsSource="{Binding RecentlyAdded}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

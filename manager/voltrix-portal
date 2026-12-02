@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Voltrix backend for xdg-desktop-portal: org.freedesktop.impl.portal.FileChooser.
+
+Browsers (Opera GX, Chrome, Firefox) and GTK/Qt apps ask the portal for a file dialog. This service answers by running
+Filewave in picker mode, so every application in a Voltrix session uses the same file chooser. Nothing else (no GTK,
+zenity or KDE dialog) is involved.
+"""
+import mimetypes
+import os
+import sys
+import time
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+BUS_NAME = "org.freedesktop.impl.portal.desktop.voltrix"
+OBJECT_PATH = "/org/freedesktop/portal/desktop"
+IDLE_SECONDS = 90
+
+FILECHOOSER_XML = """
+<node>
+  <interface name="org.freedesktop.impl.portal.FileChooser">
+    <method name="OpenFile">
+      <arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/>
+      <arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+      <arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/>
+    </method>
+    <method name="SaveFile">
+      <arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/>
+      <arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+      <arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/>
+    </method>
+    <method name="SaveFiles">
+      <arg type="o" name="handle" direction="in"/><arg type="s" name="app_id" direction="in"/>
+      <arg type="s" name="parent_window" direction="in"/><arg type="s" name="title" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+      <arg type="u" name="response" direction="out"/><arg type="a{sv}" name="results" direction="out"/>
+    </method>
+    <property name="version" type="u" access="read"/>
+  </interface>
+</node>
+"""
+REQUEST_XML = """
+<node>
+  <interface name="org.freedesktop.impl.portal.Request">
+    <method name="Close"/>
+  </interface>
+</node>
+"""
+
+active = {}          # handle -> Gio.Subprocess
+last_activity = time.monotonic()
+loop = GLib.MainLoop()
+
+
+def log(message):
+    print(f"voltrix-portal: {message}", file=sys.stderr, flush=True)
+
+
+def filewave_path():
+    for candidate in (
+        os.environ.get("VOLTRIX_FILEWAVE_APP"),
+        "/usr/lib/voltrix/filewave/Filewave",
+    ):
+        if candidate and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def wayland_display():
+    """The compositor socket; D-Bus-activated services do not always inherit WAYLAND_DISPLAY."""
+    display = os.environ.get("WAYLAND_DISPLAY")
+    if display:
+        return display
+    runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    try:
+        sockets = sorted(name for name in os.listdir(runtime) if name.startswith("wayland-") and not name.endswith(".lock"))
+    except OSError:
+        return None
+    return sockets[0] if sockets else None
+
+
+def bytes_to_path(value):
+    if value is None:
+        return None
+    if isinstance(value, (list, tuple)):
+        value = bytes(value)
+    if isinstance(value, bytes):
+        value = value.rstrip(b"\0").decode("utf-8", "replace")
+    return value or None
+
+
+def glob_list(patterns):
+    """Globs for one portal filter (list of (kind, pattern)); kind 0 is a glob, 1 a MIME type, possibly "image/*"."""
+    globs = []
+    for kind, pattern in patterns:
+        if kind == 0:
+            globs.append(pattern)
+        elif pattern in ("*/*", "*"):
+            return ["*"]
+        elif pattern.endswith("/*"):
+            prefix = pattern[:-1]
+            globs.extend("*" + ext for ext, mime in mimetypes.types_map.items() if mime.startswith(prefix))
+        else:
+            globs.extend("*" + ext for ext in mimetypes.guess_all_extensions(pattern))
+    if any(glob in ("*", "*.*") for glob in globs):
+        return ["*"]
+    seen, unique = set(), []
+    for glob in globs:
+        if glob.lower() not in seen:
+            seen.add(glob.lower())
+            unique.append(glob)
+    return unique or ["*"]          # a filter we cannot express must not hide every file
+
+
+def filter_entries(filters, current):
+    """The portal's filters as a list of (name, [(kind, pattern)]) plus the index of the one to start with."""
+    entries = [(name, [tuple(p) for p in patterns]) for name, patterns in (filters or [])]
+    index = 0
+    if current:
+        wanted = (current[0], [tuple(p) for p in current[1]])
+        if wanted in entries:
+            index = entries.index(wanted)
+        else:                                   # an app may name a current filter that is not in its list
+            entries.insert(0, wanted)
+    return entries, index
+
+
+def filters_argument(entries):
+    """Filewave's --filters text ("Images|*.png *.jpg;;All files|*"); None when there is nothing to choose or filter."""
+    groups = [(name.replace("|", "/").replace(";;", ";"), glob_list(patterns)) for name, patterns in entries]
+    if not groups or (len(groups) == 1 and groups[0][1] == ["*"]):
+        return None
+    return ";;".join(f"{name}|{' '.join(globs)}" for name, globs in groups)
+
+
+def build_command(method, title, options):
+    """(command, filter entries) for Filewave, or (None, []) when Filewave is not installed."""
+    filewave = filewave_path()
+    if not filewave:
+        return None, []
+    entries, filter_index = filter_entries(options.get("filters"), options.get("current_filter"))
+    command = [filewave, "--title", title or ("Save as" if method != "OpenFile" else "Choose a file")]
+    start = bytes_to_path(options.get("current_folder"))
+    if method == "OpenFile":
+        mode = "folder" if options.get("directory") else "files" if options.get("multiple") else "file"
+        command += ["--pick", mode]
+        if mode != "folder" and (argument := filters_argument(entries)):
+            command += ["--filters", argument, "--filter-index", str(filter_index)]
+    elif method == "SaveFile":
+        command += ["--pick", "save"]
+        suggested = options.get("current_name") or ""
+        current_file = bytes_to_path(options.get("current_file"))
+        if current_file:
+            start = start or os.path.dirname(current_file)
+            suggested = suggested or os.path.basename(current_file)
+        if suggested:
+            command += ["--name", suggested]
+        if argument := filters_argument(entries):
+            command += ["--filters", argument, "--filter-index", str(filter_index)]
+    else:                                      # SaveFiles: choose the destination folder
+        command += ["--pick", "folder"]
+    if start and os.path.isdir(start):
+        command += ["--start", start]
+    return command, entries
+
+
+def finish(invocation, response, uris=None, current_filter=None):
+    results = {}
+    if uris is not None:
+        results["uris"] = GLib.Variant("as", uris)
+    if current_filter is not None:              # the filter the user had selected, so the app can pick the file type to write
+        results["current_filter"] = GLib.Variant("(sa(us))", (current_filter[0], [tuple(p) for p in current_filter[1]]))
+    invocation.return_value(GLib.Variant("(ua{sv})", (response, results)))
+
+
+def handle_chooser(method, parameters, invocation, connection):
+    global last_activity
+    last_activity = time.monotonic()
+    handle, _app_id, _parent, title, options = parameters.unpack()
+    command, entries = build_command(method, title, options)
+    if command is None:
+        log("Filewave is not installed; cannot show a file chooser")
+        finish(invocation, 2)
+        return
+
+    # The Request object lets the portal cancel a dialog that is still open.
+    request_info = Gio.DBusNodeInfo.new_for_xml(REQUEST_XML).interfaces[0]
+
+    def request_call(_c, _sender, _path, _iface, name, _params, call):
+        if name == "Close" and handle in active:
+            active[handle].force_exit()
+        call.return_value(None)
+
+    try:
+        registration = connection.register_object(handle, request_info, request_call, None, None)
+    except GLib.Error:
+        registration = None
+
+    launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.STDOUT_PIPE)
+    display = wayland_display()
+    if display:
+        launcher.setenv("WAYLAND_DISPLAY", display, True)
+    process = launcher.spawnv(command)
+    active[handle] = process
+
+    def done(source, result):
+        global last_activity
+        last_activity = time.monotonic()
+        active.pop(handle, None)
+        if registration:
+            connection.unregister_object(registration)
+        try:
+            _ok, stdout, _stderr = source.communicate_utf8_finish(result)
+        except GLib.Error as error:
+            log(f"Filewave failed: {error.message}")
+            finish(invocation, 2)
+            return
+        status = source.get_exit_status() if source.get_if_exited() else -1
+        output = [line.strip() for line in (stdout or "").splitlines() if line.strip()]
+        lines = [line for line in output if line.startswith("/")]            # chosen paths are absolute
+        chosen = next((line for line in output if line.startswith("#filter ")), None)
+        current_filter = None
+        if chosen and chosen[8:].isdigit() and int(chosen[8:]) < len(entries):
+            current_filter = entries[int(chosen[8:])]
+        if status == 0 and lines:
+            if method == "SaveFiles":
+                names = [bytes_to_path(item) for item in options.get("files", [])]
+                lines = [os.path.join(lines[0], name) for name in names if name]
+            finish(invocation, 0, [GLib.filename_to_uri(path, None) for path in lines], current_filter)
+        elif status == 1 or not lines and status == 0:
+            finish(invocation, 1)               # cancelled
+        else:
+            finish(invocation, 2)
+
+    process.communicate_utf8_async(None, None, done)
+
+
+def on_method_call(connection, _sender, _path, _interface, method, parameters, invocation):
+    if method in ("OpenFile", "SaveFile", "SaveFiles"):
+        handle_chooser(method, parameters, invocation, connection)
+    else:
+        invocation.return_error_literal(Gio.dbus_error_quark(), Gio.DBusError.UNKNOWN_METHOD, f"Unknown method {method}")
+
+
+def on_get_property(_connection, _sender, _path, _interface, name):
+    return GLib.Variant("u", 3) if name == "version" else None
+
+
+def on_bus_acquired(connection, _name):
+    info = Gio.DBusNodeInfo.new_for_xml(FILECHOOSER_XML).interfaces[0]
+    connection.register_object(OBJECT_PATH, info, on_method_call, on_get_property, None)
+
+
+def idle_check():
+    if not active and time.monotonic() - last_activity > IDLE_SECONDS:
+        loop.quit()
+        return False
+    return True
+
+
+def main():
+    Gio.bus_own_name(Gio.BusType.SESSION, BUS_NAME, Gio.BusNameOwnerFlags.NONE, on_bus_acquired, None,
+                     lambda *_: loop.quit())
+    GLib.timeout_add_seconds(15, idle_check)
+    loop.run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

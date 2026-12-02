@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B1A12"/><stop offset="1" stop-color="#050503"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE38A"/><stop offset="1" stop-color="#FFC94A"/></linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="58"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="8" y="8" width="240" height="240" fill="url(#bg)"/>
+    <rect x="8" y="8" width="240" height="240" fill="none" stroke="#FFC94A" stroke-opacity="0.35" stroke-width="4" rx="58"/>
+    <g fill="none" stroke="url(#gold)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)" opacity="0.55">
+      <path d="M92 74 L40 128 L92 182"/><path d="M164 74 L216 128 L164 182"/><path d="M142 60 L114 196"/>
+    </g>
+    <g fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M92 74 L40 128 L92 182"/><path d="M164 74 L216 128 L164 182"/>
+    </g>
+    <rect x="132" y="92" width="10" height="72" rx="3" fill="#FFE38A"/>
+  </g>
+</svg>

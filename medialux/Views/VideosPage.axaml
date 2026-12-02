@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Medialux.Views.VideosPage"
+             Background="Transparent">
+  <Grid RowDefinitions="Auto,*">
+    <Border Grid.Row="0" Padding="28,22,28,14" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Spacing="4">
+          <TextBlock Text="Videos" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="30" FontWeight="Bold"/>
+          <TextBlock x:Name="SubtitleText" Text="Local video clips and recordings." Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5"/>
+        </StackPanel>
+        <Button Grid.Column="1" Classes="squareButton" Content="Refresh" Click="Refresh_Click" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Padding="28,18,28,28">
+      <StackPanel>
+        <WrapPanel x:Name="VideosWrap" Orientation="Horizontal"/>
+        <Border x:Name="EmptyState" Classes="dashCard" Padding="36" Margin="0,24,0,0" IsVisible="False" HorizontalAlignment="Center" MaxWidth="440">
+          <StackPanel Spacing="10" HorizontalAlignment="Center">
+            <TextBlock Text="No videos found" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center"/>
+            <TextBlock Text="Add a folder containing videos in Settings or place clips in your Videos folder."
+                       FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

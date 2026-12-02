@@ -1,0 +1,975 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:VoltDsk"
+        x:Class="VoltDsk.MainWindow"
+        Title="Voltrix Overlay"
+        Width="960" Height="640" MinWidth="320" MinHeight="360"
+        CanResize="False" WindowDecorations="None" ShowInTaskbar="False" Background="Transparent" Foreground="#F3F0F7"
+        WindowStartupLocation="CenterScreen" Opened="MainWindow_Opened" SizeChanged="MainWindow_SizeChanged"
+        KeyDown="Desktop_KeyDown" KeyUp="Desktop_KeyUp" PointerEntered="Desktop_PointerMoved" PointerMoved="Desktop_PointerMoved"
+        PointerExited="Desktop_PointerExited" PointerPressed="Desktop_PointerPressed" PointerReleased="Desktop_PointerReleased" xmlns:shared="using:Voltrix.Shared">
+    <Grid>
+    <Grid Name="DesktopRoot" ColumnDefinitions="60,*" Background="Transparent" SizeChanged="DesktopRoot_SizeChanged">
+    <!-- Kept attached to this visible window so Avalonia can rasterize the compositor frame assets. -->
+    <Canvas x:Name="WindowFrameAssetHost" Width="288" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top"
+            Opacity="0" IsHitTestVisible="False" ZIndex="-1">
+      <local:WindowFrameBrand x:Name="WindowFrameBrandControl" />
+      <local:WindowFrameControlStrip x:Name="WindowFrameControlsControl" Canvas.Left="176" />
+    </Canvas>
+
+    <local:GlassPanel Name="SidebarShell" Grid.Column="0" ZIndex="2000000" Margin="0" CornerRadius="0" Background="#3319181F" BorderBrush="Transparent" BorderThickness="0,0,2,0" GoldGradientBorderRightOnly="True">
+      <local:GlassPanel.RenderTransform>
+        <TranslateTransform X="0">
+          <TranslateTransform.Transitions><Transitions><DoubleTransition Property="X" Duration="0:0:0.22" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions>
+        </TranslateTransform>
+      </local:GlassPanel.RenderTransform>
+      <Grid>
+      <Canvas Name="SidebarBlobCanvas" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="True" IsHitTestVisible="False">
+        <Ellipse Name="SidebarBlob1" Width="260" Height="260" Canvas.Left="-135" Canvas.Top="10">
+          <Ellipse.Fill><RadialGradientBrush><GradientStop Color="{DynamicResource AccentColorA20}" Offset="0"/><GradientStop Color="{DynamicResource AccentColorA00}" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+        </Ellipse>
+      </Canvas>
+      <DockPanel Name="SidebarLayout" LastChildFill="True" Panel.ZIndex="1">
+        <StackPanel DockPanel.Dock="Top" VerticalAlignment="Top" Name="SystemIconGroup" Margin="8,10,8,0">
+          <Button Name="NetworkButton" Classes="sidebar-nav-button" ToolTip.Tip="Wi-Fi" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="wifi">
+            <local:SvgIcon Name="WifiIcon" Source="Assets/quick-settings/xoeris_wifi_0_bar.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
+          </Button>
+          <Button Name="BluetoothButton" Classes="sidebar-nav-button" ToolTip.Tip="Bluetooth" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="bluetooth">
+            <Grid Width="44" Height="30" HorizontalAlignment="Center">
+              <StackPanel Name="BluetoothIconRow" Orientation="Horizontal" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="0">
+                <local:SvgIcon Name="BluetoothIcon" VerticalAlignment="Center" Source="Assets/quick-settings/xoeris_bluetooth.svg" Width="24" Height="24" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
+                <Grid Name="BluetoothStatusBadges" Width="11" Height="26" IsVisible="False">
+                  <Grid Name="BluetoothConnectedBadge" HorizontalAlignment="Center" VerticalAlignment="Top" Width="10" Height="10" IsVisible="False">
+                    <Ellipse Fill="{DynamicResource AccentAFF}" />
+                    <shared:MarqueeTextBlock Name="BluetoothConnectedCount" Text="0" Foreground="#18140A" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Grid>
+                  <Border Name="BluetoothBatteryBadge" HorizontalAlignment="Center" VerticalAlignment="Bottom" Width="11" Height="12" Background="Transparent" IsVisible="False">
+                    <local:SvgIcon Name="BluetoothBatteryIcon" Source="Assets/quick-settings/xoeris_battery.svg" Width="11" Height="11" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.4" StretchMode="RawViewBox">
+                      <local:SvgIcon.RenderTransform>
+                        <RotateTransform Angle="-90" />
+                      </local:SvgIcon.RenderTransform>
+                    </local:SvgIcon>
+                  </Border>
+                </Grid>
+              </StackPanel>
+            </Grid>
+          </Button>
+          <Button Name="BatteryButton" Classes="sidebar-nav-button" ToolTip.Tip="Battery" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="battery">
+            <local:SvgIcon Name="BatteryIcon" Source="Assets/quick-settings/xoeris_battery.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
+          </Button>
+          <Button Name="MonitorsButton" Classes="sidebar-nav-button" ToolTip.Tip="Monitors" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="monitors">
+            <local:SvgIcon Name="MonitorsIcon" Source="Assets/quick-settings/xoeris_monitor.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
+          </Button>
+          <!-- Workspaces: one circle each, in an outlined group like Caelestia. Click or scroll to switch, "+" adds, right-click removes the last. -->
+          <Border Name="WorkspaceGroup" BorderBrush="{DynamicResource AccentAFF}" BorderThickness="2" Margin="0,10,0,0" Padding="0,6"
+                  IsVisible="False" Background="Transparent" PointerWheelChanged="Workspace_PointerWheelChanged">
+            <StackPanel Name="WorkspaceDots" Spacing="2" HorizontalAlignment="Center" />
+          </Border>
+          <!-- Zenith (Maximum Overclock): directly below the workspace group. -->
+          <Border Name="ZenithGroup" BorderBrush="Transparent" BorderThickness="0" Margin="0,8,0,0" Padding="0,3"
+                  HorizontalAlignment="Stretch" Background="Transparent" ClipToBounds="False">
+            <Grid ClipToBounds="False" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <local:ZenithFireControl Name="ZenithFireVfx" Width="36" Height="36"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Button Name="ZenithButton" Classes="sidebar-nav-button" Width="34" Height="34" MinHeight="34" Margin="0" Padding="0"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      ToolTip.Tip="Zenith · Maximum Overclock" Click="ZenithButton_Click"
+                      PointerEntered="ZenithButton_PointerEntered" PointerExited="ZenithButton_PointerExited">
+                <local:SvgIcon Name="ZenithIcon" Source="Assets/quick-settings/xoeris_power_zenith.svg" Width="24" Height="24"
+                               Foreground="#8A909E" StretchMode="RawViewBox"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Button>
+            </Grid>
+          </Border>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" VerticalAlignment="Bottom">
+          <!-- The tray icons are grouped inside one outlined shape, always visible in the sidebar even when no tray apps are active. -->
+          <!-- Same width as the workspace group (the same 8 px side inset) and always three icons high (3 x 44 + 2 x 4 padding + 2 x 2 border), even with zero, one, or two icons. -->
+          <Border Name="SidebarTrayBorder" BorderBrush="{DynamicResource AccentAFF}" BorderThickness="2" Margin="8,6" Padding="0,4" Height="144"
+                  ClipToBounds="True" Background="Transparent" PointerWheelChanged="SidebarTray_PointerWheelChanged">
+            <StackPanel Name="SidebarTrayItems" IsVisible="False" HorizontalAlignment="Stretch" VerticalAlignment="Top" />
+          </Border>
+          <Button Name="HardwareButton" Classes="sidebar-nav-button" ToolTip.Tip="Hardware performance and fans" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="hardware">
+            <local:SvgIcon Source="Assets/quick-settings/xoeris_hardwares.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
+          </Button>
+          <Button Name="AudioButton" Classes="sidebar-nav-button" ToolTip.Tip="Audio" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="audio">
+            <local:SvgIcon Name="AudioIcon" Source="Assets/quick-settings/xoeris_audio.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
+          </Button>
+          <Button Name="SettingsButton" Classes="sidebar-nav-button" ToolTip.Tip="Voltrix Settings" Click="SettingsButton_Click">
+            <local:SvgIcon Source="Assets/quick-settings/xoeris_settings.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.24" StretchMode="RawViewBox" />
+          </Button>
+          <Button Name="PowerButton" Classes="sidebar-nav-button" Margin="12,0,12,8" ToolTip.Tip="Power" Click="PowerButton_Click">
+            <local:SvgIcon Source="Assets/quick-settings/xoeris_power.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
+          </Button>
+        </StackPanel>
+        <!-- Mode-System + Privacy Sensor Indicator: centered vertically between Workspace and Tray-System in the sidebar. -->
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Stretch" Spacing="8" ClipToBounds="False">
+        <Border Name="ModeSystemGroup" BorderBrush="{DynamicResource AccentAFF}" BorderThickness="2" Margin="8,0" Padding="0,3"
+                HorizontalAlignment="Stretch" Background="Transparent">
+          <StackPanel Name="ModeSystemItems" Spacing="4" HorizontalAlignment="Center">
+            <Button Name="ModeProgrammingButton" Classes="sidebar-nav-button" Width="32" Height="32" MinHeight="32" Margin="0" Padding="0"
+                    HorizontalAlignment="Center" Tag="programming" ToolTip.Tip="Programming Mode" Click="ModeSystemButton_Click">
+              <Border Name="ModeProgrammingBadge" Width="32" Height="32" CornerRadius="3" BorderThickness="0" BorderBrush="Transparent" Background="Transparent">
+                <local:SvgIcon Name="ModeProgrammingIcon" Source="Assets/mode-system/xoeris_coding.svg" Width="22" Height="22" Foreground="#FFE600" StrokeThicknessOverride="1.9" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Button>
+            <Button Name="ModeDesignButton" Classes="sidebar-nav-button" Width="32" Height="32" MinHeight="32" Margin="0" Padding="0"
+                    HorizontalAlignment="Center" Tag="design" ToolTip.Tip="Work Mode" Click="ModeSystemButton_Click">
+              <Border Name="ModeDesignBadge" Width="32" Height="32" CornerRadius="3" BorderThickness="0" BorderBrush="Transparent" Background="Transparent">
+                <local:SvgIcon Name="ModeDesignIcon" Source="Assets/mode-system/xoeris_work.svg" Width="22" Height="22" Foreground="#3B82F6" StrokeThicknessOverride="1.9" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Button>
+            <Button Name="ModeGamingButton" Classes="sidebar-nav-button" Width="32" Height="32" MinHeight="32" Margin="0" Padding="0"
+                    HorizontalAlignment="Center" Tag="gaming" ToolTip.Tip="Gaming Mode" Click="ModeSystemButton_Click">
+              <Border Name="ModeGamingBadge" Width="32" Height="32" CornerRadius="3" BorderThickness="0" BorderBrush="Transparent" Background="Transparent">
+                <local:SvgIcon Name="ModeGamingIcon" Source="Assets/mode-system/xoeris_gaming.svg" Width="22" Height="22" Foreground="#EF4444" StrokeThicknessOverride="1.9" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Button>
+          </StackPanel>
+        </Border>
+        </StackPanel>
+      </DockPanel>
+      </Grid>
+    </local:GlassPanel>
+
+    <!-- Quick settings flyouts open beside the rail and stay anchored to it. -->
+    <local:GlassPanel Name="SystemQuickPanel" Chamfered="True" Grid.Column="0" Grid.ColumnSpan="2" Width="345" Height="500"
+                      HorizontalAlignment="Left" VerticalAlignment="Top" Margin="52,15,0,0" ZIndex="999999"
+                      IsVisible="False" Background="#3319181F" BorderBrush="#334C4854" BorderThickness="3"
+                      GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True"
+                      CornerRadius="0" Padding="28" PointerEntered="QuickPanel_PointerEntered" PointerExited="QuickPanel_PointerExited"
+                      RenderTransformOrigin="0%,50%">
+      <local:GlassPanel.RenderTransform>
+        <TranslateTransform X="-293.33">
+          <TranslateTransform.Transitions>
+            <Transitions><DoubleTransition Property="X" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions>
+          </TranslateTransform.Transitions>
+        </TranslateTransform>
+      </local:GlassPanel.RenderTransform>
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+        <shared:MarqueeTextBlock Name="QuickPanelTitle" Text="Wireless" FontSize="23.33" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+          <StackPanel Margin="8,0,0,0" Spacing="3.33"><shared:MarqueeTextBlock Name="QuickPanelState" Text="Enabled" FontSize="17.5" Foreground="{DynamicResource AccentAFF}"/><shared:MarqueeTextBlock Name="QuickPanelSummary" Text="" FontSize="13.34" Foreground="#A9A9B7"/></StackPanel>
+          <ToggleSwitch Name="QuickPanelToggle" Grid.Column="1" MinWidth="48" MinHeight="26" OnContent="" OffContent="" IsChecked="True" VerticalAlignment="Center" Click="QuickPanelToggle_Click" />
+        </Grid>
+        <ScrollViewer Name="QuickPanelScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto">
+        <StackPanel Name="QuickPanelItems" Spacing="5.33" HorizontalAlignment="Stretch" />
+        </ScrollViewer>
+        <Button Grid.Row="3" Name="QuickPanelFooter" Content="Open settings" Classes="quick-panel-footer" HorizontalAlignment="Left" Padding="8.32,3.33" Click="QuickPanelFooter_Click" />
+      </Grid>
+    </local:GlassPanel>
+
+    <local:GlassPanel Name="WiFiLoginPanel" Grid.ColumnSpan="2" Width="{Binding #SystemQuickPanel.Width}" Height="{Binding #SystemQuickPanel.Height}" MaxHeight="{Binding #SystemQuickPanel.MaxHeight}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="437,16,0,0" ZIndex="1000001" IsVisible="False"
+                      Background="#3319181F" BorderBrush="#334C4854" BorderThickness="3" Padding="{Binding #SystemQuickPanel.Padding}" Chamfered="True" CornerRadius="0"
+                      GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True" RenderTransformOrigin="0%,50%"
+                      PointerEntered="QuickPanel_PointerEntered" PointerExited="QuickPanel_PointerExited">
+      <local:GlassPanel.RenderTransform><TranslateTransform X="-365"><TranslateTransform.Transitions>
+        <Transitions><DoubleTransition Property="X" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions>
+      </TranslateTransform.Transitions></TranslateTransform></local:GlassPanel.RenderTransform>
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+        <shared:MarqueeTextBlock Name="WiFiLoginTitle" Margin="{Binding #QuickPanelTitle.Margin}" Text="Wireless" FontSize="23.33" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}"/>
+        <StackPanel Grid.Row="1" Margin="8,0,0,0" Spacing="3.33">
+          <shared:MarqueeTextBlock Name="WiFiLoginSsid" FontSize="17.5" Foreground="{DynamicResource AccentAFF}"/>
+          <TextBlock Name="WiFiLoginStatus" FontSize="13.34" Foreground="#A9A9B7" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="5.33" HorizontalAlignment="Stretch">
+            <StackPanel Name="AdvancedWiFiPanel" Spacing="5.33" IsVisible="False">
+              <TextBlock Text="PEAP / MSCHAPv2" FontSize="13.34" Foreground="#A9A9B7" Margin="8,0"/>
+              <TextBox Name="WiFiUsername" Watermark="Username / campus email"/>
+              <TextBox Name="WiFiCaCertificate" Watermark="CA certificate path (optional)"/>
+              <TextBox Name="WiFiRadiusDomain" Watermark="RADIUS domain (optional)"/>
+            </StackPanel>
+            <StackPanel Name="NormalWiFiPanel" Spacing="5.33">
+              <TextBox Name="WiFiPassword" Watermark="Password" PasswordChar="●"/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <Button Name="WiFiConnectButton" Content="Connect" Classes="quick-panel-footer" HorizontalAlignment="Left" Padding="8.32,3.33" Click="WiFiConnect_Click"/>
+          <Button Grid.Column="1" Content="Cancel" Classes="quick-panel-footer" Padding="8.32,3.33" Click="WiFiLoginCancel_Click"/>
+        </Grid>
+      </Grid>
+    </local:GlassPanel>
+
+    <local:GlassPanel Name="PerformanceQuickPanel" Chamfered="True" Grid.Column="0" Grid.ColumnSpan="2" Width="345" Height="500"
+                      HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="437,0,0,16" ZIndex="999999"
+                      IsVisible="False" Background="#3319181F" BorderBrush="#334C4854" BorderThickness="3"
+                      GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True"
+                      CornerRadius="0" Padding="28" PointerEntered="QuickPanel_PointerEntered" PointerExited="QuickPanel_PointerExited"
+                      RenderTransformOrigin="0%,50%">
+      <local:GlassPanel.RenderTransform>
+        <TranslateTransform X="-365">
+          <TranslateTransform.Transitions>
+            <Transitions><DoubleTransition Property="X" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions>
+          </TranslateTransform.Transitions>
+        </TranslateTransform>
+      </local:GlassPanel.RenderTransform>
+      <Grid RowDefinitions="Auto,*" RowSpacing="10">
+        <StackPanel Margin="8,6,0,0" Spacing="3.33">
+          <shared:MarqueeTextBlock Text="Performance" FontSize="23.33" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />
+          <shared:MarqueeTextBlock Name="PerformanceSummary" Text="Live system usage" FontSize="13.34" Foreground="#A9A9B7" />
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+          <UniformGrid Name="PerformanceMetrics" Columns="2" Rows="3" />
+        </ScrollViewer>
+      </Grid>
+    </local:GlassPanel>
+
+    <local:GlassPanel Name="TrayOverflowPanel" Chamfered="True" Grid.Column="0" Grid.ColumnSpan="2" Width="280" Height="360"
+                      HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="76,0,0,16" ZIndex="999999"
+                      IsVisible="False" Background="#3319181F" BorderBrush="#66565058" BorderThickness="2"
+                      GoldGradientBorder="True" CornerRadius="0" Padding="14">
+      <Grid RowDefinitions="Auto,*" RowSpacing="10">
+        <shared:MarqueeTextBlock Text="Tray-System" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Name="TrayOverflowList" Spacing="4" />
+        </ScrollViewer>
+      </Grid>
+    </local:GlassPanel>
+
+    <local:GlassPanel Name="TrayContextMenuPanel" Focusable="True" PointerEntered="TrayContextMenu_PointerEntered" PointerExited="TrayContextMenu_PointerExited" Chamfered="True" GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True" Grid.Column="0" Grid.ColumnSpan="2" Width="345" MaxHeight="440" Opacity="0"
+                      HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0" ZIndex="1000000"
+                      IsVisible="False" Background="#3319181F" BorderBrush="#334C4854" BorderThickness="3"
+                      CornerRadius="0" Padding="28">
+      <local:GlassPanel.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></local:GlassPanel.Transitions>
+      <local:GlassPanel.RenderTransform><TranslateTransform Y="12"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform></local:GlassPanel.RenderTransform>
+      <Grid RowDefinitions="Auto,Auto,*" RowSpacing="5">
+        <shared:MarqueeTextBlock Name="TrayContextMenuTitle" HorizontalAlignment="Left" FontSize="23.33" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" TextTrimming="CharacterEllipsis" />
+        <Button Name="TrayContextMenuBack" Grid.Row="1" Classes="quick-panel-item" HorizontalContentAlignment="Left" IsVisible="False" Click="TrayContextMenuBack_Click" />
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="400">
+          <StackPanel Name="TrayContextMenuItems" Spacing="2" />
+        </ScrollViewer>
+      </Grid>
+    </local:GlassPanel>
+
+    <!-- Power actions use a separate overlay, independent from Battery. -->
+    <Grid Name="PowerOverlay" Grid.ColumnSpan="2" ZIndex="999999" IsVisible="False" Background="Transparent" Opacity="0"
+          PointerPressed="PowerOverlay_PointerPressed">
+      <Grid.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></Grid.Transitions>
+      <Image Name="PowerBackdrop" Stretch="Fill" Opacity="1" IsHitTestVisible="False"
+             RenderOptions.BitmapInterpolationMode="HighQuality" />
+      <!-- Realtime blur only blurs registered panel rectangles, so the whole screen behind the menu needs its own full-size glass. -->
+      <local:GlassPanel Name="PowerBlur" IsHitTestVisible="False" BackdropTintOpacity="0" />
+      <Border Background="#55000000" IsHitTestVisible="False" />
+      <local:GlassPanel Name="PowerPanel" Width="555" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#D91A1A20" BorderBrush="#554C4854" BorderThickness="1.33" CornerRadius="0"
+                        GoldGradientBorder="True" Padding="21.33">
+        <local:GlassPanel.RenderTransform>
+          <TranslateTransform Y="16">
+            <TranslateTransform.Transitions>
+              <Transitions><DoubleTransition Property="Y" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions>
+            </TranslateTransform.Transitions>
+          </TranslateTransform>
+        </local:GlassPanel.RenderTransform>
+        <StackPanel Spacing="18.67">
+          <Grid>
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <shared:MarqueeTextBlock Text="Power Menu" FontSize="18" FontWeight="SemiBold" Foreground="#F3F0F7" />
+              <shared:MarqueeTextBlock Text="Choose an action for this session" FontSize="10" Foreground="#AAA8B0" />
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="10.67">
+          <Button Grid.Column="0" Tag="lock" Classes="power-action" Width="90.68" Height="84" ToolTip.Tip="Lock" Click="PowerAction_Click">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6.68">
+              <local:SvgIcon Source="Assets/power-actions/xoeris_lock.svg" Width="29.33" Height="29.33" StretchMode="RawViewBox" />
+              <shared:MarqueeTextBlock Text="Lock" FontSize="10" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="1" Tag="logout" Classes="power-action" Width="90.68" Height="84" ToolTip.Tip="Logout" Click="PowerAction_Click">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6.68">
+              <local:SvgIcon Source="Assets/power-actions/xoeris_logout.svg" Width="29.33" Height="29.33" StretchMode="RawViewBox" />
+              <shared:MarqueeTextBlock Text="Logout" FontSize="10" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="2" Tag="update" Classes="power-action" Width="90.68" Height="84" ToolTip.Tip="Update" Click="PowerAction_Click">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6.68">
+              <local:SvgIcon Source="Assets/power-actions/xoeris_update.svg" Width="29.33" Height="29.33" StretchMode="RawViewBox" />
+              <shared:MarqueeTextBlock Text="Update" FontSize="10" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="3" Tag="reboot" Classes="power-action" Width="90.68" Height="84" ToolTip.Tip="Restart" Click="PowerAction_Click">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6.68">
+              <local:SvgIcon Source="Assets/power-actions/xoeris_restart.svg" Width="29.33" Height="29.33" StretchMode="RawViewBox" />
+              <shared:MarqueeTextBlock Text="Restart" FontSize="10" />
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="4" Tag="poweroff" Classes="power-action danger" Width="90.68" Height="84" ToolTip.Tip="Shut down" Click="PowerAction_Click">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6.68">
+              <local:SvgIcon Source="Assets/quick-settings/xoeris_power.svg" Width="29.33" Height="29.33" StretchMode="RawViewBox" />
+              <shared:MarqueeTextBlock Text="Shut down" FontSize="10" />
+            </StackPanel>
+          </Button>
+          </Grid>
+        </StackPanel>
+      </local:GlassPanel>
+    </Grid>
+
+    <!-- Volume (lower 50% right edge) and brightness (upper 50% right edge) OSDs. -->
+    <Grid Name="HardwarePopupHost" Grid.ColumnSpan="2" ZIndex="999999">
+      <local:GlassPanel Name="BrightnessPopup" Chamfered="True" GoldGradientBorder="True" Width="78" Height="360" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,16,0"
+                        IsVisible="False" Background="#3319181F" BorderBrush="#554C4854" BorderThickness="2"
+                        CornerRadius="0" Padding="12,30,12,30" RenderTransformOrigin="100%,50%"
+                        PointerEntered="BrightnessPopup_PointerEntered" PointerExited="BrightnessPopup_PointerExited"
+                        PointerWheelChanged="BrightnessPopup_PointerWheelChanged">
+        <local:GlassPanel.RenderTransform>
+          <TranslateTransform X="98">
+            <TranslateTransform.Transitions>
+              <Transitions><DoubleTransition Property="X" Duration="0:0:0.24" Easing="CubicEaseOut" /></Transitions>
+            </TranslateTransform.Transitions>
+          </TranslateTransform>
+        </local:GlassPanel.RenderTransform>
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+          <StackPanel Spacing="12" HorizontalAlignment="Center">
+            <local:SvgIcon Name="HardwareBrightnessIcon" Source="Assets/dialogs/xoeris_brightness.svg" Width="20" Height="20" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" Margin="0,4,0,0" />
+            <shared:MarqueeTextBlock Name="HardwareBrightnessTitle" Text="Brightness" FontSize="9.33" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Center" />
+          </StackPanel>
+          <Grid Name="HardwareBrightnessLevelHost" Grid.Row="1" ColumnDefinitions="*,Auto,*" HorizontalAlignment="Center" VerticalAlignment="Stretch" ColumnSpacing="12" SizeChanged="HardwareLevelHost_SizeChanged">
+            <Border Name="HardwareBrightnessLevelTrack" Grid.Column="1" Width="24" Background="Transparent" VerticalAlignment="Stretch"
+                    PointerPressed="HardwareLevel_PointerPressed" PointerMoved="HardwareLevel_PointerMoved" PointerReleased="HardwareLevel_PointerReleased" PointerCaptureLost="HardwareLevel_PointerCaptureLost">
+              <LayoutTransformControl IsHitTestVisible="False">
+                <LayoutTransformControl.LayoutTransform><RotateTransform Angle="-90" /></LayoutTransformControl.LayoutTransform>
+                <local:VoltrixProgressBar Name="HardwareBrightnessLevelFill" Width="106.66" Height="24" Maximum="100"
+                                       ProgressStyle="Segments" ShowIndicator="False" BarHeight="12"
+                                       ProgressColor="{DynamicResource AccentColor}" TrackColor="#55363740" />
+              </LayoutTransformControl>
+            </Border>
+            <shared:MarqueeTextBlock Name="HardwareBrightnessStatus" Grid.Column="1" Text="" IsVisible="False" FontSize="10" FontWeight="SemiBold"
+                       Foreground="#F3F0F7" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </Grid>
+          <TextBlock Name="HardwareBrightnessValue" Grid.Row="2" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" Margin="0,0,0,4" />
+        </Grid>
+      </local:GlassPanel>
+
+      <local:GlassPanel Name="HardwarePopup" Chamfered="True" GoldGradientBorder="True" Width="78" Height="390" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,0"
+                        IsVisible="False" Background="#3319181F" BorderBrush="#554C4854" BorderThickness="2"
+                        CornerRadius="0" Padding="12,30,12,30" RenderTransformOrigin="100%,50%"
+                        PointerEntered="HardwarePopup_PointerEntered" PointerExited="HardwarePopup_PointerExited"
+                        PointerWheelChanged="HardwarePopup_PointerWheelChanged">
+        <local:GlassPanel.Transitions>
+          <Transitions><DoubleTransition Property="Width" Duration="0:0:0.24" Easing="CubicEaseOut" /></Transitions>
+        </local:GlassPanel.Transitions>
+        <local:GlassPanel.RenderTransform>
+          <TranslateTransform X="98">
+            <TranslateTransform.Transitions>
+              <Transitions><DoubleTransition Property="X" Duration="0:0:0.24" Easing="CubicEaseOut" /></Transitions>
+            </TranslateTransform.Transitions>
+          </TranslateTransform>
+        </local:GlassPanel.RenderTransform>
+        <Grid ColumnDefinitions="*,Auto">
+          <Grid RowDefinitions="*,Auto" RowSpacing="10">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+              <StackPanel Spacing="12" HorizontalAlignment="Center">
+                <Border Background="Transparent" Padding="6,4" Cursor="Hand" HorizontalAlignment="Center"
+                        ToolTip.Tip="Mute / Unmute" PointerPressed="HardwareVolumeIcon_PointerPressed">
+                  <local:SvgIcon Name="HardwareVolumeIcon" Source="Assets/quick-settings/xoeris_audio_on.svg" Width="20" Height="20" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" />
+                </Border>
+                <shared:MarqueeTextBlock Name="HardwareVolumeTitle" Text="Volume" FontSize="9.33" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Center" />
+              </StackPanel>
+              <Grid Name="HardwareVolumeLevelHost" Grid.Row="1" ColumnDefinitions="*,Auto,*" HorizontalAlignment="Center" VerticalAlignment="Stretch" ColumnSpacing="12" SizeChanged="HardwareLevelHost_SizeChanged">
+                <Border Name="HardwareVolumeLevelTrack" Grid.Column="1" Width="24" Background="Transparent" VerticalAlignment="Stretch"
+                        PointerPressed="HardwareLevel_PointerPressed" PointerMoved="HardwareLevel_PointerMoved" PointerReleased="HardwareLevel_PointerReleased" PointerCaptureLost="HardwareLevel_PointerCaptureLost">
+                  <LayoutTransformControl IsHitTestVisible="False">
+                    <LayoutTransformControl.LayoutTransform><RotateTransform Angle="-90" /></LayoutTransformControl.LayoutTransform>
+                    <local:VoltrixProgressBar Name="HardwareVolumeLevelFill" Width="106.66" Height="24" Maximum="200"
+                                           ProgressStyle="Segments" ShowIndicator="False" BarHeight="12"
+                                           ProgressColor="{DynamicResource AccentColor}" TrackColor="#55363740" />
+                  </LayoutTransformControl>
+                </Border>
+                <shared:MarqueeTextBlock Name="HardwareVolumeStatus" Grid.Column="1" Text="" IsVisible="False" FontSize="10" FontWeight="SemiBold"
+                           Foreground="#F3F0F7" TextAlignment="Center" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Name="HardwareVolumeValue" Grid.Row="2" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" />
+            </Grid>
+            <Button Name="HardwareMoreButton" Grid.Row="1" Width="38" Height="26" CornerRadius="13" Background="#28363740" BorderThickness="1" BorderBrush="#44FFFFFF"
+                    HorizontalAlignment="Center" Margin="0,2,0,4" ToolTip.Tip="System UI Volume" Click="HardwareMoreButton_Click">
+              <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Ellipse Width="4" Height="4" Fill="{DynamicResource AccentAFF}" />
+                <Ellipse Width="4" Height="4" Fill="{DynamicResource AccentAFF}" />
+                <Ellipse Width="4" Height="4" Fill="{DynamicResource AccentAFF}" />
+              </StackPanel>
+            </Button>
+          </Grid>
+
+          <!-- Expandable System UI Volume seekbar (Lock, Unlock, Charging) -->
+          <Grid Name="HardwareSystemVolumeColumn" Grid.Column="1" Width="62" IsVisible="False" RowDefinitions="Auto,*,Auto" RowSpacing="12" Margin="10,0,2,0">
+            <StackPanel Spacing="12" HorizontalAlignment="Center">
+              <Border Background="Transparent" Padding="6,4" Cursor="Hand" HorizontalAlignment="Center"
+                      ToolTip.Tip="Mute / Unmute" PointerPressed="HardwareSystemVolumeIcon_PointerPressed">
+                <local:SvgIcon Name="HardwareSystemVolumeIcon" Source="Assets/quick-settings/xoeris_audio_on.svg" Width="20" Height="20" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" />
+              </Border>
+              <shared:MarqueeTextBlock Name="HardwareSystemVolumeTitle" Text="System UI" FontSize="9.33" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Center" />
+            </StackPanel>
+            <Grid Name="HardwareSystemVolumeLevelHost" Grid.Row="1" ColumnDefinitions="*,Auto,*" HorizontalAlignment="Center" VerticalAlignment="Stretch" ColumnSpacing="12" SizeChanged="HardwareLevelHost_SizeChanged">
+              <Border Name="HardwareSystemVolumeLevelTrack" Grid.Column="1" Width="24" Background="Transparent" VerticalAlignment="Stretch"
+                      PointerPressed="HardwareLevel_PointerPressed" PointerMoved="HardwareLevel_PointerMoved" PointerReleased="HardwareLevel_PointerReleased" PointerCaptureLost="HardwareLevel_PointerCaptureLost">
+                <LayoutTransformControl IsHitTestVisible="False">
+                  <LayoutTransformControl.LayoutTransform><RotateTransform Angle="-90" /></LayoutTransformControl.LayoutTransform>
+                  <local:VoltrixProgressBar Name="HardwareSystemVolumeLevelFill" Width="200" Height="24" Maximum="200"
+                                         ProgressStyle="Segments" ShowIndicator="False" BarHeight="12"
+                                         ProgressColor="{DynamicResource AccentColor}" TrackColor="#55363740" />
+                </LayoutTransformControl>
+              </Border>
+            </Grid>
+            <TextBlock Name="HardwareSystemVolumeValue" Grid.Row="2" Text="50%" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" Margin="0,0,0,2" />
+          </Grid>
+        </Grid>
+      </local:GlassPanel>
+    </Grid>
+
+    <Border Name="IslandEdgeTrigger" Grid.Column="1" ZIndex="1000006" Width="390" Height="4" HorizontalAlignment="Center" VerticalAlignment="Top" Background="Transparent" PointerEntered="DynamicIsland_PointerEntered" PointerExited="DynamicIsland_PointerExited"/>
+    <local:GlassPanel Name="DynamicIslandShell" Grid.Column="1" ZIndex="1000005" Width="390" Height="50"
+                      HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0" CornerRadius="0"
+                      Chamfered="True" ChamferBottomCorners="True" Background="#3319181F" BackdropTintOpacity="120" BorderBrush="#886B6577" BorderThickness="2.5"
+                      GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True"
+                      ClipToBounds="True" RenderTransformOrigin="50%,0%"
+                      PointerEntered="DynamicIsland_PointerEntered" PointerExited="DynamicIsland_PointerExited"
+                      PointerPressed="DynamicIsland_PointerPressed" PointerMoved="DynamicIsland_PointerMoved"
+                      PointerReleased="DynamicIsland_PointerReleased">
+      <local:GlassPanel.RenderTransform><TranslateTransform Y="-70"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.26" Easing="CubicEaseOut"/></Transitions></TranslateTransform.Transitions></TranslateTransform></local:GlassPanel.RenderTransform>
+      <Grid ClipToBounds="True">
+        <Grid Name="DynamicIslandCompactContent" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11.6625" Margin="28.3375,4.1625"
+              Opacity="1">
+          
+          <Border Width="31.675" Height="31.675" CornerRadius="0" Background="{DynamicResource AccentAFF}" VerticalAlignment="Center" ClipToBounds="True">
+            <Grid>
+              <TextBlock Name="DynamicIslandCompactAvatar" Text="V" Foreground="#111318" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Image Name="DynamicIslandProfileArtwork" IsVisible="False" Stretch="UniformToFill" />
+            </Grid>
+          </Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0.85">
+            <shared:MarqueeTextBlock Name="DynamicIslandTitle" Text="Username" FontSize="10" FontWeight="Bold" LetterSpacing="1" Foreground="{DynamicResource AccentAFF}" TextTrimming="CharacterEllipsis" />
+            <shared:MarqueeTextBlock Name="DynamicIslandSubtitle" Text="No bio set" FontSize="10" Foreground="#E2DFE8" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="0.85">
+            <shared:MarqueeTextBlock Name="DynamicIslandTime" Text="12:00:00" FontSize="10.8375" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Right" />
+            <shared:MarqueeTextBlock Name="DynamicIslandDate" Text="27 Nov 2026" FontSize="9" Foreground="#AEB7C2" HorizontalAlignment="Right" />
+          </StackPanel>
+        </Grid>
+        <Grid Name="IslandPlaybackCompact" IsVisible="False" IsHitTestVisible="False" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="28,4">
+          <Border Width="32" Height="32" Background="#22111111" ClipToBounds="True" VerticalAlignment="Center"><Grid><local:SvgIcon Source="Assets/category-icons/xoeris_music_note.svg" Width="18" Height="18" Foreground="{DynamicResource AccentAFF}"/><Image Source="{Binding #DynamicIslandAlbumArt.Source}" Stretch="UniformToFill"/></Grid></Border>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2"><shared:MarqueeTextBlock Name="IslandPlaybackTitle" Text="Playback" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentAFF}"/><shared:MarqueeTextBlock Name="IslandPlaybackState" Text="Playing" FontSize="10" Foreground="#E2DFE8"/></StackPanel>
+        </Grid>
+        <Grid Name="DynamicIslandExpandedContent" Margin="25,15" Opacity="0" IsHitTestVisible="False">
+          
+        <!-- Island Expand, media: the iOS layout (clock and app on top, artwork with artist and title, progress, like / previous / play / next / queue),
+             in Voltrix's own look. Two more views open from its buttons: the queue (Playlist) and the lyrics. -->
+        <Grid Name="DynamicIslandMediaContent" ClipToBounds="True" Background="Transparent">
+          <!-- Three pages that slide sideways: Playlist | Now Playing | Lyrics. Swipe with the mouse, scroll sideways on the touchpad, or click a dot. -->
+          <Grid Name="IslandMediaMain" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="8" VerticalAlignment="Center" Margin="0,0,0,10">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <shared:MarqueeTextBlock Name="IslandMediaClock" Text="12:00:00" FontSize="12" FontWeight="SemiBold" Foreground="#F3F0F7" VerticalAlignment="Center" />
+                <shared:MarqueeTextBlock Name="IslandMediaDate" Text="27 Nov 2026" FontSize="10" Foreground="#D4D1DD" VerticalAlignment="Center" />
+                <shared:MarqueeTextBlock Name="DynamicIslandStatus" Text="" FontSize="9" Foreground="#AEB7C2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <shared:MarqueeTextBlock Name="DynamicIslandProfileTitle" Text="" IsVisible="False" />
+              </StackPanel>
+              <Border Grid.Column="1" Width="22" Height="22" Background="{DynamicResource AccentAFF}" VerticalAlignment="Center">
+                <local:SvgIcon Source="Assets/category-icons/xoeris_music_note.svg" Width="14" Height="14" Foreground="#111318" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Grid>
+            <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="10" VerticalAlignment="Center">
+              <Border Width="54" Height="54" CornerRadius="15" Background="#2423262C" ClipToBounds="True">
+                <Grid><local:SvgIcon Source="Assets/category-icons/xoeris_music_note.svg" Width="25" Height="25" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Center" /><Image Name="DynamicIslandAlbumArt" Stretch="UniformToFill" /></Grid>
+              </Border>
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <shared:MarqueeTextBlock Name="DynamicIslandTrackArtist" Text="Start playback in your favorite player" FontSize="10.5" Foreground="#AEB7C2" TextTrimming="CharacterEllipsis" />
+                <shared:MarqueeTextBlock Name="DynamicIslandTrackTitle" Text="Nothing playing" FontSize="14.5" FontWeight="SemiBold" Foreground="#F3F0F7" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Grid>
+            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+              <shared:MarqueeTextBlock Name="IslandElapsed" Text="0:00" FontSize="9.5" Foreground="#AEB7C2" VerticalAlignment="Center" />
+              <local:VoltrixProgressBar Name="IslandProgressBar" Grid.Column="1" Height="18" Maximum="100" Value="0"
+                                      IsSeekable="True" ProgressStyle="Segments" ShowIndicator="False" BarHeight="6"
+                                      ProgressColor="{DynamicResource AccentColor}" TrackColor="#33FFFFFF"
+                                      PropertyChanged="IslandProgressBar_PropertyChanged" />
+              <shared:MarqueeTextBlock Name="IslandTotal" Grid.Column="2" Text="0:00" FontSize="9.5" Foreground="#AEB7C2" VerticalAlignment="Center" />
+            </Grid>
+            <Grid Grid.Row="3" ColumnDefinitions="*,Auto,*">
+              <Button Name="IslandLikeButton" Classes="media-control" Width="31.675" Height="28.325" HorizontalAlignment="Left" ToolTip.Tip="Like" Click="IslandLike_Click"><local:SvgIcon Source="Assets/icons/xoeris_heart.svg" Width="16" Height="16" Foreground="{DynamicResource AccentAFF}" /></Button>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="11.6625">
+                <Button Classes="media-control" Width="31.675" Height="28.325" ToolTip.Tip="Previous" Click="MediaPrevious_Click"><local:SvgIcon Source="avares://VoltDsk/Assets/media-controls/xoeris_previous.svg" Width="16.675" Height="16.675" Foreground="{DynamicResource AccentAFF}" /></Button>
+                <Button Name="DynamicIslandPlayPauseButton" Classes="media-control primary" Width="36.6625" Height="31.675" ToolTip.Tip="Play or pause" Click="MediaPlayPause_Click"><local:SvgIcon Name="DynamicIslandPlayPauseIcon" Source="avares://VoltDsk/Assets/media-controls/xoeris_play.svg" Width="17.5" Height="17.5" Foreground="#111318" /></Button>
+                <Button Classes="media-control" Width="31.675" Height="28.325" ToolTip.Tip="Next" Click="MediaNext_Click"><local:SvgIcon Source="avares://VoltDsk/Assets/media-controls/xoeris_next.svg" Width="16.675" Height="16.675" Foreground="{DynamicResource AccentAFF}" /></Button>
+              </StackPanel>
+              <Button Grid.Column="2" Classes="media-control" Width="31.675" Height="28.325" HorizontalAlignment="Right" ToolTip.Tip="Shuffle" Click="IslandShuffle_Click"><local:SvgIcon Source="avares://VoltDsk/Assets/media-controls/xoeris_shuffle.svg" Width="16.675" Height="16.675" Foreground="{DynamicResource AccentAFF}" /></Button>
+            </Grid>
+          </Grid>
+
+          <Grid Name="IslandMediaPlaylist" RowDefinitions="Auto,*" RowSpacing="8" Margin="0,0,0,12">
+            <shared:MarqueeTextBlock Text="Playlist" FontSize="14" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,0" />
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Name="IslandPlaylistRows" Spacing="4" />
+            </ScrollViewer>
+          </Grid>
+
+          <Grid Name="IslandMediaLyrics" RowDefinitions="Auto,*" RowSpacing="8" Margin="0,0,0,12">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+              <shared:MarqueeTextBlock Name="IslandLyricsTitle" Text="" FontSize="12" Foreground="#F3F0F7" HorizontalAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <Button Grid.Column="1" Classes="media-control primary" Width="31.675" Height="28.325" ToolTip.Tip="Play or pause" Click="MediaPlayPause_Click"><local:SvgIcon Source="avares://VoltDsk/Assets/media-controls/xoeris_play.svg" Width="14" Height="14" Foreground="#111318" /></Button>
+            </Grid>
+            <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="7">
+              <TextBlock Name="IslandLyric0" FontSize="11" Foreground="#6E7380" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="IslandLyric1" FontSize="12" Foreground="#9AA1AD" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="IslandLyric2" FontSize="14.5" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="IslandLyric3" FontSize="12" Foreground="#9AA1AD" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="IslandLyric4" FontSize="11" Foreground="#6E7380" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Name="IslandPagerDots" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-4">
+            <Border Name="IslandDot0" Width="6" Height="6" Background="#F3F0F7" Opacity="0.3" Tag="0" PointerPressed="IslandDot_PointerPressed" />
+            <Border Name="IslandDot1" Width="6" Height="6" Background="#F3F0F7" Opacity="1" Tag="1" PointerPressed="IslandDot_PointerPressed" />
+            <Border Name="IslandDot2" Width="6" Height="6" Background="#F3F0F7" Opacity="0.3" Tag="2" PointerPressed="IslandDot_PointerPressed" />
+          </StackPanel>
+        </Grid>
+        <Grid Name="DynamicIslandNotificationContent" IsVisible="False" RowDefinitions="Auto,*,Auto" RowSpacing="5" Margin="10,8">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" VerticalAlignment="Top">
+            <StackPanel Spacing="2.5" VerticalAlignment="Top">
+              <shared:MarqueeTextBlock Name="DynamicIslandNotificationApp" Text="Notification" FontSize="9.1625" FontWeight="Bold" Foreground="{DynamicResource AccentAFF}" TextTrimming="CharacterEllipsis"/>
+              <shared:MarqueeTextBlock Name="DynamicIslandNotificationTitle" Text="" FontSize="13.3375" FontWeight="SemiBold" Foreground="#F3F0F7" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <shared:MarqueeTextBlock Name="DynamicIslandNotificationTime" Grid.Column="1" Text="now" FontSize="9.1625" Foreground="#AEB7C2" VerticalAlignment="Top" Margin="10,0.8375,0,0"/>
+          </Grid>
+          <shared:MarqueeTextBlock Name="DynamicIslandNotificationBody" Grid.Row="1" Text="" FontSize="10.8375" Foreground="#D5D0DA" TextWrapping="Wrap" VerticalAlignment="Top" MaxHeight="60" />
+          <Button Grid.Row="2" Content="View all notifications" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="8.3375,4.1625" Classes="media-control" Click="OpenNotificationPanel_Click" />
+        </Grid>
+        </Grid>
+      </Grid>
+    </local:GlassPanel>
+
+    <!-- Desktop-wide floating tab card rendered above all app windows while dragging a tab out of XCU / Filewave / Aurevia / HIDE. -->
+    <Canvas Name="DragTabOverlayCanvas" Grid.ColumnSpan="2" ZIndex="2000010" IsHitTestVisible="False" Background="Transparent">
+      <Border Name="FloatingDragTabCard" Canvas.Left="0" Canvas.Top="0" IsVisible="False" IsHitTestVisible="False"
+              Background="#EE1A1A22" BorderBrush="{DynamicResource AccentAFF}" BorderThickness="1.5"
+              CornerRadius="8" Padding="11,6">
+        <Border.RenderTransform>
+          <TranslateTransform X="0" Y="0" />
+        </Border.RenderTransform>
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Name="FloatingDragTabTitle" Text="Tab" FontSize="12" FontWeight="Medium" Foreground="#FFFFFF"
+                     MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <Border Name="FloatingDragTabBadge" Background="#30FFDE00" BorderBrush="{DynamicResource AccentAFF}"
+                  BorderThickness="1" CornerRadius="4" Padding="6,2">
+            <TextBlock Name="FloatingDragTabBadgeText" Text="↗ New window" FontSize="10.5" FontWeight="SemiBold"
+                       Foreground="{DynamicResource AccentAFF}" VerticalAlignment="Center" />
+          </Border>
+        </StackPanel>
+      </Border>
+    </Canvas>
+
+    <local:GlassPanel Name="NotificationCompact" Grid.Column="1" ZIndex="1000006" Width="280" Height="66" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,16,0" Chamfered="True" ChamferBottomCorners="True" GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True" Background="#3319181F" BorderBrush="#886B6577" BorderThickness="2" PointerEntered="NotificationCompact_Entered" PointerExited="NotificationCompact_Exited" PointerPressed="NotificationCompact_Pressed">
+      <local:GlassPanel.RenderTransform><TranslateTransform Y="-86"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.26" Easing="CubicEaseOut"/></Transitions></TranslateTransform.Transitions></TranslateTransform></local:GlassPanel.RenderTransform>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="26,10">
+        <local:SvgIcon Source="Assets/notification_panel/xoeris_notifications.svg" Width="24" Height="24" Foreground="{DynamicResource AccentAFF}" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3"><TextBlock Text="NOTIFICATIONS" FontSize="10" FontWeight="Bold" LetterSpacing="1" Foreground="{DynamicResource AccentAFF}"/><TextBlock Name="NotificationCompactSummary" Text="You're all caught up" FontSize="11" Foreground="#E2DFE8"/></StackPanel>
+        <TextBlock Grid.Column="2" Text="↓" FontSize="18" Foreground="{DynamicResource AccentAFF}" VerticalAlignment="Center"/>
+      </Grid>
+    </local:GlassPanel>
+    <local:GlassPanel Name="NotificationPanel" Chamfered="True" ChamferBottomCorners="True" GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True" Grid.Column="1" ZIndex="1000006"
+                      Width="280" Height="374" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Margin="0,0,16,0" CornerRadius="0" Background="#3319181F"
+                      BorderBrush="{DynamicResource AccentAFF}" BorderThickness="1.33" IsVisible="False"
+                      RenderTransformOrigin="100%,0%">
+      <local:GlassPanel.RenderTransform>
+        <TranslateTransform Y="-400">
+          <TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions>
+        </TranslateTransform>
+      </local:GlassPanel.RenderTransform>
+      <local:GlassPanel.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" />
+          <DoubleTransition Property="Height" Duration="0:0:0.20" Easing="CubicEaseOut" />
+        </Transitions>
+      </local:GlassPanel.Transitions>
+      <Grid RowDefinitions="Auto,Auto,*" Margin="14.67">
+        <Grid>
+          <StackPanel Spacing="2">
+            <shared:MarqueeTextBlock Text="NOTIFICATIONS" FontSize="8" FontWeight="Bold" LetterSpacing="1.2" Foreground="{DynamicResource AccentAFF}" />
+            <shared:MarqueeTextBlock Name="NotificationPanelCount" Text="All notifications" FontSize="13.34" FontWeight="SemiBold" Foreground="#F3F0F7" />
+          </StackPanel>
+        </Grid>
+        <Border Grid.Row="1" Height="0.68" Background="#3DFFFFFF" Margin="0,10.67,0,8" />
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+          <StackPanel Name="NotificationItems" Spacing="6.68">
+            <Border Name="NotificationEmptyState" Background="#201F2028" BorderBrush="#33FFFFFF" BorderThickness="0.68" Padding="12" CornerRadius="0">
+              <StackPanel Spacing="5.32" VerticalAlignment="Center">
+                <local:SvgIcon Source="Assets/notification_panel/xoeris_notifications.svg" Width="24" Height="24" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" />
+                <shared:MarqueeTextBlock Text="You're all caught up" FontSize="10.67" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Center" />
+                <shared:MarqueeTextBlock Text="New notifications will appear here." FontSize="8" Foreground="#AEB7C2" HorizontalAlignment="Center" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </local:GlassPanel>
+
+    <Grid Grid.Column="1" Name="DockSurface" Height="100" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="0" ZIndex="999999">
+      <local:GlassPanel Name="DockPanel" Chamfered="True" ChamferTopCorners="True" GoldGradientBorder="True" Width="680" Height="66" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+              Background="#3319181F" BorderBrush="#886B6577" BorderThickness="2" CornerRadius="0" Padding="12,3"
+              PointerEntered="DockPanel_PointerEntered" PointerExited="DockPanel_PointerExited"
+              RenderTransformOrigin="50%,100%">
+        <local:GlassPanel.RenderTransform>
+          <TranslateTransform Y="84"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform>
+        </local:GlassPanel.RenderTransform>
+        <Grid ColumnDefinitions="*">
+        <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <ItemsControl Name="DockAppsList" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="18,0">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Panel>
+<Button Classes="dock-app" IsVisible="{Binding !IsElevator}" Click="DockApp_Click" Tag="{Binding Exec}"
+                        PointerCaptureLost="DockApp_PointerCaptureLost">
+              <StackPanel Width="44" Spacing="2" HorizontalAlignment="Center">
+                    <Border Classes="dock-icon" Width="36" Height="36" Background="Transparent" BorderThickness="0" CornerRadius="0">
+                      <Grid>
+                      <Border Width="22" Height="26" CornerRadius="0" Background="#DD393541" BorderBrush="{DynamicResource AccentA99}" BorderThickness="1"
+                              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,2,0" IsVisible="{Binding IsMultipleTasks}" />
+                      <Image Source="{Binding Icon}" Width="32" Height="32" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasIcon}" />
+                      <local:SvgIcon Source="{Binding CategoryIconSource}" Width="23" Height="23" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasCategoryIcon}" />
+                      <shared:MarqueeTextBlock Text="{Binding Glyph}" FontSize="19" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasNoCategoryIcon}" />
+                      <Border Width="11" Height="11" CornerRadius="0" Background="{DynamicResource AccentAFF}" BorderBrush="#19181F" BorderThickness="1"
+                              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,0,0" IsVisible="{Binding IsMultipleTasks}">
+                        <shared:MarqueeTextBlock Text="{Binding TaskCount}" FontSize="6" FontWeight="Bold" Foreground="#19181F" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                      <Border Width="12" Height="2" CornerRadius="0" Background="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,1" IsVisible="{Binding IsRunning}" />
+
+                      </Grid>
+                    </Border>
+                    <shared:MarqueeTextBlock Text="{Binding Name}" FontSize="8" Foreground="#DED9EA" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+<local:ElevatorButton Width="47" Height="50" IsVisible="{Binding IsElevator}" Tag="{Binding Id}" Page="{Binding ElevatorPage}" Pages="{Binding ElevatorPages}" HorizontalAlignment="Center"
+ Step="Elevator_Step" HoldStarted="Elevator_HoldStarted" HoldMoved="Elevator_HoldMoved" HoldEnded="Elevator_HoldEnded" />
+</Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        </Grid>
+      </local:GlassPanel>
+    </Grid>
+
+    <!-- MiniDock surface: its own bottom-left hover area, independent of the Dock. -->
+    <Grid Grid.Column="1" Name="MiniDockSurface" Height="100" Width="312" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="8,0,0,0" ZIndex="999999">
+      <!-- MiniDock: fixed launcher for Voltrix's built-in apps, at the bottom left, next to the Dock. Has its own hover area: neither shows the other. -->
+  <local:GlassPanel Name="MiniDock" Chamfered="True" ChamferTopCorners="True" GoldGradientBorder="True" Width="312" Height="66"
+          HorizontalAlignment="Left" VerticalAlignment="Bottom"
+          Background="#3319181F" BorderBrush="#886B6577" BorderThickness="2" CornerRadius="0" Padding="12,3"
+          PointerEntered="MiniDock_PointerEntered" PointerExited="MiniDock_PointerExited">
+    <local:GlassPanel.RenderTransform>
+      <TranslateTransform Y="84"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform>
+    </local:GlassPanel.RenderTransform>
+    <ItemsControl Name="MiniDockAppsList" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Panel>
+<Button Classes="dock-app" IsVisible="{Binding !IsElevator}" Click="MiniDockApp_Click" PointerPressed="MiniDockApp_PointerPressed">
+            <StackPanel Width="44" Spacing="2" HorizontalAlignment="Center">
+              <Border Classes="dock-icon" Width="36" Height="36" Background="Transparent" BorderThickness="0" CornerRadius="0">
+                <Grid>
+                  <Image Source="{Binding Icon}" Width="32" Height="32" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasIcon}" />
+                  <local:SvgIcon Source="{Binding CategoryIconSource}" Width="23" Height="23" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasCategoryIcon}" />
+                  <shared:MarqueeTextBlock Text="{Binding Glyph}" FontSize="19" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasNoCategoryIcon}" />
+                  <Border Width="12" Height="2" CornerRadius="0" Background="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,1" IsVisible="{Binding IsRunning}" />
+                  <Border Width="11" Height="11" CornerRadius="0" Background="{DynamicResource AccentAFF}" BorderBrush="#19181F" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding IsMultipleTasks}">
+                    <shared:MarqueeTextBlock Text="{Binding TaskCount}" FontSize="6" FontWeight="Bold" Foreground="#19181F" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                </Grid>
+              </Border>
+              <shared:MarqueeTextBlock Text="{Binding Name}" FontSize="8" Foreground="#DED9EA" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Button>
+<local:ElevatorButton Width="47" Height="50" IsVisible="{Binding IsElevator}" Tag="{Binding Id}" Page="{Binding ElevatorPage}" Pages="{Binding ElevatorPages}" HorizontalAlignment="Center"
+ Step="Elevator_Step" HoldStarted="Elevator_HoldStarted" HoldMoved="Elevator_HoldMoved" HoldEnded="Elevator_HoldEnded" />
+</Panel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </local:GlassPanel>
+
+    </Grid>
+
+    <!-- FavDock surface: favourite apps, bottom right next to the Dock. Own hover area like the MiniDock; max 4 icons per page + centered Elevator Menu. -->
+    <Grid Grid.Column="1" Name="FavDockSurface" Height="100" Width="312" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="0,0,0,0" ZIndex="999999">
+      <local:GlassPanel Name="FavDock" Chamfered="True" ChamferTopCorners="True" GoldGradientBorder="True" Width="312" Height="66"
+              HorizontalAlignment="Left" VerticalAlignment="Bottom"
+              Background="#3319181F" BorderBrush="#886B6577" BorderThickness="2" CornerRadius="0" Padding="12,3"
+              PointerEntered="FavDock_PointerEntered" PointerExited="FavDock_PointerExited" PointerPressed="FavDock_PointerPressed">
+        <local:GlassPanel.RenderTransform>
+          <TranslateTransform Y="84"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform>
+        </local:GlassPanel.RenderTransform>
+        <Grid>
+          <shared:MarqueeTextBlock Name="FavDockHint" Text="Right-click an app, then Add to FavDock" FontSize="10" Foreground="#9C98AA" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+          <ItemsControl Name="FavDockAppsList" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Panel>
+<Button Classes="dock-app" IsVisible="{Binding !IsElevator}" Click="FavDockApp_Click">
+                  <StackPanel Width="44" Spacing="2" HorizontalAlignment="Center">
+                    <Border Classes="dock-icon" Width="36" Height="36" Background="Transparent" BorderThickness="0" CornerRadius="0">
+                      <Grid>
+                        <Image Source="{Binding Icon}" Width="32" Height="32" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasIcon}" />
+                        <local:SvgIcon Source="{Binding CategoryIconSource}" Width="23" Height="23" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasCategoryIcon}" />
+                        <shared:MarqueeTextBlock Text="{Binding Glyph}" FontSize="19" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasNoCategoryIcon}" />
+                        <Border Width="12" Height="2" CornerRadius="0" Background="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,1" IsVisible="{Binding IsRunning}" />
+                        <Border Width="11" Height="11" CornerRadius="0" Background="{DynamicResource AccentAFF}" BorderBrush="#19181F" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding IsMultipleTasks}">
+                          <shared:MarqueeTextBlock Text="{Binding TaskCount}" FontSize="6" FontWeight="Bold" Foreground="#19181F" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                      </Grid>
+                    </Border>
+                    <shared:MarqueeTextBlock Text="{Binding Name}" FontSize="8" Foreground="#DED9EA" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+<local:ElevatorButton Width="47" Height="50" IsVisible="{Binding IsElevator}" Tag="{Binding Id}" Page="{Binding ElevatorPage}" Pages="{Binding ElevatorPages}" HorizontalAlignment="Center"
+ Step="Elevator_Step" HoldStarted="Elevator_HoldStarted" HoldMoved="Elevator_HoldMoved" HoldEnded="Elevator_HoldEnded" />
+</Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+      </local:GlassPanel>
+    </Grid>
+
+      <!-- ElevatorMenu radial layer picker (hold the elevator button in the Dock, MiniDock or FavDock). While it shows it covers the desktop. -->
+      <Canvas Name="ElevatorPickerHost" Grid.ColumnSpan="2" ZIndex="1000009" IsVisible="False" Opacity="0" Background="#59000000" ClipToBounds="False">
+        <Canvas.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" /></Transitions></Canvas.Transitions>
+        <local:ElevatorPicker Name="ElevatorPickerView" />
+      </Canvas>
+
+      <Canvas Name="DockMenuOverlay" Grid.ColumnSpan="2" ZIndex="1000008" ClipToBounds="False" Background="Transparent" IsHitTestVisible="False">
+        <local:GlassPanel Name="DockUnpinMenu" Focusable="True" Chamfered="True" MinWidth="220" IsVisible="False" Opacity="0" Background="#3319181F" BorderBrush="#665B5566" BorderThickness="1"
+                PointerEntered="DockMenu_PointerEntered" PointerExited="DockMenu_PointerExited"
+                CornerRadius="0" Padding="10,6,10,20">
+          <local:GlassPanel.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></local:GlassPanel.Transitions>
+          <local:GlassPanel.RenderTransform><TranslateTransform Y="12"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform></local:GlassPanel.RenderTransform>
+          <Grid RowDefinitions="44,Auto">
+          <shared:MarqueeTextBlock Name="DockMenuTitle" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="44,0,6,2"
+                     FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" MaxWidth="190" TextTrimming="CharacterEllipsis" />
+          <StackPanel Grid.Row="1" Name="DockContextActions" Spacing="2" Margin="0,2,0,4">
+            <ScrollViewer MaxHeight="260" IsVisible="False" Name="DockTaskActionsScroll">
+              <StackPanel Name="DockTaskActions" Spacing="1" IsVisible="False" />
+            </ScrollViewer>
+            <Button Name="DockOpenNewTaskButton" Content="Open New Task" Click="DockOpenNewTask_Click"
+                    Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+            <Button Name="DockUnpinButton" Content="Pin app to Dock" Click="DockUnpinButton_Click"
+                    Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+            <Button Name="DockFavButton" Content="Add to FavDock" Click="DockFavButton_Click"
+                    Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+            <Button Name="DockMoveModeButton" Content="Move to Mode-System ▸" Click="DockMoveModeButton_Click"
+                    Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" IsVisible="False" />
+            <Border Name="DockMoveModeDropdown" IsVisible="False" Margin="8,0,4,2" Padding="4,2"
+                    Background="#26121118" BorderBrush="#445B5566" BorderThickness="1">
+              <StackPanel Name="DockMoveModeList" Spacing="1" />
+            </Border>
+            <Button Name="DockEndTaskButton" Content="Close app" Click="DockEndTask_Click"
+                    Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+            <Button Name="DockEndTaskForceButton" Content="End task" Click="DockEndTaskForce_Click"
+                    Classes="quick-panel-item" Foreground="#FF8A80" HorizontalContentAlignment="Left" Padding="10,7" />
+            <Button Name="DockEndAllTasksButton" Content="End all tasks" Click="DockEndAllTasks_Click"
+                    Classes="quick-panel-item" Foreground="#FF8A80" HorizontalContentAlignment="Left" Padding="10,7" />
+          </StackPanel>
+          </Grid>
+        </local:GlassPanel>
+
+        <local:GlassPanel Name="WindowTitlebarMenu" Focusable="True" Chamfered="True" MinWidth="240" IsVisible="False" Opacity="0" Background="#3319181F" BorderBrush="#665B5566" BorderThickness="1"
+                PointerEntered="WindowTitlebarMenu_PointerEntered" PointerExited="WindowTitlebarMenu_PointerExited"
+                CornerRadius="0" Padding="12,8,12,24">
+          <local:GlassPanel.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" /></Transitions></local:GlassPanel.Transitions>
+          <local:GlassPanel.RenderTransform><TranslateTransform Y="8"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.18" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform></local:GlassPanel.RenderTransform>
+          <Grid RowDefinitions="42,Auto">
+            <shared:MarqueeTextBlock Name="WindowMenuTitle" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="44,0,6,2"
+                       FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" MaxWidth="190" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Row="1" Name="WindowMenuActions" Spacing="2" Margin="0,4,0,4">
+              <Button Name="WindowMenuMinimizeButton" Content="Minimize" Click="WindowMenuMinimize_Click"
+                      Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+              <Button Name="WindowMenuMaximizeButton" Content="Maximize" Click="WindowMenuMaximize_Click"
+                      Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+              <Button Name="WindowMenuFullscreenButton" Content="Fullscreen" Click="WindowMenuFullscreen_Click"
+                      Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+              <Button Name="WindowMenuPinTopButton" Content="Pin to Top" Click="WindowMenuPinTop_Click"
+                      Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+              <Button Name="WindowMenuMoveModeButton" Content="Move to Mode-System ▸" Click="WindowMenuMoveModeButton_Click"
+                      Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+              <Border Name="WindowMenuMoveModeDropdown" IsVisible="False" Margin="8,0,4,2" Padding="4,2"
+                      Background="#26121118" BorderBrush="#445B5566" BorderThickness="1">
+                <StackPanel Name="WindowMenuMoveModeList" Spacing="1" />
+              </Border>
+              <Border Height="1" Background="#445B5566" Margin="6,2" />
+              <Button Name="WindowMenuExitButton" Content="Exit" Click="WindowMenuExit_Click"
+                      Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+              <Button Name="WindowMenuEndTaskButton" Content="End task" Click="WindowMenuEndTask_Click"
+                      Classes="quick-panel-item" Foreground="#FF8A80" HorizontalContentAlignment="Left" Padding="10,7" />
+            </StackPanel>
+          </Grid>
+        </local:GlassPanel>
+      </Canvas>
+
+    <Grid Grid.Column="1" Name="AppsDrawer" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="0,0,0,8" ZIndex="999999">
+      <local:GlassPanel Name="DrawerPanel" Width="460" Height="430" HorizontalAlignment="Center" Background="#6619181F" BorderBrush="#886B6577" BorderThickness="0.67"
+              CornerRadius="0" Padding="14,12,14,12" RenderTransformOrigin="50%,100%">
+        <local:GlassPanel.RenderTransform>
+          <TranslateTransform Y="450">
+            <TranslateTransform.Transitions>
+              <Transitions>
+                <DoubleTransition Property="Y" Duration="0:0:0.36" Easing="CubicEaseOut" />
+              </Transitions>
+            </TranslateTransform.Transitions>
+          </TranslateTransform>
+        </local:GlassPanel.RenderTransform>
+        <Grid RowDefinitions="*,Auto" RowSpacing="10" ClipToBounds="True">
+          <ListBox Name="DrawerAppsList" Grid.Row="0" Background="Transparent" BorderThickness="0" Padding="0"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><VirtualizingStackPanel Orientation="Vertical" /></ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Border Classes="drawer-row" PointerPressed="DrawerRow_PointerPressed" Margin="0,2" HorizontalAlignment="Stretch" Background="#1419181F" BorderBrush="#554C4854" BorderThickness="1" CornerRadius="0">
+                    <Grid HorizontalAlignment="Stretch">
+                  <Button HorizontalAlignment="Stretch" Classes="launcher-result" Click="DrawerApp_Click" Tag="{Binding Exec}">
+                    <Grid ColumnDefinitions="42,*" ColumnSpacing="8">
+                      <Border Width="34" Height="34" CornerRadius="0" Background="#332A2B31" VerticalAlignment="Center">
+                        <Grid>
+                        <Image Source="{Binding Icon}" Width="30" Height="30" Stretch="Uniform" IsVisible="{Binding HasIcon}" />
+                        <local:SvgIcon Source="{Binding CategoryIconSource}" Width="23" Height="23" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasCategoryIcon}" />
+                        <shared:MarqueeTextBlock Text="{Binding Glyph}" FontSize="18" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasNoCategoryIcon}" />
+                        </Grid>
+                      </Border>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <shared:MarqueeTextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource AccentAFF}" TextTrimming="CharacterEllipsis" />
+                        <shared:MarqueeTextBlock Text="{Binding Description}" FontSize="11" Foreground="#A89E62" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Grid>
+                  </Button>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+          </ListBox>
+          <Border Grid.Row="1" Background="#332A2B31" BorderBrush="#334A4654" BorderThickness="1" Padding="10,0">
+            <Grid ColumnDefinitions="24,*" Height="44">
+              <local:SvgIcon Source="Assets/app_drawer/xoeris_search.svg" Width="20" Height="20" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Name="DrawerSearchBox" PlaceholderText="Search applications…" Background="Transparent" BorderThickness="0"
+                       FontSize="13" Foreground="{DynamicResource AccentAFF}" VerticalContentAlignment="Center" TextChanged="DrawerSearch_Changed" />
+            </Grid>
+          </Border>
+          <Canvas Name="DrawerMenuLayer" Grid.RowSpan="2" Background="#01000000" IsVisible="False" PointerPressed="DrawerMenuLayer_PointerPressed">
+            <Border Name="DrawerMenu" MinWidth="190" Background="#F024232B" BorderBrush="#665B5566" BorderThickness="1" Padding="4"
+                    Opacity="0" PointerPressed="DrawerMenu_PointerPressed">
+              <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.14" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+              <StackPanel Spacing="2">
+                <shared:MarqueeTextBlock Name="DrawerMenuTitle" Margin="10,6,10,4" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" MaxWidth="240" TextTrimming="CharacterEllipsis" />
+                <Button Name="DrawerMenuOpen" Content="Open" Tag="open" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+                <Button Name="DrawerMenuPin" Content="Pin app to Dock" Tag="pin" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+                <Button Name="DrawerMenuFav" Content="Add to FavDock" Tag="fav" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+                <Button Name="DrawerMenuClose" Content="Close app" Tag="close" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+                <Button Name="DrawerMenuUninstall" Content="Uninstall" Tag="uninstall" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#FF8A8A" HorizontalContentAlignment="Left" Padding="10,7" />
+              </StackPanel>
+            </Border>
+          </Canvas>
+        </Grid>
+      </local:GlassPanel>
+    </Grid>
+    <!-- Advanced app drawer (Super+A): groups, categories and folders, sliding up from the bottom like the App Drawer. -->
+    <Grid Grid.Column="1" Name="AdvancedDrawer" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="0,0,0,8" ZIndex="999999">
+      <local:GlassPanel Name="AdvancedDrawerPanel" Width="980" Height="600" HorizontalAlignment="Center" Background="#6619181F" BorderBrush="#886B6577" BorderThickness="0.67"
+              CornerRadius="0" Padding="18" RenderTransformOrigin="50%,100%">
+        <local:GlassPanel.RenderTransform>
+          <TranslateTransform Y="640">
+            <TranslateTransform.Transitions>
+              <Transitions>
+                <DoubleTransition Property="Y" Duration="0:0:0.36" Easing="CubicEaseOut" />
+              </Transitions>
+            </TranslateTransform.Transitions>
+          </TranslateTransform>
+        </local:GlassPanel.RenderTransform>
+        <Grid Name="AdvancedContent" RowDefinitions="Auto,Auto,*" RowSpacing="12">
+          <Border Grid.Row="1" Background="#332A2B31" BorderBrush="#334A4654" BorderThickness="1" Padding="10,0">
+            <TextBox Name="AdvancedSearchBox" PlaceholderText="Search apps…" Background="Transparent" BorderThickness="0"
+                     FontSize="13" Foreground="{DynamicResource AccentAFF}" VerticalContentAlignment="Center" Height="40" />
+          </Border>
+        </Grid>
+      </local:GlassPanel>
+    </Grid>
+    <Border Name="ScreenshotFlash" Grid.ColumnSpan="2" ZIndex="3000001" Background="#FF10131A" IsVisible="False" IsHitTestVisible="False" Opacity="0">
+      <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.09" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+    </Border>
+    <local:ChamferBorder Name="PauseTint" Grid.ColumnSpan="2" ZIndex="999998" Background="#33101620" IsVisible="False" IsHitTestVisible="False" />
+    <Grid Name="RecentAppsOverlay" Grid.Column="1" ZIndex="1000002" Background="Transparent" IsVisible="False" Opacity="0" PointerPressed="RecentAppsOverlay_PointerPressed">
+      <Grid.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></Grid.Transitions>
+      <Image Name="RecentAppsBackdrop" Stretch="Fill" IsHitTestVisible="False" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      <Border Background="#55000000" IsHitTestVisible="False" />
+      <local:GlassPanel Name="RecentAppsPanel" Chamfered="True" Width="787" Height="507" Margin="100"
+              HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="0" Padding="17.33"
+              Background="#FF1C1B24" BorderBrush="#887B7688" BorderThickness="1" Focusable="True">
+        <local:GlassPanel.RenderTransform>
+          <TranslateTransform Y="24"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform>
+        </local:GlassPanel.RenderTransform>
+        <Grid RowDefinitions="Auto,*" RowSpacing="12">
+          <StackPanel Spacing="2.67">
+            <shared:MarqueeTextBlock Text="Recent-System" FontSize="16.66" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />
+            <shared:MarqueeTextBlock Text="Select a window  ·  Super+Tab closes  ·  Arrow keys navigate  ·  Escape closes" FontSize="8.67" Foreground="#BDB7C8" />
+          </StackPanel>
+          <ScrollViewer Name="RecentAppsScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                        PointerWheelChanged="RecentAppsScrollViewer_PointerWheelChanged" ScrollChanged="RecentAppsScrollViewer_ScrollChanged">
+            <Grid Name="RecentAppsGrid" ColumnSpacing="9.33" RowSpacing="9.33" />
+          </ScrollViewer>
+        </Grid>
+      </local:GlassPanel>
+    </Grid>
+    <Canvas Name="WindowPicker" Grid.ColumnSpan="2" ZIndex="3000000" Background="#01000000" IsVisible="False"
+            PointerMoved="WindowPicker_PointerMoved" PointerPressed="WindowPicker_PointerPressed">
+      <Border Name="WindowPickerRect" IsHitTestVisible="False" IsVisible="False" CornerRadius="6" BorderBrush="{DynamicResource AccentAFF}" BorderThickness="3" Background="#33FFDE00" />
+    </Canvas>
+    <!-- Advanced screenshot: lightly dims the (frozen) screen without blurring so the user can see exact region/window details. -->
+    <local:GlassPanel Name="CaptureBlur" Grid.ColumnSpan="2" ZIndex="2999998" IsHitTestVisible="False" BackdropTintOpacity="0" IsVisible="False" />
+    <Border Name="CaptureDim" Grid.ColumnSpan="2" ZIndex="2999999" IsHitTestVisible="False" Background="#38000000" IsVisible="False" />
+    <!-- Glass like the other shell popups (it was an opaque Border, so screenshot/record mode showed no blur here) -->
+    <local:GlassPanel Name="CaptureMenu" Grid.ColumnSpan="2" ZIndex="3000002" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top"
+            Margin="0,36,0,0" Padding="12,10" CornerRadius="16" Background="#3319181F" BorderBrush="#55FFDE00" BorderThickness="1">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Name="CaptureMenuTitle" Text="Screenshot" VerticalAlignment="Center" Margin="4,0,10,0" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />
+        <Button Name="CaptureAudioButton" Classes="quick-panel-footer" Content="Audio: System sound" IsVisible="False" ToolTip.Tip="What the recording records (click to change)" Click="CaptureAudio_Click" />
+        <Button Classes="quick-panel-footer" Click="CaptureRegion_Click">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <local:SvgIcon Source="Assets/icons/xoeris_crosshair.svg" Width="14" Height="14" VerticalAlignment="Center" />
+            <TextBlock Text="Region" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="quick-panel-footer" Click="CaptureWindow_Click">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <local:SvgIcon Source="Assets/icons/xoeris_layers.svg" Width="14" Height="14" VerticalAlignment="Center" />
+            <TextBlock Text="Window" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="quick-panel-footer" Click="CaptureFullscreen_Click">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <local:SvgIcon Source="Assets/icons/xoeris_fullscreen.svg" Width="14" Height="14" VerticalAlignment="Center" />
+            <TextBlock Text="Fullscreen" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Classes="quick-panel-footer" ToolTip.Tip="Close (Esc)" Click="CaptureClose_Click">
+          <local:SvgIcon Source="Assets/icons/xoeris_window_close.svg" Width="13" Height="13" VerticalAlignment="Center" />
+        </Button>
+      </StackPanel>
+    </local:GlassPanel>
+    <Canvas Name="ScreenshotSelection" Grid.ColumnSpan="2" ZIndex="3000000" Background="Transparent" IsVisible="False"
+            PointerPressed="ScreenshotSelection_PointerPressed" PointerMoved="ScreenshotSelection_PointerMoved" PointerReleased="ScreenshotSelection_PointerReleased">
+      <Border Name="ScreenshotSelectionDim" IsHitTestVisible="False" Background="#38000000" IsVisible="False" />
+      <Border Name="ScreenshotSelectionRect" CornerRadius="0" IsVisible="False" BorderBrush="{DynamicResource AccentAFF}" BorderThickness="2" Background="#2233AAFF" />
+    </Canvas>
+    </Grid>
+    <!-- Mode-System thunder-strike + growing blackhole transition overlay. -->
+    <local:ModeTransitionOverlay Name="ModeTransitionView" ZIndex="2600000" IsVisible="False" IsHitTestVisible="False" />
+    </Grid>
+</Window>

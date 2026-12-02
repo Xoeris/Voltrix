@@ -1,0 +1,21 @@
+[Unit]
+Description=Voltrix emergency recovery keyboard hotkey
+After=systemd-udev-trigger.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/voltrix-recovery-hotkey
+Restart=always
+RestartSec=2s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

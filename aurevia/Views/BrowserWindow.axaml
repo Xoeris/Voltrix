@@ -1,0 +1,184 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Aurevia"
+        x:Class="Aurevia.Views.BrowserWindow"
+        Title="Aurevia" Width="1400" Height="900" MinWidth="760" MinHeight="480"
+        Background="{DynamicResource T_141418}"
+        TransparencyLevelHint="None"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="40"
+        Icon="/Assets/aurevia.png">
+
+  <!-- Layout = Horizone IDE's IDEWindow shell (title bar, activity bar, side panel, gold status bar, gradient outline)
+       arranged like Opera GX (tabs in the title bar, toolbar row, sidebar of panels on the left). -->
+  <Border x:Name="OutlineBorder" BorderThickness="1">
+    <Grid x:Name="RootGrid" RowDefinitions="40,42,Auto,*,22">
+
+      <!-- TITLE BAR: logo menu, tabs, drag area, tab search, caption buttons -->
+      <Grid Grid.Row="0" Height="40" Background="{DynamicResource T_181818}" PointerPressed="TitleBar_PointerPressed" DoubleTapped="TitleBar_DoubleTapped">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <StackPanel x:Name="LogoStack" Grid.Column="0" Orientation="Horizontal" Margin="6,0,4,0" VerticalAlignment="Center" Spacing="2">
+            <Button x:Name="LogoBtn" Classes="titleToggle" Width="28" Height="28" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Menu">
+              <ContentControl x:Name="LogoHost" Width="18" Height="18"/>
+            </Button>
+            <Border x:Name="PrivateBadge" IsVisible="False" Background="{DynamicResource AccentDim}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_incognito.svg" Width="12" Height="12" Foreground="{DynamicResource Accent}"/>
+                <TextBlock Text="Private" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <Grid Grid.Column="1" Background="Transparent" ClipToBounds="True">
+            <Grid x:Name="TabArea" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" VerticalAlignment="Stretch">
+              <ScrollViewer x:Name="TabScroller" Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" VerticalAlignment="Center">
+                <StackPanel x:Name="TabStrip" Orientation="Horizontal" Height="32" VerticalAlignment="Center"/>
+              </ScrollViewer>
+              <Button x:Name="NewTabBtn" Grid.Column="1" Classes="titleToggle" Width="28" Height="28" Padding="0" Margin="4,0" ToolTip.Tip="New tab (Ctrl+T)" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_add.svg" Width="14" Height="14"/>
+              </Button>
+            </Grid>
+          </Grid>
+
+          <!-- Shown instead of the tabs while Settings is open (Horizone TitleBarSettingsLabel) -->
+          <TextBlock x:Name="TitleBarSettingsLabel" Grid.Column="0" Grid.ColumnSpan="4" Text="Settings" IsVisible="False" Opacity="0"
+                     IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Foreground="{DynamicResource T_E0E0E8}" FontSize="13" FontWeight="SemiBold"/>
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2" Margin="4,0,4,0">
+            <Button x:Name="TabSearchBtn" Classes="titleToggle" Width="28" Height="28" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Search tabs">
+              <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_search.svg" Width="14" Height="14"/>
+            </Button>
+            <Button x:Name="TitleSettingsBtn" Classes="titleToggle" Width="28" Height="28" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Settings (Ctrl+,)">
+              <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_settings.svg" Width="14" Height="14"/>
+            </Button>
+          </StackPanel>
+
+          <!-- Reserved for the drawn caption buttons (min / max / close) -->
+          <Border x:Name="CaptionButtonsSpace" Grid.Column="3" Width="142" Background="Transparent"/>
+        </Grid>
+        <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource T_2B2B2B}" IsHitTestVisible="False"/>
+      </Grid>
+
+      <!-- TOOLBAR: navigation, address bar, GX quick buttons -->
+      <Border x:Name="ToolbarBorder" Grid.Row="1" Background="{DynamicResource T_181818}" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="0,0,0,1" ClipToBounds="True">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" Margin="6,0">
+          <Button x:Name="BackBtn" Grid.Column="0" Classes="titleToggle" ToolTip.Tip="Back (Alt+Left)"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_arrow_left.svg" Width="16" Height="16"/></Button>
+          <Button x:Name="ForwardBtn" Grid.Column="1" Classes="titleToggle" ToolTip.Tip="Forward (Alt+Right)"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_arrow_right.svg" Width="16" Height="16"/></Button>
+          <Button x:Name="ReloadBtn" Grid.Column="2" Classes="titleToggle" ToolTip.Tip="Reload (F5)"><local:SvgIcon x:Name="ReloadIcon" Source="avares://Aurevia/Assets/icons/xoeris_refresh.svg" Width="16" Height="16"/></Button>
+          <Button x:Name="HomeBtn" Grid.Column="3" Classes="titleToggle" ToolTip.Tip="Speed Dial"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_speed_dial.svg" Width="15" Height="15"/></Button>
+
+          <Border x:Name="AddressField" Grid.Column="4" Classes="field" Height="30" Margin="8,0">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+              <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_search.svg" Width="14" Height="14" Margin="10,0,4,0" Foreground="{DynamicResource T_888888}"/>
+              <ContentControl x:Name="AddressHost" Grid.Column="1"/>
+              <TextBlock x:Name="ZoomText" Grid.Column="2" IsVisible="False" FontSize="11" Foreground="{DynamicResource T_9DA1A6}" VerticalAlignment="Center" Margin="4,0" Cursor="Hand" ToolTip.Tip="Reset zoom (Ctrl+0)"/>
+              <Button x:Name="AdBlockBtn" Grid.Column="3" Classes="titleToggle" Width="26" Height="26" ToolTip.Tip="Ad blocker">
+                <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_shield.svg" Width="14" Height="14"/>
+              </Button>
+              <Button x:Name="BookmarkBtn" Grid.Column="4" Classes="titleToggle" Width="26" Height="26" Margin="0,0,4,0" ToolTip.Tip="Bookmark this page (Ctrl+D)">
+                <local:SvgIcon x:Name="BookmarkIcon" Source="avares://Aurevia/Assets/icons/xoeris_star.svg" Width="15" Height="15"/>
+              </Button>
+            </Grid>
+          </Border>
+
+          <StackPanel Grid.Column="5" Orientation="Horizontal">
+            <Button x:Name="SnapshotBtn" Classes="titleToggle" ToolTip.Tip="Snapshot (Ctrl+Shift+5)"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_camera.svg" Width="16" Height="16"/></Button>
+            <Button x:Name="AiBtn" Classes="titleToggle" Width="44" ToolTip.Tip="AI assistant panel">
+              <StackPanel Orientation="Horizontal" Spacing="3">
+                <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_ai_sparkle.svg" Width="13" Height="13"/>
+                <TextBlock Text="AI" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="SidebarToggleBtn" Classes="titleToggle" ToolTip.Tip="Show / hide sidebar"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_panel_left.svg" Width="15" Height="15"/></Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- FIND BAR (its own row: the page is a native window, nothing can be drawn over it) -->
+      <Border x:Name="FindBar" Grid.Row="2" IsVisible="False" Background="{DynamicResource T_1F1F1F}" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="0,0,0,1" Padding="10,5">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+          <Border Classes="field" Width="260" Height="28">
+            <TextBox x:Name="FindBox" Classes="bare" Watermark="Find in page"/>
+          </Border>
+          <Button x:Name="FindPrevBtn" Classes="titleToggle" Width="28" Height="28" ToolTip.Tip="Previous (Shift+Enter)"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_arrow_up.svg" Width="14" Height="14"/></Button>
+          <Button x:Name="FindNextBtn" Classes="titleToggle" Width="28" Height="28" ToolTip.Tip="Next (Enter)"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_arrow_down.svg" Width="14" Height="14"/></Button>
+          <Button x:Name="FindCloseBtn" Classes="titleToggle" Width="28" Height="28" ToolTip.Tip="Close (Esc)"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_window_close.svg" Width="13" Height="13"/></Button>
+        </StackPanel>
+      </Border>
+
+      <!-- CONTENT: GX sidebar (Horizone activity bar) | side panel | splitter | pages -->
+      <Grid x:Name="ContentGrid" Grid.Row="3">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="46"/>
+          <ColumnDefinition Width="0"/>
+          <ColumnDefinition Width="0"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border x:Name="ActivityBorder" Grid.Column="0" Background="{DynamicResource T_181818}" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="0,0,1,0">
+          <DockPanel>
+            <StackPanel x:Name="ActivityBottom" DockPanel.Dock="Bottom" Margin="0,0,0,6"/>
+            <ScrollViewer VerticalScrollBarVisibility="Hidden">
+              <StackPanel x:Name="ActivityStack" Margin="0,6,0,0"/>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+
+        <Border x:Name="SidePanel" Grid.Column="1" Background="{DynamicResource T_181818}" IsVisible="False">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Height="38" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,Auto,Auto" Margin="14,0,6,0">
+                <TextBlock x:Name="SidePanelTitle" Classes="panelTitle" Text="PANEL"/>
+                <Button x:Name="SidePanelPopOutBtn" Grid.Column="1" Classes="titleToggle" Width="28" Height="28" ToolTip.Tip="Open in a tab">
+                  <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_open_external.svg" Width="13" Height="13"/>
+                </Button>
+                <Button x:Name="SidePanelCloseBtn" Grid.Column="2" Classes="titleToggle" Width="28" Height="28" ToolTip.Tip="Close panel">
+                  <local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_window_close.svg" Width="13" Height="13"/>
+                </Button>
+              </Grid>
+            </Border>
+            <Panel x:Name="SidePanelHost"/>
+          </DockPanel>
+        </Border>
+
+        <GridSplitter x:Name="SideSplitter" Grid.Column="2" Background="{DynamicResource T_2B2B2B}" IsVisible="False" ResizeDirection="Columns"/>
+
+        <Panel x:Name="PageHost" Grid.Column="3" Background="{DynamicResource T_141418}"/>
+      </Grid>
+
+      <!-- FULL-WINDOW SETTINGS LAYER (Horizone SettingsShellHost): covers toolbar, find bar and pages; title and status bars stay -->
+      <Grid x:Name="SettingsShellHost" Grid.Row="1" Grid.RowSpan="3" IsVisible="False" Opacity="0" Background="{DynamicResource T_181818}" RowDefinitions="36,*">
+        <Grid.RenderTransform>
+          <TransformGroup>
+            <ScaleTransform ScaleX="1" ScaleY="1"/>
+            <TranslateTransform X="0" Y="0"/>
+          </TransformGroup>
+        </Grid.RenderTransform>
+        <Border Grid.Row="0" Background="{DynamicResource T_141418}" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="0,0,0,1">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
+            <Button x:Name="ShellBackBtn" Classes="popupItem" Padding="8,3" ToolTip.Tip="Back to the browser (Esc)">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#x2190;" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <TextBlock Text="Back to browser" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
+        <Border x:Name="SettingsShellView" Grid.Row="1"/>
+      </Grid>
+
+      <!-- STATUS BAR (Horizone gold bar, follows the accent) -->
+      <Border Grid.Row="4" Background="{DynamicResource Accent}">
+        <Grid Margin="10,0" ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="StatusText" Text="Ready" Foreground="{DynamicResource OnAccent}" VerticalAlignment="Center" FontSize="11" TextTrimming="CharacterEllipsis"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="18">
+            <TextBlock x:Name="StatusAds" Foreground="{DynamicResource OnAccent}" VerticalAlignment="Center" FontSize="11"/>
+            <TextBlock x:Name="StatusRam" Foreground="{DynamicResource OnAccent}" VerticalAlignment="Center" FontSize="11" Cursor="Hand" ToolTip.Tip="GX Control"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Border>
+</Window>

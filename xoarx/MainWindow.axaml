@@ -1,0 +1,80 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vi="using:VoltrixIcons"
+        x:Class="VoltArx.MainWindow"
+        Title="VoltArx" Width="980" Height="640" MinWidth="560" MinHeight="360"
+        Background="{DynamicResource VoltBgBrush}" WindowStartupLocation="CenterScreen"
+        >
+  <Grid RowDefinitions="40,Auto,*,Auto">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Background="{DynamicResource VoltPanelBrush}" PointerPressed="TitleBar_PointerPressed">
+      <Grid Grid.Column="0">
+        <Menu Name="MainMenu" Background="Transparent" Foreground="{DynamicResource VoltTextBrush}" VerticalAlignment="Center">
+      <MenuItem Header="_File">
+        <MenuItem Header="_Open archive…" Click="Open_Click" InputGesture="Ctrl+O" />
+        <MenuItem Header="_New archive…" Click="New_Click" InputGesture="Ctrl+N" />
+        <Separator />
+        <MenuItem Header="E_xit" Click="Exit_Click" />
+      </MenuItem>
+      <MenuItem Header="_Commands">
+        <MenuItem Header="Extract _all" Click="ExtractAll_Click" InputGesture="Ctrl+Shift+E" />
+        <MenuItem Header="Extract _selected…" Click="ExtractSelected_Click" InputGesture="Shift+E" />
+        <MenuItem Header="_Quick extract (next to archive)" Click="QuickExtract_Click" />
+        <MenuItem Header="_Extract…" Click="Extract_Click" InputGesture="Ctrl+E" />
+        <Separator />
+        <MenuItem Header="_Add files…" Click="AddFiles_Click" InputGesture="Ctrl+Shift+A" />
+        <MenuItem Header="Add _folder…" Click="AddFolder_Click" />
+        <MenuItem Header="_Test archive" Click="Test_Click" InputGesture="Ctrl+T" />
+        <Separator />
+        <MenuItem Header="Select a_ll" Click="SelectAll_Click" InputGesture="Shift+A" />
+        <MenuItem Header="_Find…" Click="Find_Click" InputGesture="Ctrl+F" />
+        <MenuItem Header="_Refresh" Click="Refresh_Click" InputGesture="F5" />
+        <Separator />
+        <MenuItem Header="_Delete selected" Click="Delete_Click" InputGesture="Delete" />
+      </MenuItem>
+        <MenuItem Header="_Help">
+          <MenuItem Header="_About VoltArx" Click="About_Click" />
+        </MenuItem>
+      </Menu>
+        <TextBlock Name="SettingsHeaderLabel" Text="Settings" FontSize="13" FontWeight="SemiBold"
+                   Foreground="{DynamicResource VoltTextBrush}" VerticalAlignment="Center" Margin="12,0,0,0"
+                   IsVisible="False" Opacity="0" />
+      </Grid>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="0,0,142,0">
+        <Button Name="ThemeToggleBtn" Width="28" Height="28" Padding="0" CornerRadius="6" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource VoltTextBrush}">
+          <vi:SvgIcon Name="ThemeToggleIcon" Width="14" Height="14" />
+        </Button>
+        <Button Name="SettingsBtn" Width="28" Height="28" Padding="0" CornerRadius="6" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource VoltTextBrush}" ToolTip.Tip="Settings (Ctrl+,)">
+          <vi:SvgIcon Source="Assets/icons/xoeris_settings.svg" Width="14" Height="14" />
+        </Button>
+      </StackPanel>
+    </Grid>
+    <StackPanel Name="ToolbarPanel" Grid.Row="1" Orientation="Horizontal" Spacing="6" Margin="8,6">
+      <Button Content="Open" Click="Open_Click" />
+      <Button Content="New" Click="New_Click" />
+      <Button Content="Add" Click="AddFiles_Click" />
+      <Button Content="Extract" Click="Extract_Click" />
+      <Button Content="Test" Click="Test_Click" />
+      <Button Content="Delete" Click="Delete_Click" />
+    </StackPanel>
+    <Border Grid.Row="2" Name="ContentHost" Margin="8,0,8,8" Background="{DynamicResource VoltBgBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="1">
+      <StackPanel Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8">
+        <TextBlock Text="VoltArx" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
+        <TextBlock Text="Open an archive, or create a new one. Drop an archive here to open it; drop files on an open archive to add them. Drag files out of the list to extract them into any application." Foreground="{DynamicResource VoltSubtextBrush}" FontSize="13" />
+      </StackPanel>
+    </Border>
+    <Grid Name="SettingsShellHost" Grid.Row="1" Grid.RowSpan="2" RowDefinitions="Auto,*" IsVisible="False" Opacity="0" Background="{DynamicResource VoltBgBrush}" ZIndex="30">
+      <Border Grid.Row="0" Background="{DynamicResource VoltPanelBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+        <Button Name="ShellBackBtn" Background="Transparent" BorderThickness="0" Padding="8,4" Foreground="{DynamicResource VoltTextBrush}">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <vi:SvgIcon Source="Assets/icons/xoeris_arrow_left.svg" Width="12" Height="12" VerticalAlignment="Center" />
+            <TextBlock Text="Back to VoltArx" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Border>
+      <Border Name="SettingsShellBody" Grid.Row="1" />
+    </Grid>
+    <Border Grid.Row="3" Background="{DynamicResource VoltPanelBrush}" Padding="10,4">
+      <TextBlock Name="StatusText" FontSize="11" Foreground="{DynamicResource VoltSubtextBrush}" Text="Ready" />
+    </Border>
+  </Grid>
+</Window>

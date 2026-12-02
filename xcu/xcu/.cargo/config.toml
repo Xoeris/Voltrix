@@ -1,0 +1,7 @@
+# Linux builds from any host (including Windows): the musl targets carry their own C runtime objects, so Rust's
+# bundled linker is enough and the result is a static binary that runs on every Linux distribution.
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"

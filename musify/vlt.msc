@@ -1,0 +1,3 @@
+#!/bin/sh
+# The Musify command-line tool (musify play, pause, queue, status ...), installed with VoltMsc by Install.sh.
+exec /usr/lib/voltrix/msc/Musify.Cli "$@"

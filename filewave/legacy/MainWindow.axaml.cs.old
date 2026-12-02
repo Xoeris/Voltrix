@@ -1,0 +1,252 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+
+namespace Filewave;
+
+public partial class MainWindow : Window
+{
+    private readonly ObservableCollection<FileEntry> _entries = [];
+    private readonly List<string> _backHistory = [];
+    private readonly List<string> _forwardHistory = [];
+    private string _currentPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private string? _selectedPath;
+    private CancellationTokenSource? _refreshCancellation;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        FilesList.ItemsSource = _entries;
+        TitleBarPart.SettingsRequested += (_, _) => ShowSettings();
+        Navigate(_currentPath, recordHistory: false);
+    }
+
+    private async void Navigate(string path, bool recordHistory = true)
+    {
+        try
+        {
+            var fullPath = Path.GetFullPath(Environment.ExpandEnvironmentVariables(path));
+            if (!Directory.Exists(fullPath))
+            {
+                StatusText.Text = "Folder does not exist";
+                return;
+            }
+
+            if (recordHistory && !string.Equals(_currentPath, fullPath, StringComparison.Ordinal))
+            {
+                _backHistory.Add(_currentPath);
+                _forwardHistory.Clear();
+            }
+
+            _currentPath = fullPath;
+            PathBox.Text = fullPath;
+            FolderHeading.Text = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } name
+                ? name
+                : fullPath;
+            await RefreshEntriesAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    private async Task RefreshEntriesAsync()
+    {
+        _refreshCancellation?.Cancel();
+        _refreshCancellation?.Dispose();
+        var cancellation = new CancellationTokenSource();
+        _refreshCancellation = cancellation;
+        var token = cancellation.Token;
+        var path = _currentPath;
+        var query = SearchBox.Text?.Trim() ?? "";
+        try
+        {
+            var entries = await Task.Run(() =>
+            {
+                var result = new List<FileEntry>();
+                foreach (var entryPath in Directory.EnumerateFileSystemEntries(path))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var entry = new FileEntry(entryPath);
+                    if (query.Length == 0 || entry.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase))
+                        result.Add(entry);
+                }
+                result.Sort(static (left, right) =>
+                {
+                    var directoryOrder = right.IsDirectory.CompareTo(left.IsDirectory);
+                    return directoryOrder != 0 ? directoryOrder : StringComparer.CurrentCultureIgnoreCase.Compare(left.Name, right.Name);
+                });
+                return result;
+            }, token);
+
+            if (token.IsCancellationRequested || !string.Equals(path, _currentPath, StringComparison.Ordinal)) return;
+            _entries.Clear();
+            _selectedPath = null;
+            foreach (var entry in entries) _entries.Add(entry);
+            ItemCount.Text = $"{_entries.Count} items";
+            StatusText.Text = path;
+            var root = Path.GetPathRoot(path);
+            try
+            {
+                var drive = new DriveInfo(root ?? path);
+                FreeSpaceText.Text = drive.IsReady ? $"{FormatSize(drive.AvailableFreeSpace)} free" : "";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { FreeSpaceText.Text = ""; }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (token.IsCancellationRequested) return;
+            _entries.Clear();
+            ItemCount.Text = "";
+            StatusText.Text = ex.Message;
+        }
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        string[] units = ["B", "KiB", "MiB", "GiB", "TiB"];
+        double size = bytes;
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1) { size /= 1024; unit++; }
+        return $"{size:0.#} {units[unit]}";
+    }
+
+    private void File_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string path }) return;
+        _selectedPath = path;
+        foreach (var entry in _entries) entry.IsSelected = entry.FullPath == path;
+        FilesList.InvalidateVisual();
+        StatusText.Text = path;
+    }
+
+    private void File_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Button { Tag: string path }) OpenPath(path);
+    }
+
+    private void OpenPath(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) Navigate(path);
+            else
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+                StatusText.Text = $"Opened {Path.GetFileName(path)}";
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            StatusText.Text = $"Could not open item: {ex.Message}";
+        }
+    }
+
+    private void Place_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string place }) return;
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var path = place switch
+        {
+            "Home" => home,
+            "Filesystem" => Path.GetPathRoot(home) ?? "/",
+            _ => Path.Combine(home, place)
+        };
+        Navigate(path);
+    }
+
+    private void Back_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_backHistory.Count == 0) return;
+        _forwardHistory.Add(_currentPath);
+        var target = _backHistory[^1];
+        _backHistory.RemoveAt(_backHistory.Count - 1);
+        Navigate(target, recordHistory: false);
+    }
+
+    private void Forward_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_forwardHistory.Count == 0) return;
+        _backHistory.Add(_currentPath);
+        var target = _forwardHistory[^1];
+        _forwardHistory.RemoveAt(_forwardHistory.Count - 1);
+        Navigate(target, recordHistory: false);
+    }
+
+    private void Up_Click(object? sender, RoutedEventArgs e)
+    {
+        var parent = Directory.GetParent(_currentPath)?.FullName;
+        if (parent is not null) Navigate(parent);
+    }
+
+    private async void Search_Changed(object? sender, TextChangedEventArgs e) => await RefreshEntriesAsync();
+
+    private void PathBox_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        Navigate(PathBox.Text ?? "");
+        e.Handled = true;
+    }
+
+    private void Settings_Click(object? sender, RoutedEventArgs e)
+    {
+        ShowSettings();
+    }
+
+    private void ShowSettings()
+    {
+        SettingsOverlay.IsVisible = true;
+    }
+
+    private void SettingsClose_Click(object? sender, RoutedEventArgs e) => SettingsOverlay.IsVisible = false;
+
+    private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.ClickCount == 2)
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            e.Handled = true;
+        }
+        else if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            BeginMoveDrag(e);
+    }
+
+    private void Minimize_Click(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Maximize_Click(object? sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    private void Close_Click(object? sender, RoutedEventArgs e) => Close();
+
+    private sealed class FileEntry
+    {
+        public FileEntry(string fullPath)
+        {
+            FullPath = fullPath;
+            Name = Path.GetFileName(fullPath.TrimEnd(Path.DirectorySeparatorChar));
+            try { IsDirectory = Directory.Exists(fullPath); }
+            catch (IOException) { IsDirectory = false; }
+            Glyph = IsDirectory ? "▰" : GetFileGlyph(Path.GetExtension(fullPath));
+        }
+        public string FullPath { get; }
+        public string Name { get; }
+        public bool IsDirectory { get; }
+        public bool IsSelected { get; set; }
+        public string Glyph { get; }
+
+        private static string GetFileGlyph(string extension) => extension.ToLowerInvariant() switch
+        {
+            ".png" or ".jpg" or ".jpeg" or ".webp" or ".gif" or ".svg" => "▧",
+            ".mp3" or ".wav" or ".flac" or ".ogg" => "♫",
+            ".mp4" or ".mkv" or ".webm" or ".mov" => "▶",
+            ".zip" or ".tar" or ".gz" or ".7z" or ".rar" => "▤",
+            ".cs" or ".rs" or ".py" or ".js" or ".ts" or ".json" or ".xml" => "⌘",
+            ".pdf" => "▧",
+            _ => "▱"
+        };
+    }
+}

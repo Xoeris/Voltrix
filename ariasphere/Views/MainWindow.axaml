@@ -1,0 +1,297 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vi="using:VoltrixIcons"
+        xmlns:controls="using:VoltAfx.Controls"
+        x:Class="VoltAfx.Views.MainWindow"
+        Title="Ariasphere"
+        Icon="avares://VoltAfx/Assets/logo.ico"
+        Background="{DynamicResource VoltBgBrush}"
+        Width="1040" Height="568" MinWidth="540" MinHeight="120"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="Full"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="40">
+
+  <Border Name="WindowOutlineBorder" Background="{DynamicResource VoltBgBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="1">
+    <Grid Name="RootGrid" RowDefinitions="40,*">
+
+      <!-- TOP BAR (VoltMsc Chrome Style) -->
+      <Border Grid.Row="0" Background="{DynamicResource VoltPanelBrush}" ZIndex="10" Name="TopBar">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <!-- Left: Brand + Menus -->
+          <StackPanel x:Name="TitleBarLeft" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0" Spacing="6">
+            <!-- Animated / stylized brand bars matching FxSound/VoltAfx -->
+            <Viewbox Width="18" Height="18" Margin="2,0,2,0" VerticalAlignment="Center" IsHitTestVisible="False">
+              <Canvas Width="24" Height="24">
+                <Rectangle Canvas.Left="2" Canvas.Top="11" Width="3.2" Height="10" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource AccentBrush}"/>
+                <Rectangle Canvas.Left="7.2" Canvas.Top="6" Width="3.2" Height="15" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource AccentBrush}"/>
+                <Rectangle Canvas.Left="12.4" Canvas.Top="3" Width="3.2" Height="18" RadiusX="1.5" RadiusY="1.5" Fill="#F0F0F5"/>
+                <Rectangle Canvas.Left="17.6" Canvas.Top="8" Width="3.2" Height="13" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource AccentBrush}"/>
+              </Canvas>
+            </Viewbox>
+
+            <TextBlock Text="ARIASPHERE" Foreground="{DynamicResource VoltTextBrush}" FontSize="14.5" FontWeight="Black" VerticalAlignment="Center" LetterSpacing="0.8" IsHitTestVisible="False"/>
+            <Border Background="{DynamicResource VoltSubtleBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" IsHitTestVisible="False">
+              <TextBlock Text="AUDIO FX" Foreground="{DynamicResource AccentBrush}" FontSize="9.5" FontWeight="Bold"/>
+            </Border>
+
+            <Menu x:Name="TopMenu" Foreground="{DynamicResource VoltTextBrush}" VerticalAlignment="Center" Margin="6,0,0,0">
+              <MenuItem Header="_File">
+                <MenuItem Header="Save as Current Preset" InputGesture="Ctrl+S" Click="MenuSaveCurrentPreset_Click"/>
+                <MenuItem Header="Save Custom Preset..." Click="MenuSavePreset_Click"/>
+                <MenuItem Header="Import Preset (.xafx)..." Click="MenuImportPreset_Click"/>
+                <MenuItem Header="Export Current Preset (.xafx)..." Click="MenuExportPreset_Click"/>
+                <Separator/>
+                <MenuItem Header="Reset Current Preset" Click="MenuResetPreset_Click"/>
+                <MenuItem Header="Delete Custom Preset" Name="MenuDeletePresetItem" Click="MenuDeletePreset_Click"/>
+                <Separator/>
+                <MenuItem Header="Quit" InputGesture="Ctrl+Q" Click="MenuQuit_Click"/>
+              </MenuItem>
+              <MenuItem Header="_Audio">
+                <MenuItem Header="Toggle DSP Processing" InputGesture="Ctrl+P" Click="MenuTogglePower_Click"/>
+                <MenuItem Header="Route System Audio to Ariasphere" Click="MenuRouteAudio_Click"/>
+                <MenuItem Header="EQ Band Resolution">
+                  <MenuItem Header="5 Bands" Tag="5" Click="MenuSetBands_Click"/>
+                  <MenuItem Header="10 Bands (Classic)" Tag="10" Click="MenuSetBands_Click"/>
+                  <MenuItem Header="15 Bands" Tag="15" Click="MenuSetBands_Click"/>
+                  <MenuItem Header="20 Bands" Tag="20" Click="MenuSetBands_Click"/>
+                  <MenuItem Header="31 Bands (Studio)" Tag="31" Click="MenuSetBands_Click"/>
+                </MenuItem>
+                <MenuItem Header="Flip Effects / Audio Controls" Click="BtnFlipControls_Click"/>
+                <MenuItem Header="Toggle Peak Limiter Guard" Name="MenuPeakGuardItem" Click="MenuTogglePeakGuard_Click"/>
+                <Separator/>
+                <MenuItem Header="Refresh Engine &amp; Devices" InputGesture="F5" Click="MenuRefresh_Click"/>
+              </MenuItem>
+              <MenuItem Header="_View">
+                <MenuItem Header="Compact Mode" Name="MenuCompactItem" Click="BtnCompact_Click"/>
+                <MenuItem Header="Always on Top" Name="MenuAlwaysOnTopItem" Click="MenuAlwaysOnTop_Click"/>
+                <MenuItem Header="Reset All Audio Controls" Click="BtnRestoreAudioDefaults_Click"/>
+              </MenuItem>
+            </Menu>
+            <TextBlock x:Name="SettingsHeaderLabel" Text="Settings" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource VoltTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0"
+                       IsVisible="False" Opacity="0"/>
+          </StackPanel>
+
+          <!-- Drag Strip -->
+          <Border Grid.Column="1" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar"/>
+
+          <!-- Right: Status Pill + FxSound Toolbar Buttons + Caption Space -->
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+            <!-- PipeWire status / Route indicator -->
+            <Button x:Name="BtnStatusChip" Click="BtnRouteStatus_Click" ToolTip.Tip="Click to route system audio through Ariasphere"
+                    Background="{DynamicResource VoltSubtleBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="1" CornerRadius="11" Padding="9,3" Margin="0,0,6,0" Cursor="Hand" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="#FFC94A"/>
+                <TextBlock x:Name="TxtStatusChip" Text="Connecting..." FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource VoltTextBrush}"/>
+              </StackPanel>
+            </Button>
+
+            <!-- About / Heart Button -->
+            <Button x:Name="BtnAbout" Classes="iconButton" Click="BtnAbout_Click" ToolTip.Tip="About Ariasphere" Width="28" Height="28" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <vi:SvgIcon Source="Assets/icons/xoeris_heart_filled.svg" Foreground="{Binding $parent[Button].Foreground}" Width="14" Height="14"/>
+            </Button>
+
+            <!-- Power Toggle Button -->
+            <Button x:Name="BtnPower" Classes="iconButton" Click="BtnPower_Click" ToolTip.Tip="Power Audio Processing On / Off" Width="28" Height="28" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <vi:SvgIcon x:Name="PowerIconPath" Source="Assets/icons/xoeris_power.svg" Foreground="{DynamicResource AccentBrush}" Width="14" Height="14"/>
+            </Button>
+
+            <!-- Theme Mode Toggle -->
+            <Button x:Name="ThemeToggleBtn" Classes="iconButton" Width="28" Height="28" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <vi:SvgIcon Name="ThemeToggleIcon" Width="14" Height="14" />
+            </Button>
+
+            <!-- Settings Button -->
+            <Button x:Name="SettingsBtn" Classes="iconButton" ToolTip.Tip="Settings (Ctrl+,)" Width="28" Height="28" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <vi:SvgIcon Source="Assets/icons/xoeris_settings.svg" Foreground="{Binding $parent[Button].Foreground}" Width="14" Height="14"/>
+            </Button>
+
+            <!-- Compact / Expand Toggle -->
+            <Button x:Name="BtnCompact" Classes="iconButton" Click="BtnCompact_Click" ToolTip.Tip="Toggle Compact / Studio View" Width="28" Height="28" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+              <vi:SvgIcon x:Name="CompactIconPath" Source="Assets/icons/xoeris_unfullscreen.svg" Foreground="{Binding $parent[Button].Foreground}" Width="14" Height="14"/>
+            </Button>
+
+            <!-- Room for WindowDrawnDecorations caption buttons (min/max/close) -->
+            <Border x:Name="CaptionButtonsSpace" Width="142" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- ANIMATED VOLTMSC BLOB LAYER -->
+      <Canvas Name="BlobCanvas" Grid.Row="1" Background="{DynamicResource VoltBgBrush}" IsHitTestVisible="False" ClipToBounds="True">
+        <Ellipse Name="Blob1" Width="460" Height="460" Canvas.Left="-100" Canvas.Top="-140">
+          <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#88FFC94A" Offset="0"/><GradientStop Color="#00FFC94A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+          <Ellipse.Effect><BlurEffect Radius="100"/></Ellipse.Effect>
+        </Ellipse>
+        <Ellipse Name="Blob2" Width="520" Height="520" Canvas.Left="540" Canvas.Top="90">
+          <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#773B82F6" Offset="0"/><GradientStop Color="#003B82F6" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+          <Ellipse.Effect><BlurEffect Radius="115"/></Ellipse.Effect>
+        </Ellipse>
+        <Ellipse Name="Blob3" Width="380" Height="380" Canvas.Left="-40" Canvas.Top="280">
+          <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#66FFB020" Offset="0"/><GradientStop Color="#00FFB020" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+          <Ellipse.Effect><BlurEffect Radius="85"/></Ellipse.Effect>
+        </Ellipse>
+        <Ellipse Name="Blob4" Width="400" Height="400" Canvas.Left="680" Canvas.Top="-110">
+          <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#556366D4" Offset="0"/><GradientStop Color="#006366D4" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+          <Ellipse.Effect><BlurEffect Radius="100"/></Ellipse.Effect>
+        </Ellipse>
+        <Ellipse Name="Blob5" Width="280" Height="280" Canvas.Left="240" Canvas.Top="140">
+          <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#44FFC94A" Offset="0"/><GradientStop Color="#00FFC94A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+          <Ellipse.Effect><BlurEffect Radius="70"/></Ellipse.Effect>
+        </Ellipse>
+      </Canvas>
+
+      <!-- MAIN WORKSPACE (VoltMsc top-left gold gradient border + frosted dark glass interior) -->
+      <Border Name="MainWorkspaceBorder" Grid.Row="1" BorderThickness="1,1,0,0" Background="{DynamicResource VoltBgBrush}" Padding="18,14,18,16">
+        <Border.BorderBrush>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#FFC94A" Offset="0.0"/>
+            <GradientStop Color="#FFB020" Offset="0.06"/>
+            <GradientStop Color="#3A3A4A" Offset="0.36"/>
+            <GradientStop Color="#1E1E2A" Offset="0.65"/>
+            <GradientStop Color="#1E1E2A" Offset="1.0"/>
+          </LinearGradientBrush>
+        </Border.BorderBrush>
+
+        <Grid RowDefinitions="Auto,12,*">
+          <!-- ROW 1: PRESET + PLAYBACK DEVICE SELECTORS (Matches FxSound Dual Selector Row) -->
+          <Grid Grid.Row="0" ColumnDefinitions="*,14,*">
+            <!-- Preset Selector + Quick Modified/Save/Reset Actions -->
+            <Grid Grid.Column="0" ColumnDefinitions="*,Auto">
+              <ComboBox x:Name="PresetCombo" Grid.Column="0" Classes="fxDropdown"
+                        SelectionChanged="PresetCombo_SelectionChanged" ToolTip.Tip="Select Audio FX Preset"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="6,0,0,0" VerticalAlignment="Center" x:Name="PresetQuickActions">
+                <Border x:Name="ModifiedBadge" Background="#282010" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="4" Padding="6,2" IsVisible="False" VerticalAlignment="Center" ToolTip.Tip="Preset has unsaved changes">
+                  <TextBlock Text="Modified" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                </Border>
+                <Button x:Name="BtnSaveCurrentPreset" Classes="outlineBtn" Width="32" Height="38" Click="MenuSaveCurrentPreset_Click" ToolTip.Tip="Save as Current Preset (Ctrl+S)">
+                  <vi:SvgIcon Source="Assets/icons/xoeris_save.svg" Foreground="{Binding $parent[Button].Foreground}" Width="14" Height="14"/>
+                </Button>
+                <Button x:Name="BtnSavePreset" Classes="outlineBtn" Width="32" Height="38" Click="MenuSavePreset_Click" ToolTip.Tip="Save as New Custom Preset">
+                  <TextBlock Text="+" FontSize="16" FontWeight="Bold" Margin="0,-2,0,0"/>
+                </Button>
+                <Button x:Name="BtnResetPreset" Classes="outlineBtn" Width="32" Height="38" Click="MenuResetPreset_Click" ToolTip.Tip="Reset Preset to Factory Defaults">
+                  <TextBlock Text="↺" FontSize="14" FontWeight="Bold"/>
+                </Button>
+              </StackPanel>
+            </Grid>
+
+            <!-- Output Device Selector + Refresh -->
+            <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
+              <ComboBox x:Name="OutputCombo" Grid.Column="0" Classes="fxDropdown"
+                        SelectionChanged="OutputCombo_SelectionChanged" ToolTip.Tip="Select Hardware Output Playback Device"/>
+              <Button x:Name="BtnRefreshOutputs" Grid.Column="1" Classes="outlineBtn" Width="32" Height="38" Margin="6,0,0,0"
+                      Click="MenuRefresh_Click" ToolTip.Tip="Refresh PipeWire Playback Devices">
+                <TextBlock Text="↻" FontSize="14" FontWeight="Bold"/>
+              </Button>
+            </Grid>
+          </Grid>
+
+          <!-- ROW 2 & 3 WRAPPER (Hidden in Compact Mode) -->
+          <Grid x:Name="FullStudioDeck" Grid.Row="2" RowDefinitions="120,14,*">
+            <!-- FULL-WIDTH LIVE SPECTRUM VISUALIZER -->
+            <Border Grid.Row="0" Background="{DynamicResource VoltCardBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="4">
+              <controls:SpectrumVisualizerControl x:Name="SpectrumVisualizer"/>
+            </Border>
+
+            <!-- BOTTOM DECK: LEFT EFFECTS / AUDIO FLIP CARD + RIGHT INTERACTIVE EQUALIZER -->
+            <Grid Grid.Row="2" ColumnDefinitions="224,14,*">
+              <!-- LEFT CARD -->
+              <Border Grid.Column="0" Background="{DynamicResource VoltCardBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10,12,10">
+                <Grid>
+                  <!-- Flip Button (top-right inside left card, matches screenshot) -->
+                  <Button x:Name="BtnFlipControls" Classes="iconButton" HorizontalAlignment="Right" VerticalAlignment="Top"
+                          ZIndex="5" Width="26" Height="24" Padding="3" Click="BtnFlipControls_Click"
+                          ToolTip.Tip="Switch between Effects and Audio / EQ Controls">
+                    <TextBlock Text="⇄" FontSize="14" Foreground="{DynamicResource VoltSubtextBrush}"/>
+                  </Button>
+
+                  <!-- SIDE A: 5 FXSOUND EFFECTS SLIDERS -->
+                  <StackPanel x:Name="EffectsPanel" Spacing="5" Margin="0,12,0,0" VerticalAlignment="Center">
+                    <controls:AriasphereEffectSlider x:Name="SliderClarity" Label="Clarity" Minimum="0" Maximum="10" Step="1" Value="5" DefaultValue="5"
+                                                     ToolTip.Tip="Enhances and elevates high end fidelity and presence"/>
+                    <controls:AriasphereEffectSlider x:Name="SliderAmbience" Label="Ambience" Minimum="0" Maximum="10" Step="1" Value="2" DefaultValue="0"
+                                                     ToolTip.Tip="Thickens and smooths audio with controlled reverberation"/>
+                    <controls:AriasphereEffectSlider x:Name="SliderSurround" Label="Surround Sound" Minimum="0" Maximum="10" Step="1" Value="0" DefaultValue="0"
+                                                     ToolTip.Tip="Widens the left-right soundstage for expansive audio"/>
+                    <controls:AriasphereEffectSlider x:Name="SliderDynamic" Label="Dynamic Boost" Minimum="0" Maximum="10" Step="1" Value="6" DefaultValue="0"
+                                                     ToolTip.Tip="Increases perceived loudness and punch with responsive dynamics"/>
+                    <controls:AriasphereEffectSlider x:Name="SliderBass" Label="Bass Boost" Minimum="0" Maximum="10" Step="1" Value="6" DefaultValue="0"
+                                                     ToolTip.Tip="Boosts low end for rich, impactful bass response"/>
+                  </StackPanel>
+
+                  <!-- SIDE B: FXEQUALIZERCONTROL (Bands + Master Gain + Volume Leveling + Filter Q + Balance + Restore) -->
+                  <StackPanel x:Name="AudioControlsPanel" Spacing="4" IsVisible="False" Margin="0,2,0,0">
+                    <ComboBox x:Name="BandsCombo" Classes="fxDropdownSmall" Margin="0,0,30,4"
+                              SelectionChanged="BandsCombo_SelectionChanged" ToolTip.Tip="Select number of graphic EQ bands">
+                      <ComboBoxItem Tag="5" Content="5 Bands"/>
+                      <ComboBoxItem Tag="10" Content="10 Bands"/>
+                      <ComboBoxItem Tag="15" Content="15 Bands"/>
+                      <ComboBoxItem Tag="20" Content="20 Bands"/>
+                      <ComboBoxItem Tag="31" Content="31 Bands"/>
+                    </ComboBox>
+
+                    <controls:AriasphereEffectSlider x:Name="SliderMasterGain" Label="Master Gain (dB)" Minimum="-20" Maximum="20" Step="2" Value="0" DefaultValue="0" ValueFormat="+0;-0;0"/>
+                    <controls:AriasphereEffectSlider x:Name="SliderVolumeLeveling" Label="Volume Leveling" Minimum="0" Maximum="4" Step="0.5" Value="0" DefaultValue="0" ValueFormat="0.0"/>
+                    <controls:AriasphereEffectSlider x:Name="SliderFilterQ" Label="Filter Q" Minimum="1" Maximum="3" Step="0.5" Value="1" DefaultValue="1" ValueFormat="0.0'x'"/>
+                    <controls:AriasphereEffectSlider x:Name="SliderBalance" Label="Balance" Minimum="-20" Maximum="20" Step="1" Value="0" DefaultValue="0" CenterZero="True" ValueFormat="+0;-0;0"/>
+                    <Grid ColumnDefinitions="*,*" Margin="6,-6,12,0">
+                      <TextBlock Grid.Column="0" Text="Left" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}"/>
+                      <TextBlock Grid.Column="1" Text="Right" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Right"/>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto" Margin="4,4,0,0">
+                      <CheckBox x:Name="ChkPeakGuard" Grid.Column="0" Content="Peak Guard" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
+                                IsCheckedChanged="ChkPeakGuard_Changed" VerticalAlignment="Center"/>
+                      <Button x:Name="BtnRestoreDefaults" Grid.Column="1" Classes="outlineBtn" Height="26" Padding="8,0"
+                              Click="BtnRestoreAudioDefaults_Click" ToolTip.Tip="Restore audio controls &amp; bands to defaults">
+                        <TextBlock Text="Defaults" FontSize="11"/>
+                      </Button>
+                    </Grid>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- RIGHT CARD: INTERACTIVE GRAPHIC EQUALIZER -->
+              <Border Grid.Column="2" Background="{DynamicResource VoltCardBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="8,6">
+                <controls:EqualizerCanvasControl x:Name="EqualizerCanvas" ToolTip.Tip="Drag faders vertically · Right-click resets · Alt+Drag isolates band · Turn dials to sweep frequencies"/>
+              </Border>
+            </Grid>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <!-- Morphing Settings Shell Screen (matches Horizone IDEWindow.Settings) -->
+      <Grid x:Name="SettingsShellHost" Grid.Row="1" RowDefinitions="Auto,*" IsVisible="False" Opacity="0" Background="{DynamicResource VoltBgBrush}" ZIndex="30">
+        <Border Grid.Row="0" Background="{DynamicResource VoltPanelBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+          <Button x:Name="ShellBackBtn" Classes="outlineBtn" Padding="10,4" Height="30">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <vi:SvgIcon Source="Assets/icons/xoeris_arrow_left.svg" Width="12" Height="12" VerticalAlignment="Center" />
+              <TextBlock Text="Back to Ariasphere" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+        </Border>
+        <Border x:Name="SettingsShellBody" Grid.Row="1"/>
+      </Grid>
+
+      <!-- MODAL OVERLAY: SAVE CUSTOM PRESET / ABOUT -->
+      <Border x:Name="ModalOverlay" Grid.Row="1" Background="#B006060A" IsVisible="False" ZIndex="50">
+        <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="400" Background="#1A1A22"
+                BorderBrush="#353545" BorderThickness="1" CornerRadius="12" Padding="22,18" BoxShadow="0 12 36 0 #99000000">
+          <StackPanel Spacing="12">
+            <TextBlock x:Name="ModalTitle" Text="Save Custom Preset" FontSize="16" FontWeight="Bold" Foreground="#F0F0F5"/>
+            <TextBlock x:Name="ModalBody" Text="Enter a name for this Ariasphere preset:" FontSize="12.5" Foreground="#B4B4C6" TextWrapping="Wrap"/>
+            <TextBox x:Name="ModalInput" PlaceholderText="e.g. Late Night Bass" Background="#101016" BorderBrush="#333344" Foreground="#F0F0F5"
+                     CornerRadius="6" Padding="10,8" IsVisible="True"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,6,0,0">
+              <Button x:Name="ModalCancelBtn" Classes="outlineBtn" Content="Cancel" Height="32" Padding="16,0" Click="ModalCancel_Click"/>
+              <Button x:Name="ModalConfirmBtn" Classes="accentFlat" Content="Save Preset" Height="32" Padding="16,0" Click="ModalConfirm_Click"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Border>
+
+    </Grid>
+  </Border>
+</Window>

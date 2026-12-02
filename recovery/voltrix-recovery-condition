@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Run the recovery console only after Voltrix exhausts its restart limit."""
+import subprocess
+import sys
+import os
+from pathlib import Path
+
+
+def main():
+    tty_instance = os.environ.get("VOLTRIX_RECOVERY_TTY")
+    tty_number = tty_instance.removeprefix("tty") if tty_instance else ""
+    force_marker = (Path(f"/run/voltrix-recovery-force-tty{tty_number}")
+                    if tty_number.isdecimal()
+                    else Path("/run/voltrix-recovery-force"))
+    try:
+        force_marker.unlink()
+        return 0
+    except FileNotFoundError:
+        pass
+    result = subprocess.run(
+        ["/usr/bin/systemctl", "show", "voltrix.service", "-p", "ActiveState", "-p", "Result"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    if result.returncode != 0:
+        return 1
+    properties = dict(
+        line.split("=", 1) for line in result.stdout.splitlines() if "=" in line
+    )
+    if tty_number.isdecimal():
+        # Per-VT recovery is opened only by the explicit keyboard trigger.
+        return 1
+    # OnFailure is notified for every failed invocation, including failures
+    # followed by Restart=on-failure. Only the final start-limit-hit state
+    # should move the console away from tty1 to TTY8.
+    return 0 if properties.get("ActiveState") == "failed" and properties.get("Result") == "start-limit-hit" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

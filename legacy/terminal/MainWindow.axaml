@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Voltrix.Terminal.MainWindow"
+        Title="Terminal" Width="980" Height="620" MinWidth="360" MinHeight="220"
+        Background="#0C0C11" WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="36,*">
+    <Border Grid.Row="0" Background="#101016" BorderBrush="#22222A" BorderThickness="0,0,0,1" DoubleTapped="TabBar_DoubleTapped">
+      <Grid ColumnDefinitions="*,Auto" Margin="8,6,8,0">
+        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+          <StackPanel Name="TabStrip" Orientation="Horizontal" Spacing="2" VerticalAlignment="Bottom" />
+        </ScrollViewer>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="6,0,0,6">
+          <Button Classes="chrome" Content="+" ToolTip.Tip="New tab (Ctrl+Shift+T)" Click="NewTab_Click" />
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="1">
+      <Grid Name="Content" />
+      <Border Name="Toast" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,18" Padding="14,8"
+              CornerRadius="10" Background="#EE23232C" BorderBrush="#44445A" BorderThickness="1" IsHitTestVisible="False" MaxWidth="640">
+        <TextBlock Name="ToastText" FontSize="12.5" Foreground="#E6E6EE" TextWrapping="Wrap" />
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

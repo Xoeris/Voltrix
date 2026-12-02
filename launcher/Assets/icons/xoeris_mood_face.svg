@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <!-- Backdrop -->
+  <rect width="256" height="256" fill="#e3f0fc"/>
+    <!-- Shoulders + jacket -->
+    <path fill="#1e88e5" d="M0,256V210c0-14,10-26,26-30h64l38,16l38-16h64c16,4,26,16,26,30V256Z"/>
+    <path fill="#1565c0" d="M90,180l38,16l-10,28l-40-30Z"/>
+    <path fill="#1565c0" d="M166,180l-38,16l10,28l40-30Z"/>
+    <!-- Neck -->
+    <path fill="#c47d56" d="M104,150h48v34c0,8-11,14-24,14s-24-6-24-14Z"/>
+    <path fill="#dc9970" d="M96,178c9,12,20,18,32,18s23-6,32-18l-10-6c-6,8-13,12-22,12s-16-4-22-12Z"/>
+  <!-- Ears -->
+  <ellipse cx="70" cy="118" rx="10" ry="14" fill="#dc9970"/>
+  <ellipse cx="186" cy="118" rx="10" ry="14" fill="#dc9970"/>
+  <!-- Face (squarer jaw) -->
+  <path fill="#eba97f" d="M72,100c0-32,24-54,56-54s56,22,56,54v22c0,28-20,48-56,48s-56-20-56-48Z"/>
+  <!-- Short hair -->
+  <path fill="#1f1a17" d="M68,114c-8-46,12-76,60-76s70,30,60,76c-2-14-6-24-12-30c-6-10-14-14-24-14c-18,8-46,8-68,4c-8,6-12,18-16,40Z"/>
+  <!-- Eyebrows -->
+  <path fill="none" stroke="#1f1a17" stroke-width="6" stroke-linecap="round" d="M90,102q12-6,24-1M142,101q12-5,24,1"/>
+  <!-- Eyes -->
+  <ellipse cx="103" cy="118" rx="10" ry="8" fill="#fff"/>
+  <ellipse cx="153" cy="118" rx="10" ry="8" fill="#fff"/>
+  <circle cx="103" cy="118" r="6" fill="#3b2a20"/>
+  <circle cx="153" cy="118" r="6" fill="#3b2a20"/>
+  <circle cx="105" cy="116" r="2" fill="#fff"/>
+  <circle cx="155" cy="116" r="2" fill="#fff"/>
+  <!-- Nose -->
+  <path fill="none" stroke="#b9714a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M128,120v16q-6,5-11,1M128,136q6,5,11,1"/>
+  <!-- Stubble / jaw shadow -->
+  <path fill="#1f1a17" opacity=".05" d="M76,128c4,22,22,38,52,38s48-16,52-38c-6,10-22,18-52,18s-46-8-52-18Z"/>
+  <!-- Cheeks -->
+  <ellipse cx="90" cy="142" rx="10" ry="6" fill="#ff8a7a" opacity=".4"/>
+  <ellipse cx="166" cy="142" rx="10" ry="6" fill="#ff8a7a" opacity=".4"/>
+  <!-- Smile with teeth -->
+  <path fill="#7a2e35" d="M104,148q24,6,48,0q-2,18-24,18t-24-18Z"/>
+  <path fill="#fff" d="M106,149q22,5,44,0q-1,6-3,8q-19,4-38,0q-2-2-3-8Z"/>
+  <!-- Sparkles -->
+  <path fill="#ffd23f" d="M208 46l4 10 10 4-10 4-4 10-4-10-10-4 10-4ZM40 168l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/>
+</svg>

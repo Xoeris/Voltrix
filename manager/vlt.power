@@ -1,0 +1,612 @@
+#!/usr/bin/env python3
+"""Laptop lid, power-button, and thermal/power-profile behaviour.
+
+  vlt.power close-lid shutdown|sleep|none
+  vlt.power open-lid autostart|none|status
+  vlt.power power-button shutdown|sleep|none
+  vlt.power profile low-power|power-saver|balanced|performance|max-power|extreme|status
+  vlt.power status            # prints: laptop yes|no, close-lid X, power-button Y, open-lid Z
+"""
+from dataclasses import dataclass
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+DROPIN = Path('/etc/systemd/logind.conf.d/90-voltrix-power.conf')
+ACTIONS = {'shutdown': 'poweroff', 'sleep': 'suspend', 'none': 'ignore'}
+NAMES = {value: key for key, value in ACTIONS.items()}
+OPEN_LID_ALIASES = {'autostart': 'autostart', 'none': 'none', 'off': 'none', 'disable': 'none'}
+# Closing the lid applies on battery and while charging; the docked case (external display) stays "ignore" so a
+# lid closed on a dock never powers the machine off.
+LID_KEYS = ('HandleLidSwitch', 'HandleLidSwitchExternalPower')
+POWER_KEYS = ('HandlePowerKey',)
+
+# Firmware Flip-to-Boot / Lid-Open Power-On interfaces across vendors:
+# - Linux firmware-attributes class (ThinkPad think-lmi, Dell dell-wmi-sysman, HP hp-bioscfg, Samsung galaxybook)
+# - Platform driver sysfs attributes (e.g. legion-laptop / ideapad flip_to_boot)
+# - Lenovo UEFI NVRAM variable FBSWIF (Legion / LOQ / IdeaPad / Yoga): 4-byte EFI attr header + byte 4 flag (0x01/0x00)
+LENOVO_FBSWIF_REL = Path('firmware/efi/efivars/FBSWIF-d743491e-f484-4952-a87d-8d5dd189b70c')
+FIRMWARE_ATTR_KEYS = frozenset({
+    'fliptoboot',
+    'fliptostart',
+    'poweronlidopen',
+    'poweronwhenlidisopened',
+    'lidopenpoweron',
+})
+PLATFORM_ATTR_NAMES = ('flip_to_boot', 'fliptoboot', 'flip_to_start', 'power_on_lid_open')
+ENABLE_TOKENS = ('enable', 'enabled', 'on', 'true', 'yes', '1')
+DISABLE_TOKENS = ('disable', 'disabled', 'off', 'false', 'no', '0')
+PLATFORM_PROFILE_REL = Path('firmware/acpi/platform_profile')
+PLATFORM_CHOICES_REL = Path('firmware/acpi/platform_profile_choices')
+PROFILE_ALIASES = {
+    'low-power': 'low-power',
+    'power-saver': 'low-power',
+    'quiet': 'low-power',
+    'balanced': 'balanced',
+    'performance': 'performance',
+    'max-power': 'max-power',
+    'extreme': 'max-power',
+}
+PPD_PROFILE_MAP = {
+    'low-power': 'power-saver',
+    'balanced': 'balanced',
+    'performance': 'performance',
+    'max-power': 'performance',
+}
+
+
+@dataclass(frozen=True)
+class OpenLidBackend:
+    kind: str  # 'firmware-attributes' | 'platform' | 'uefi-fbswif'
+    label: str
+    path: Path
+    enable_value: str = '1'
+    disable_value: str = '0'
+
+
+def is_laptop(sys_root: Path = Path('/sys'), proc_root: Path = Path('/proc')):
+    """A laptop has both a battery and a lid switch; desktops and most VMs have neither."""
+    battery = any(p.joinpath('type').is_file() and p.joinpath('type').read_text().strip() == 'Battery'
+                  for p in (sys_root / 'class/power_supply').glob('*'))
+    lid = (proc_root / 'acpi/button/lid').is_dir() or any(
+        'lid switch' in p.read_text().lower() for p in (sys_root / 'class/input').glob('input*/name') if p.is_file())
+    return battery and lid
+
+
+def read_dropin():
+    values = {}
+    try:
+        for line in DROPIN.read_text().splitlines():
+            m = re.match(r'\s*(\w+)\s*=\s*(\S+)', line)
+            if m:
+                values[m.group(1)] = m.group(2)
+    except OSError:
+        pass
+    return values
+
+
+def effective():
+    """Settings logind will use: main file, then drop-ins by file name (later wins), like systemd does."""
+    values = {}
+    files = [Path('/etc/systemd/logind.conf')]
+    names = {}
+    for directory in ('/usr/lib/systemd/logind.conf.d', '/etc/systemd/logind.conf.d'):
+        for conf in Path(directory).glob('*.conf'):
+            names[conf.name] = conf  # /etc overrides /usr/lib of the same name
+    files += [names[name] for name in sorted(names)]
+    for conf in files:
+        try:
+            for line in conf.read_text().splitlines():
+                m = re.match(r'\s*(\w+)\s*=\s*(\S+)', line)
+                if m:
+                    values[m.group(1)] = m.group(2)
+        except OSError:
+            pass
+    return values
+
+
+def write(lid=None, power=None):
+    values = read_dropin()
+    if lid is not None:
+        for key in LID_KEYS:
+            values[key] = ACTIONS[lid]
+        values.setdefault('HandleLidSwitchDocked', 'ignore')
+    if power is not None:
+        for key in POWER_KEYS:
+            values[key] = ACTIONS[power]
+    DROPIN.parent.mkdir(parents=True, exist_ok=True)
+    body = '# Written by `vlt set close-lid|power-button`.\n[Login]\n' + ''.join(f'{k}={v}\n' for k, v in sorted(values.items()))
+    DROPIN.write_text(body)
+    # logind re-reads its configuration on SIGHUP; sessions are not touched.
+    subprocess.run(['systemctl', 'kill', '-s', 'HUP', 'systemd-logind.service'], check=False)
+
+
+def _normalize_attr_name(name: str) -> str:
+    return re.sub(r'[^a-z0-9]', '', name.lower())
+
+
+def _resolve_firmware_attr_tokens(attr_dir: Path) -> tuple[str, str] | None:
+    """Resolve exact enable/disable strings accepted by a firmware-attributes entry."""
+    possible_path = attr_dir / 'possible_values'
+    candidates: list[str] = []
+    if possible_path.is_file():
+        try:
+            raw = possible_path.read_text(encoding='utf-8', errors='replace')
+            candidates = [part.strip() for part in re.split(r'[;,\n]+', raw) if part.strip()]
+        except OSError:
+            candidates = []
+
+    if candidates:
+        on_val = next((v for v in candidates if v.lower() in ENABLE_TOKENS), None)
+        off_val = next((v for v in candidates if v.lower() in DISABLE_TOKENS), None)
+        if on_val is not None and off_val is not None:
+            return on_val, off_val
+        return None
+
+    type_path = attr_dir / 'type'
+    if type_path.is_file():
+        try:
+            if type_path.read_text(encoding='utf-8', errors='replace').strip().lower() == 'integer':
+                return '1', '0'
+        except OSError:
+            pass
+
+    current_path = attr_dir / 'current_value'
+    try:
+        current = current_path.read_text(encoding='utf-8', errors='replace').strip()
+    except OSError:
+        return None
+    pairs = {
+        'enable': ('Enable', 'Disable'),
+        'disable': ('Enable', 'Disable'),
+        'enabled': ('Enabled', 'Disabled'),
+        'disabled': ('Enabled', 'Disabled'),
+        'on': ('On', 'Off'),
+        'off': ('On', 'Off'),
+        '1': ('1', '0'),
+        '0': ('1', '0'),
+    }
+    return pairs.get(current.lower())
+
+
+def detect_open_lid_backend(sys_root: Path = Path('/sys')) -> OpenLidBackend | None:
+    """Find a firmware interface that controls Flip-to-Boot / power-on on lid open."""
+    fw_base = sys_root / 'class/firmware-attributes'
+    if fw_base.is_dir():
+        for attr_dir in sorted(fw_base.glob('*/attributes/*')):
+            if not attr_dir.is_dir():
+                continue
+            if _normalize_attr_name(attr_dir.name) not in FIRMWARE_ATTR_KEYS:
+                continue
+            current_path = attr_dir / 'current_value'
+            if not current_path.is_file():
+                continue
+            tokens = _resolve_firmware_attr_tokens(attr_dir)
+            if tokens is None:
+                continue
+            driver = attr_dir.parents[1].name
+            return OpenLidBackend(
+                kind='firmware-attributes',
+                label=f'firmware-attributes:{driver}/{attr_dir.name}',
+                path=current_path,
+                enable_value=tokens[0],
+                disable_value=tokens[1],
+            )
+
+    seen: set[Path] = set()
+    platform_patterns = (
+        'bus/platform/devices/*',
+        'bus/platform/drivers/*/*',
+    )
+    for pattern in platform_patterns:
+        for dev_dir in sorted(sys_root.glob(pattern)):
+            if not dev_dir.is_dir():
+                continue
+            for attr_name in PLATFORM_ATTR_NAMES:
+                attr_path = dev_dir / attr_name
+                if not attr_path.is_file():
+                    continue
+                resolved = attr_path.resolve()
+                if resolved in seen:
+                    continue
+                seen.add(resolved)
+                return OpenLidBackend(
+                    kind='platform',
+                    label=f'platform:{dev_dir.name}/{attr_name}',
+                    path=attr_path,
+                    enable_value='1',
+                    disable_value='0',
+                )
+
+    fbswif = sys_root / LENOVO_FBSWIF_REL
+    if fbswif.is_file():
+        try:
+            raw = fbswif.read_bytes()
+        except OSError:
+            raw = b''
+        if len(raw) >= 5:
+            return OpenLidBackend(
+                kind='uefi-fbswif',
+                label='Lenovo UEFI Flip-to-Boot',
+                path=fbswif,
+            )
+
+    return None
+
+
+def read_open_lid(sys_root: Path = Path('/sys')) -> tuple[str, OpenLidBackend | None]:
+    """Return ('autostart'|'none'|'unsupported', backend)."""
+    backend = detect_open_lid_backend(sys_root=sys_root)
+    if backend is None:
+        return 'unsupported', None
+    try:
+        if backend.kind == 'uefi-fbswif':
+            raw = backend.path.read_bytes()
+            if len(raw) < 5:
+                return 'unsupported', None
+            return ('autostart' if raw[4] != 0 else 'none'), backend
+        current = backend.path.read_text(encoding='utf-8', errors='replace').strip()
+    except OSError:
+        return 'unsupported', backend
+
+    low = current.lower()
+    if low == backend.enable_value.lower() or low in ENABLE_TOKENS:
+        return 'autostart', backend
+    if low == backend.disable_value.lower() or low in DISABLE_TOKENS:
+        return 'none', backend
+    return 'unsupported', backend
+
+
+def _is_immutable(path: Path) -> bool:
+    lsattr = shutil.which('lsattr')
+    if lsattr:
+        res = subprocess.run([lsattr, '-d', str(path)], check=False, capture_output=True, text=True)
+        if res.returncode != 0:
+            return False
+        first = (res.stdout.strip().split() or [''])[0]
+        return 'i' in first
+    return 'efivars' in path.parts
+
+
+def _write_efivar_flag(path: Path, enable: bool) -> None:
+    """Toggle byte 4 of Lenovo FBSWIF while preserving EFI attributes and trailing bytes."""
+    raw = path.read_bytes()
+    if len(raw) < 5:
+        raise RuntimeError(f'Unexpected EFI variable size ({len(raw)} bytes) in {path}.')
+    target_byte = 1 if enable else 0
+    if raw[4] == target_byte:
+        return
+    updated = raw[:4] + bytes([target_byte]) + raw[5:]
+
+    chattr = shutil.which('chattr')
+    was_immutable = _is_immutable(path)
+    cleared_immutable = False
+    if was_immutable:
+        if not chattr:
+            raise RuntimeError(f'{path} is immutable and `chattr` is not installed.')
+        res = subprocess.run([chattr, '-i', str(path)], check=False, capture_output=True, text=True)
+        if res.returncode != 0:
+            detail = (res.stderr or res.stdout).strip() or f'exit {res.returncode}'
+            raise RuntimeError(f'Failed to clear immutable flag on {path}: {detail}')
+        cleared_immutable = True
+
+    try:
+        # efivarfs requires attributes + full payload in one write(2) call; O_WRONLY avoids O_CREAT/O_TRUNC hazards.
+        fd = os.open(path, os.O_WRONLY)
+        try:
+            written = os.write(fd, updated)
+            if written != len(updated):
+                raise OSError(f'Short write to {path}: {written}/{len(updated)} bytes')
+        finally:
+            os.close(fd)
+    finally:
+        if cleared_immutable and chattr:
+            subprocess.run([chattr, '+i', str(path)], check=False, capture_output=True, text=True)
+
+    verify = path.read_bytes()
+    if len(verify) < 5 or verify[4] != target_byte:
+        raise RuntimeError(f'Firmware rejected open-lid update for {path}.')
+
+
+def ensure_lid_wakeup_enabled(sys_root: Path = Path('/sys')) -> list[str]:
+    """Ensure ACPI lid wakeup is enabled so opening the lid also wakes from suspend."""
+    updated: list[str] = []
+    seen: set[Path] = set()
+    patterns = (
+        'bus/platform/devices/PNP0C0D:*/power/wakeup',
+        'bus/acpi/devices/PNP0C0D:*/physical_node/power/wakeup',
+        'bus/acpi/devices/PNP0C0D:*/power/wakeup',
+    )
+    for pattern in patterns:
+        for wakeup_path in sorted(sys_root.glob(pattern)):
+            if not wakeup_path.is_file():
+                continue
+            resolved = wakeup_path.resolve()
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            try:
+                if wakeup_path.read_text(encoding='utf-8', errors='replace').strip() != 'enabled':
+                    wakeup_path.write_text('enabled\n', encoding='utf-8')
+                    updated.append(str(wakeup_path))
+            except OSError:
+                pass
+    return updated
+
+
+def set_open_lid(mode: str, sys_root: Path = Path('/sys')) -> OpenLidBackend:
+    """Enable ('autostart') or disable ('none') firmware lid-open power-on."""
+    enable = mode == 'autostart'
+    backend = detect_open_lid_backend(sys_root=sys_root)
+    if backend is None:
+        raise LookupError(
+            "voltrix: this laptop's firmware does not expose a lid-open autostart (Flip to Boot) interface to Linux. "
+            'Check BIOS/UEFI settings instead.'
+        )
+
+    if backend.kind == 'uefi-fbswif':
+        _write_efivar_flag(backend.path, enable)
+    else:
+        target = backend.enable_value if enable else backend.disable_value
+        try:
+            current = backend.path.read_text(encoding='utf-8', errors='replace').strip()
+        except OSError:
+            current = ''
+        if current.lower() != target.lower():
+            backend.path.write_text(f'{target}\n', encoding='utf-8')
+            verify = backend.path.read_text(encoding='utf-8', errors='replace').strip()
+            if verify.lower() != target.lower():
+                raise RuntimeError(f'Firmware rejected {backend.label}={target} (read back {verify!r}).')
+
+    if enable:
+        ensure_lid_wakeup_enabled(sys_root=sys_root)
+    return backend
+
+
+def read_platform_profile(sys_root: Path = Path('/sys')) -> tuple[str | None, list[str]]:
+    profile_path = sys_root / PLATFORM_PROFILE_REL
+    choices_path = sys_root / PLATFORM_CHOICES_REL
+    current = None
+    choices: list[str] = []
+    if profile_path.is_file():
+        try:
+            current = profile_path.read_text(encoding='utf-8', errors='replace').strip()
+        except OSError:
+            current = None
+    if choices_path.is_file():
+        try:
+            choices = choices_path.read_text(encoding='utf-8', errors='replace').split()
+        except OSError:
+            choices = []
+    return current, choices
+
+
+def set_platform_profile(mode: str, sys_root: Path = Path('/sys')) -> str:
+    target = PROFILE_ALIASES[mode]
+    profile_path = sys_root / PLATFORM_PROFILE_REL
+    if not profile_path.is_file():
+        raise LookupError('voltrix: ACPI platform_profile is not supported on this hardware.')
+    _, choices = read_platform_profile(sys_root=sys_root)
+    if choices and target not in choices:
+        raise LookupError(f"voltrix: thermal profile '{target}' is not supported (choices: {' '.join(choices)}).")
+
+    ppctl = shutil.which('powerprofilesctl')
+    if ppctl:
+        subprocess.run([ppctl, 'set', PPD_PROFILE_MAP[target]], check=False, capture_output=True, text=True)
+
+    # power-profiles-daemon writes platform_profile asynchronously over D-Bus;
+    # re-apply and verify when targeting max-power so PPD cannot downgrade it back to performance.
+    for attempt in range(3):
+        try:
+            current = profile_path.read_text(encoding='utf-8', errors='replace').strip()
+        except OSError:
+            current = ''
+        if current != target:
+            profile_path.write_text(f'{target}\n', encoding='utf-8')
+        verify = profile_path.read_text(encoding='utf-8', errors='replace').strip()
+        if verify == target:
+            break
+        if attempt < 2:
+            time.sleep(0.05)
+    else:
+        raise RuntimeError(f'Firmware rejected platform_profile={target} (read back {verify!r}).')
+
+    if target != 'max-power':
+        try:
+            Path('/run/voltrix-zenith-active').unlink(missing_ok=True)
+        except OSError:
+            pass
+    return target
+
+
+def set_zenith_overclock(enable: bool, restore_profile: str = 'balanced', sys_root: Path = Path('/sys')) -> str:
+    """Toggle Zenith Maximum Overclock (ACPI max-power/performance + CPU performance governor + turbo boost)."""
+    marker = Path('/run/voltrix-zenith-active')
+    if enable:
+        _, choices = read_platform_profile(sys_root=sys_root)
+        target_profile = 'max-power' if 'max-power' in choices else ('performance' if 'performance' in choices else None)
+        if target_profile:
+            try:
+                set_platform_profile(target_profile, sys_root=sys_root)
+            except (LookupError, OSError, RuntimeError):
+                pass
+        else:
+            ppctl = shutil.which('powerprofilesctl')
+            if ppctl:
+                subprocess.run([ppctl, 'set', 'performance'], check=False, capture_output=True, text=True)
+
+        # Push all CPU frequency governors, EPP hints, and turbo/boost controls to maximum performance.
+        for gov_path in sorted(sys_root.glob('devices/system/cpu/cpu*/cpufreq/scaling_governor')):
+            try:
+                gov_path.write_text('performance\n', encoding='utf-8')
+            except OSError:
+                pass
+        for epp_path in sorted(sys_root.glob('devices/system/cpu/cpu*/cpufreq/energy_performance_preference')):
+            try:
+                epp_path.write_text('performance\n', encoding='utf-8')
+            except OSError:
+                pass
+        for boost_path, val in (
+            (sys_root / 'devices/system/cpu/cpufreq/boost', '1\n'),
+            (sys_root / 'devices/system/cpu/intel_pstate/no_turbo', '0\n'),
+        ):
+            if boost_path.is_file():
+                try:
+                    boost_path.write_text(val, encoding='utf-8')
+                except OSError:
+                    pass
+        try:
+            marker.write_text('on\n', encoding='utf-8')
+        except OSError:
+            pass
+        return target_profile or 'performance'
+
+    # Restore previous thermal profile and balanced governor/EPP.
+    target_restore = restore_profile if restore_profile in PROFILE_ALIASES else 'balanced'
+    try:
+        set_platform_profile(target_restore, sys_root=sys_root)
+    except (LookupError, OSError, RuntimeError):
+        ppctl = shutil.which('powerprofilesctl')
+        if ppctl:
+            subprocess.run([ppctl, 'set', PPD_PROFILE_MAP.get(PROFILE_ALIASES.get(target_restore, 'balanced'), 'balanced')],
+                           check=False, capture_output=True, text=True)
+    for gov_path in sorted(sys_root.glob('devices/system/cpu/cpu*/cpufreq/scaling_governor')):
+        avail_path = gov_path.with_name('scaling_available_governors')
+        avail = avail_path.read_text(encoding='utf-8', errors='replace').split() if avail_path.is_file() else []
+        for preferred in ('powersave', 'schedutil', 'ondemand'):
+            if preferred in avail:
+                try:
+                    gov_path.write_text(f'{preferred}\n', encoding='utf-8')
+                except OSError:
+                    pass
+                break
+    for epp_path in sorted(sys_root.glob('devices/system/cpu/cpu*/cpufreq/energy_performance_preference')):
+        avail_path = epp_path.with_name('energy_performance_available_preferences')
+        avail = avail_path.read_text(encoding='utf-8', errors='replace').split() if avail_path.is_file() else []
+        for preferred in ('balance_performance', 'balance_power', 'default'):
+            if preferred in avail:
+                try:
+                    epp_path.write_text(f'{preferred}\n', encoding='utf-8')
+                except OSError:
+                    pass
+                break
+    try:
+        marker.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return target_restore
+
+
+def main(argv, sys_root: Path = Path('/sys'), proc_root: Path = Path('/proc')):
+    if not argv or argv[0] in ('-h', '--help'):
+        print(__doc__)
+        return 0
+    if argv[0] == 'status':
+        laptop = is_laptop(sys_root=sys_root, proc_root=proc_root)
+        values = effective()
+        lid = NAMES.get(values.get('HandleLidSwitch', 'suspend'), values.get('HandleLidSwitch', 'sleep'))
+        power = NAMES.get(values.get('HandlePowerKey', 'poweroff'), values.get('HandlePowerKey', 'shutdown'))
+        open_lid = read_open_lid(sys_root=sys_root)[0] if laptop else 'unsupported'
+        print(f"laptop {'yes' if laptop else 'no'}")
+        print(f'close-lid {lid}')
+        print(f'power-button {power}')
+        print(f'open-lid {open_lid}')
+        return 0
+
+    if argv[0] == 'open-lid':
+        if len(argv) == 2 and argv[1] == 'status':
+            if not is_laptop(sys_root=sys_root, proc_root=proc_root):
+                print('open-lid unsupported (not a laptop)')
+                return 0
+            state, backend = read_open_lid(sys_root=sys_root)
+            suffix = f' ({backend.label})' if backend is not None else ''
+            print(f'open-lid {state}{suffix}')
+            return 0
+        if len(argv) != 2 or argv[1] not in OPEN_LID_ALIASES:
+            print('Usage: vlt set open-lid autostart|none|status', file=sys.stderr)
+            return 2
+        if not is_laptop(sys_root=sys_root, proc_root=proc_root):
+            print('voltrix: this setting is only available on a laptop (a battery and a lid switch were not both found).', file=sys.stderr)
+            return 1
+        if os.geteuid() != 0:
+            print('voltrix: root is required to change firmware lid-open autostart settings.', file=sys.stderr)
+            return 1
+        mode = OPEN_LID_ALIASES[argv[1]]
+        try:
+            backend = set_open_lid(mode, sys_root=sys_root)
+        except LookupError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        except (OSError, RuntimeError) as exc:
+            print(f'voltrix: failed to set open-lid to {mode}: {exc}', file=sys.stderr)
+            return 1
+        print(f'open-lid set to {mode} ({backend.label}).')
+        return 0
+
+    if argv[0] == 'zenith':
+        if len(argv) == 2 and argv[1] == 'status':
+            current, _ = read_platform_profile(sys_root=sys_root)
+            active = Path('/run/voltrix-zenith-active').is_file() or current == 'max-power'
+            print(f"zenith {'on' if active else 'off'}")
+            return 0
+        if len(argv) < 2 or argv[1] not in ('on', 'off'):
+            print('Usage: vlt.power zenith on|off [restore_profile]|status', file=sys.stderr)
+            return 2
+        if os.geteuid() != 0:
+            print('voltrix: root is required to toggle Zenith Maximum Overclock.', file=sys.stderr)
+            return 1
+        enable = argv[1] == 'on'
+        restore = argv[2] if len(argv) >= 3 else 'balanced'
+        result = set_zenith_overclock(enable, restore_profile=restore, sys_root=sys_root)
+        print(f"zenith {'on' if enable else 'off'} ({result}).")
+        return 0
+
+    if argv[0] == 'profile':
+        if len(argv) == 2 and argv[1] == 'status':
+            current, choices = read_platform_profile(sys_root=sys_root)
+            if current is None:
+                print('profile unsupported')
+                return 0
+            suffix = f" ({' '.join(choices)})" if choices else ''
+            print(f'profile {current}{suffix}')
+            return 0
+        if len(argv) != 2 or argv[1] not in PROFILE_ALIASES:
+            print('Usage: vlt.power profile low-power|power-saver|balanced|performance|max-power|extreme|status', file=sys.stderr)
+            return 2
+        if os.geteuid() != 0:
+            print('voltrix: root is required to change ACPI platform_profile.', file=sys.stderr)
+            return 1
+        try:
+            target = set_platform_profile(argv[1], sys_root=sys_root)
+        except LookupError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        except (OSError, RuntimeError) as exc:
+            print(f'voltrix: failed to set profile to {argv[1]}: {exc}', file=sys.stderr)
+            return 1
+        print(f'profile set to {target}.')
+        return 0
+
+    if len(argv) != 2 or argv[0] not in ('close-lid', 'power-button') or argv[1] not in ACTIONS:
+        print('Usage: vlt set close-lid|power-button shutdown|sleep|none | vlt set open-lid autostart|none|status', file=sys.stderr)
+        return 2
+    if not is_laptop(sys_root=sys_root, proc_root=proc_root):
+        print('voltrix: this setting is only available on a laptop (a battery and a lid switch were not both found).', file=sys.stderr)
+        return 1
+    if os.geteuid() != 0:
+        print('voltrix: root is required to change logind settings.', file=sys.stderr)
+        return 1
+    if argv[0] == 'close-lid':
+        write(lid=argv[1])
+    else:
+        write(power=argv[1])
+    print(f'{argv[0]} set to {argv[1]}.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Voltrix external disk drive read-write auto-mounter and remounter.
+
+Ensures every connected external drive (USB, Thunderbolt, FireWire, SD/MMC, or hotplug/removable
+non-optical block device) is mounted read-write and writable by the active desktop user.
+Handles dirty NTFS volumes safely (ntfs3 -> ntfsfix -d + ntfs3 -> ntfs3 force -> ntfs-3g).
+Never touches internal fixed system disks or optical discs.
+"""
+import fcntl
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+LOCK_PATH = Path("/run/voltrix-external-mount.lock")
+EXTERNAL_TRANSPORTS = {"usb", "thunderbolt", "ieee1394", "mmc"}
+SKIP_FSTYPES = {"", "swap", "crypto_luks", "lvm2_member", "linux_raid_member", "bitlocker", "iso9660", "udf"}
+UID_FSTYPES = {"ntfs", "ntfs3", "vfat", "msdos", "exfat", "hfsplus"}
+
+
+def log(msg: str) -> None:
+    print(f"[voltrix-external-mount] {msg}", flush=True)
+
+
+def run(cmd: list[str], timeout: float = 30.0) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+def detect_desktop_user() -> tuple[str, int, int]:
+    # 1. Explicit env override
+    env_user = os.environ.get("VOLTRIX_USER") or os.environ.get("SUDO_USER")
+    if env_user and env_user != "root":
+        try:
+            pw = pwd.getpwnam(env_user)
+            if pw.pw_uid >= 1000:
+                return pw.pw_name, pw.pw_uid, pw.pw_gid
+        except KeyError:
+            pass
+
+    # 2. Active loginctl session (prefer graphical/seat0 session)
+    if shutil.which("loginctl"):
+        res = run(["loginctl", "list-sessions", "--no-legend"], timeout=5)
+        if res.returncode == 0:
+            candidates: list[tuple[int, str, int, int]] = []
+            for line in res.stdout.splitlines():
+                parts = line.split()
+                if len(parts) >= 3 and parts[1].isdigit() and int(parts[1]) >= 1000:
+                    try:
+                        pw = pwd.getpwuid(int(parts[1]))
+                        priority = 0 if "seat0" in parts else 1
+                        candidates.append((priority, pw.pw_name, pw.pw_uid, pw.pw_gid))
+                    except KeyError:
+                        pass
+            if candidates:
+                candidates.sort(key=lambda item: (item[0], item[2]))
+                _, name, uid, gid = candidates[0]
+                return name, uid, gid
+
+    # 3. Lowest regular human user (UID >= 1000, valid login shell, skip guest if another exists)
+    humans = [
+        pw for pw in sorted(pwd.getpwall(), key=lambda p: p.pw_uid)
+        if 1000 <= pw.pw_uid < 60000 and not pw.pw_shell.endswith(("nologin", "false"))
+    ]
+    non_guest = [pw for pw in humans if pw.pw_name != "guest"]
+    if non_guest:
+        return non_guest[0].pw_name, non_guest[0].pw_uid, non_guest[0].pw_gid
+    if humans:
+        return humans[0].pw_name, humans[0].pw_uid, humans[0].pw_gid
+
+    return "root", 0, 0
+
+
+def list_block_devices() -> list[dict]:
+    res = run(["lsblk", "-J", "-o", "PATH,NAME,LABEL,TYPE,MOUNTPOINT,RM,HOTPLUG,FSTYPE,TRAN,RO,PKNAME"], timeout=10)
+    if res.returncode != 0 or not res.stdout.strip():
+        return []
+    data = json.loads(res.stdout)
+    out: list[dict] = []
+
+    def walk(nodes: list[dict], parent_tran: str | None, parent_rm: bool, parent_hotplug: bool) -> None:
+        for node in nodes:
+            tran = (node.get("tran") or parent_tran or "").strip().lower()
+            rm = bool(node.get("rm")) or parent_rm
+            hotplug = bool(node.get("hotplug")) or parent_hotplug
+            entry = {
+                "path": node.get("path") or f"/dev/{node.get('name', '')}",
+                "name": node.get("name") or "",
+                "label": (node.get("label") or "").strip(),
+                "type": (node.get("type") or "").strip().lower(),
+                "mountpoint": node.get("mountpoint") or "",
+                "fstype": (node.get("fstype") or "").strip().lower(),
+                "tran": tran,
+                "rm": rm,
+                "hotplug": hotplug,
+                "ro": bool(node.get("ro")),
+                "children": node.get("children") or [],
+            }
+            out.append(entry)
+            if entry["children"]:
+                walk(entry["children"], tran, rm, hotplug)
+
+    walk(data.get("blockdevices") or [], None, False, False)
+    return out
+
+
+def is_external_mountable(dev: dict) -> bool:
+    if dev["type"] not in {"part", "disk"}:
+        return False
+    # If this is a whole disk that has child partitions, mount the partitions instead.
+    if dev["type"] == "disk" and dev["children"]:
+        return False
+    if dev["fstype"] in SKIP_FSTYPES:
+        return False
+    # Hardware read-only switch (e.g. locked SD card) cannot be mounted RW.
+    if dev["ro"]:
+        return False
+    return dev["tran"] in EXTERNAL_TRANSPORTS or dev["rm"] or dev["hotplug"]
+
+
+def get_mount_info(dev_path: str) -> tuple[str, str, str] | None:
+    res = run(["findmnt", "-rn", "--source", dev_path, "-o", "TARGET,FSTYPE,OPTIONS"], timeout=5)
+    if res.returncode != 0 or not res.stdout.strip():
+        return None
+    line = res.stdout.splitlines()[0]
+    parts = line.split(None, 2)
+    if len(parts) < 3:
+        return None
+    return parts[0], parts[1].lower(), parts[2]
+
+
+def is_rw_and_user_writable(target: str, fstype: str, options: str, target_uid: int) -> bool:
+    opts = [o.strip() for o in options.split(",") if o.strip()]
+    if "ro" in opts or "rw" not in opts:
+        return False
+    # Kernel ntfs3 maps Windows DOS ReadOnly directory flags (Downloads, Documents, Pictures, etc.)
+    # to POSIX 0555 (Permission denied); upgrade to ntfs-3g when available.
+    if fstype == "ntfs3" and shutil.which("mount.ntfs-3g"):
+        return False
+    if fstype in UID_FSTYPES or fstype == "fuseblk":
+        if target_uid > 0:
+            try:
+                if os.stat(target).st_uid == target_uid:
+                    return True
+            except OSError:
+                pass
+            if f"uid={target_uid}" not in opts and "umask=0000" not in opts and "umask=0" not in opts:
+                return False
+    return True
+
+
+def sanitize_name(raw: str, fallback: str) -> str:
+    cleaned = re.sub(r"[/\x00]+", "_", raw.strip()).strip()
+    if not cleaned or cleaned in {".", ".."}:
+        return fallback
+    return cleaned
+
+
+def choose_mountpoint(dev: dict, username: str) -> str:
+    base = Path("/run/media") / username
+    base.mkdir(parents=True, exist_ok=True)
+    name = sanitize_name(dev["label"], dev["name"])
+    candidate = base / name
+    if run(["findmnt", "-rn", "--mountpoint", str(candidate)], timeout=3).returncode == 0:
+        candidate = base / f"{name}_{dev['name']}"
+    candidate.mkdir(parents=True, exist_ok=True)
+    return str(candidate)
+
+
+def mount_rw(dev_path: str, fstype: str, target: str, uid: int, gid: int) -> bool:
+    Path(target).mkdir(parents=True, exist_ok=True)
+    base_uid_opts = f"rw,nosuid,nodev,uid={uid},gid={gid},umask=0022"
+
+    if fstype in {"ntfs", "ntfs3"}:
+        # Prefer ntfs-3g: it never maps Windows DOS ReadOnly folder flags (Downloads/Documents/Pictures)
+        # to POSIX 0555 Permission Denied, and cleanly replays NTFS journals on mount.
+        if shutil.which("mount.ntfs-3g"):
+            ntfs3g_opts = f"{base_uid_opts},big_writes"
+            res = run(["mount", "-t", "ntfs-3g", "-o", ntfs3g_opts, "--", dev_path, target])
+            if res.returncode == 0:
+                log(f"Mounted {dev_path} at {target} (ntfs-3g, rw)")
+                return True
+            if shutil.which("ntfsfix"):
+                log(f"ntfs-3g clean mount failed for {dev_path} ({res.stderr.strip()}); clearing dirty bit with ntfsfix -d")
+                run(["ntfsfix", "-d", "--", dev_path], timeout=30)
+                res = run(["mount", "-t", "ntfs-3g", "-o", ntfs3g_opts, "--", dev_path, target])
+                if res.returncode == 0:
+                    log(f"Mounted {dev_path} at {target} (ntfs-3g after ntfsfix -d, rw)")
+                    return True
+
+        # Fallback to kernel ntfs3 if ntfs-3g is unavailable or failed.
+        res = run(["mount", "-t", "ntfs3", "-o", f"{base_uid_opts},iocharset=utf8", "--", dev_path, target])
+        if res.returncode == 0:
+            log(f"Mounted {dev_path} at {target} (ntfs3, rw)")
+            return True
+        if shutil.which("ntfsfix"):
+            run(["ntfsfix", "-d", "--", dev_path], timeout=30)
+            res = run(["mount", "-t", "ntfs3", "-o", f"{base_uid_opts},iocharset=utf8", "--", dev_path, target])
+            if res.returncode == 0:
+                log(f"Mounted {dev_path} at {target} (ntfs3 after ntfsfix -d, rw)")
+                return True
+        res = run(["mount", "-t", "ntfs3", "-o", f"{base_uid_opts},iocharset=utf8,force", "--", dev_path, target])
+        if res.returncode == 0:
+            log(f"Mounted {dev_path} at {target} (ntfs3 force, rw)")
+            return True
+        log(f"ERROR: Could not mount NTFS {dev_path} RW: {res.stderr.strip()}")
+        return False
+
+    if fstype in {"vfat", "msdos"}:
+        opts = f"{base_uid_opts},iocharset=utf8,shortname=mixed,flush"
+        res = run(["mount", "-t", fstype, "-o", opts, "--", dev_path, target])
+        if res.returncode != 0:
+            res = run(["mount", "-t", fstype, "-o", base_uid_opts, "--", dev_path, target])
+        if res.returncode == 0:
+            log(f"Mounted {dev_path} at {target} ({fstype}, rw)")
+            return True
+        log(f"ERROR: Could not mount {fstype} {dev_path} RW: {res.stderr.strip()}")
+        return False
+
+    if fstype == "exfat":
+        res = run(["mount", "-t", "exfat", "-o", f"{base_uid_opts},iocharset=utf8", "--", dev_path, target])
+        if res.returncode == 0:
+            log(f"Mounted {dev_path} at {target} (exfat, rw)")
+            return True
+        log(f"ERROR: Could not mount exfat {dev_path} RW: {res.stderr.strip()}")
+        return False
+
+    if fstype == "hfsplus":
+        res = run(["mount", "-t", "hfsplus", "-o", f"{base_uid_opts},force,nls=utf8", "--", dev_path, target])
+        if res.returncode == 0:
+            log(f"Mounted {dev_path} at {target} (hfsplus, rw)")
+            return True
+        log(f"ERROR: Could not mount hfsplus {dev_path} RW: {res.stderr.strip()}")
+        return False
+
+    # Linux native filesystems (ext4, btrfs, xfs, f2fs, etc.)
+    res = run(["mount", "-o", "rw,nosuid,nodev", "--", dev_path, target])
+    if res.returncode == 0:
+        log(f"Mounted {dev_path} at {target} ({fstype}, rw)")
+        return True
+    log(f"ERROR: Could not mount {fstype} {dev_path} RW: {res.stderr.strip()}")
+    return False
+
+
+def ensure_device_rw(dev: dict, username: str, uid: int, gid: int) -> bool:
+    dev_path = dev["path"]
+    fstype = dev["fstype"]
+    existing = get_mount_info(dev_path)
+
+    if existing:
+        target, cur_fs, cur_opts = existing
+        if is_rw_and_user_writable(target, cur_fs, cur_opts, uid):
+            return True
+
+        log(f"{dev_path} at {target} is not user-writable RW ({cur_fs}: {cur_opts}); remounting RW")
+        # For native Linux filesystems, in-place remount,rw preserves open file descriptors.
+        if fstype not in UID_FSTYPES and cur_fs not in UID_FSTYPES and cur_fs != "fuseblk":
+            res = run(["mount", "-o", "remount,rw", "--", target])
+            if res.returncode == 0:
+                log(f"Remounted {dev_path} at {target} RW in place")
+                return True
+
+        # For NTFS / FAT / exFAT / HFS+, uid/gid and dirty-flag clearing require unmount + fresh RW mount.
+        umount = run(["umount", "--", target], timeout=15)
+        if umount.returncode != 0:
+            log(f"Cannot unmount busy {target} ({umount.stderr.strip()}); trying in-place remount,rw")
+            remount = run(["mount", "-o", "remount,rw", "--", target])
+            return remount.returncode == 0
+        return mount_rw(dev_path, fstype, target, uid, gid)
+
+    target = choose_mountpoint(dev, username)
+    ok = mount_rw(dev_path, fstype, target, uid, gid)
+    if not ok:
+        try:
+            Path(target).rmdir()
+        except OSError:
+            pass
+    return ok
+
+
+def main() -> int:
+    if os.geteuid() != 0:
+        print("voltrix-external-mount must run as root.", file=sys.stderr)
+        return 1
+
+    args = sys.argv[1:]
+    if not args or args[0] in {"-h", "--help"}:
+        print("Usage: voltrix-external-mount --all | <device-name-or-path>")
+        return 0
+
+    LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with LOCK_PATH.open("w") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        username, uid, gid = detect_desktop_user()
+
+        if args[0] == "--all":
+            devices = [d for d in list_block_devices() if is_external_mountable(d)]
+            ok = True
+            for dev in devices:
+                ok = ensure_device_rw(dev, username, uid, gid) and ok
+            return 0 if ok else 1
+
+        target_arg = args[0].strip()
+        target_path = target_arg if target_arg.startswith("/dev/") else f"/dev/{target_arg}"
+        # Give udev/blkid a brief moment on hotplug to settle filesystem metadata.
+        dev = None
+        for _ in range(5):
+            devices = list_block_devices()
+            dev = next((d for d in devices if d["path"] == target_path or d["name"] == target_arg), None)
+            if dev and dev["fstype"]:
+                break
+            time.sleep(0.3)
+
+        if not dev:
+            log(f"Device {target_path} not found; skipping.")
+            return 0
+        if not is_external_mountable(dev):
+            return 0
+        return 0 if ensure_device_rw(dev, username, uid, gid) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

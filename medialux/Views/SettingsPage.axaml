@@ -1,0 +1,134 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Medialux"
+             x:Class="Medialux.Views.SettingsPage"
+             Background="Transparent">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="30,24,30,28">
+      <TextBlock x:Name="SettingsTitle" Text="Settings" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="34" FontWeight="Bold"/>
+      <TextBlock Text="Media folders, display visuals, and preferences." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,2,0,28" TextWrapping="Wrap"/>
+
+      <Border Classes="dashCard" Padding="20" Margin="0,0,0,28" Cursor="Arrow">
+        <DockPanel>
+          <ComboBox DockPanel.Dock="Right" x:Name="LanguageCombo" Width="220" VerticalAlignment="Center"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="LanguageTitle" Text="Language" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+            <TextBlock x:Name="LanguageDesc" Text="Choose the language of the interface." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,16,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- MEDIA FOLDERS -->
+      <TextBlock Text="Media Folders &amp; Scanning" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+      <Border Classes="dashCard" Padding="20" Margin="0,0,0,28">
+        <StackPanel Spacing="14">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="squareButton" Content="SCAN NOW" Command="{Binding ScanNowCommand}" IsEnabled="{Binding !IsScanning}"/>
+              <Button Classes="squareButton accent" Content="+  ADD FOLDER" Click="AddFolder_Click"/>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Photo &amp; video folders" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="{Binding ScanStatus}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding MediaFolders}" IsVisible="{Binding MediaFolders.Count}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="#121218" CornerRadius="6" Padding="12,8" Margin="0,0,0,6">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="iconButton" Padding="6" ToolTip.Tip="Remove folder"
+                            Command="{Binding $parent[UserControl].DataContext.RemoveFolderCommand}" CommandParameter="{Binding}">
+                      <local:SvgIcon Source="avares://Medialux/resources/svg/xoeris_window_close.svg" Width="9" Height="9" StretchMode="RawViewBox"/>
+                    </Button>
+                    <local:SvgIcon Source="avares://Medialux/resources/svg/xoeris_folder.svg" Width="16" Height="16" Foreground="#6A6A78" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding}" Foreground="#BBBBCC" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- DISPLAY & VISUALS (matches Medialux Android) -->
+      <TextBlock Text="Display &amp; Visuals" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+      <Border Classes="dashCard" Padding="20">
+        <StackPanel Spacing="18">
+          <Grid ColumnDefinitions="*,292">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+              <TextBlock Text="Thumbnail tile size" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Adjust how large photo and video tiles appear in the gallery grid." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <local:XimeProgressBar Grid.Column="1" ProgressStyle="Segments" IsSeekable="True" Cursor="Hand"
+                                   Maximum="280" Step="20" ValueFormat="{}{0}px" Value="{Binding TileSize}" VerticalAlignment="Center"/>
+          </Grid>
+          <Rectangle Height="1" Fill="#1A1A24"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+              <TextBlock Text="Disable Blur" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Turn off animated background blur rendering if performance, overheating, or any visual issues occur." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding DisableGlassBlur}" OnContent="" OffContent="" VerticalAlignment="Center"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- STARTUP -->
+      <TextBlock Text="STARTUP" Foreground="#5A5A68" FontSize="11" FontWeight="Bold" Margin="0,28,0,10"/>
+      <Border Classes="dashCard" Padding="20">
+        <StackPanel Spacing="18">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Show splash screen" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Show the Medialux splash while your gallery initializes. Turn off to open Medialux directly. Takes effect next launch." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSplash}" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Run Medialux at startup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Start Medialux when you sign in to your computer." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding RunAtStartup}" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding RunAtStartup}">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Minimize to tray on startup" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="When Medialux starts at sign-in, keep it in the tray instead of opening the window." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding StartMinimizedToTray}" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- BACKGROUND -->
+      <TextBlock Text="BACKGROUND" Foreground="#5A5A68" FontSize="11" FontWeight="Bold" Margin="0,28,0,10"/>
+      <Border Classes="dashCard" Padding="20" Margin="0,0,0,28">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Close minimizes to tray" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="Bold"/>
+            <TextBlock Text="Closing the window keeps Medialux running in the tray. Right-click the tray icon and choose Exit to quit." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding CloseToTray}" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"/>
+        </Grid>
+      </Border>
+
+      <!-- DOWNLOADER (VIDEO & IMAGE) -->
+      <ContentControl x:Name="DownloaderSettingsHost"/>
+
+      <!-- ABOUT -->
+      <TextBlock Text="About" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+      <Border Classes="dashCard" Padding="24" Margin="0,0,0,28">
+        <StackPanel Orientation="Horizontal" Spacing="20">
+          <Image Source="avares://Medialux/Assets/logo.ico" Width="72" Height="72"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Medialux" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="22" FontWeight="Black"/>
+            <TextBlock Name="VersionText" Text="Version 1.0.0 - Xoeris Medialux for Desktop" Foreground="{StaticResource AccentYellowBrush}" FontSize="12" FontWeight="Bold" Margin="0,4,0,0"/>
+            <TextBlock Text="A local photo &amp; video gallery for Windows, macOS and Linux." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

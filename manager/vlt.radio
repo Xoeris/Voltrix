@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Persistent, system-wide radio power and traffic controls."""
+import fcntl
+import os
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+CONFIG = Path('/etc/voltrix/radio.json')
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+def apply(settings):
+    bt = settings.get('autosuspend.bluetooth')
+    if bt is not None:
+        Path('/etc/modprobe.d/voltrix-bluetooth.conf').write_text(f'options btusb enable_autosuspend={"Y" if bt else "N"}\n')
+        parameter = Path('/sys/module/btusb/parameters/enable_autosuspend')
+        if parameter.exists(): parameter.write_text('Y' if bt else 'N')
+        for adapter in Path('/sys/class/bluetooth').glob('hci*'):
+            if not re.fullmatch(r'hci\d+', adapter.name): continue
+            device = (adapter / 'device').resolve()
+            for node in (device, device.parent):
+                control = node / 'power/control'
+                if control.exists(): control.write_text('auto' if bt else 'on')
+    wifi = settings.get('autosuspend.wifi')
+    for interface in Path('/sys/class/net').iterdir():
+        if not (interface / 'wireless').exists(): continue
+        name = interface.name
+        if wifi is not None:
+            run('iw', 'dev', name, 'set', 'power_save', 'on' if wifi else 'off')
+            control = interface / 'device/power/control'
+            if control.exists(): control.write_text('auto' if wifi else 'on')
+        rate = settings.get('wifi.rate')
+        if rate:
+            run('tc', 'qdisc', 'replace', 'dev', name, 'root', 'handle', '735:', 'tbf', 'rate', rate, 'burst', '256kb', 'latency', '100ms')
+            qdiscs = subprocess.check_output(['tc', 'qdisc', 'show', 'dev', name], text=True)
+            if 'ingress' not in qdiscs and 'clsact' not in qdiscs:
+                run('tc', 'qdisc', 'add', 'dev', name, 'handle', 'ffff:', 'ingress')
+            run('tc', 'filter', 'replace', 'dev', name, 'parent', 'ffff:', 'protocol', 'all', 'pref', '735', 'matchall', 'action', 'police', 'rate', rate, 'burst', '256kb', 'drop')
+        elif rate == '':
+            output = subprocess.check_output(['tc', 'qdisc', 'show', 'dev', name], text=True)
+            if 'tbf 735:' in output: run('tc', 'qdisc', 'del', 'dev', name, 'root')
+            subprocess.run(['tc', 'filter', 'del', 'dev', name, 'parent', 'ffff:', 'pref', '735'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def main():
+    if os.geteuid() != 0: raise ValueError('Root privileges are required')
+    args = sys.argv[1:]
+    settings = json.loads(CONFIG.read_text()) if CONFIG.exists() else {}
+    if args == ['apply']:
+        apply(settings)
+        return
+    if len(args) == 3 and args[0] == 'autosuspend' and args[1] in ('wifi', 'bluetooth') and args[2] in ('true', 'false'):
+        settings['autosuspend.' + args[1]] = args[2] == 'true'
+    elif args == ['connection', 'bluetooth', 'max'] or args == ['connection', 'bluetooth', 'balance']:
+        settings['autosuspend.bluetooth'] = args[2] == 'balance'
+    elif args == ['connection', 'wifi', 'max']:
+        settings['autosuspend.wifi'] = False
+        settings['wifi.rate'] = ''
+    elif len(args) == 4 and args[:3] == ['connection', 'wifi', 'capped']:
+        match = re.fullmatch(r'([1-9]\d{0,5})mbps', args[3], re.I)
+        if not match: raise ValueError('Expected a positive whole rate such as 100mbps')
+        settings['wifi.rate'] = match[1] + 'mbit'
+    else:
+        raise ValueError('Invalid radio setting')
+    apply(settings)
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    temporary = CONFIG.with_suffix('.tmp')
+    temporary.write_text(json.dumps(settings) + '\n')
+    temporary.replace(CONFIG)
+    print('Radio setting applied and saved system-wide.')
+
+if __name__ == '__main__':
+    try:
+        with open('/run/voltrix-radio.lock', 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            main()
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        sys.exit('voltrix: ' + str(error))

@@ -1,0 +1,7 @@
+[Unit]
+Description=Voltrix External Drive Read-Write Mount (%I)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/voltrix-external-mount %I

@@ -1,0 +1,419 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:VoltDsk"
+             x:Class="VoltDsk.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#FFE600" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <Style Selector="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.place-card, Button.app-card, Button.workspace-chip">
+      <Setter Property="Background" Value="#24242B" />
+      <Setter Property="BorderBrush" Value="#35343D" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="14" />
+    </Style>
+    <Style Selector="Button.sidebar-item">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="11,9" />
+      <Setter Property="MinHeight" Value="42" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.sidebar-item:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA22}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA66}" />
+    </Style>
+    <Style Selector="Button.sidebar-item.selected">
+      <Setter Property="Background" Value="{DynamicResource AccentA28}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA88}" />
+    </Style>
+    <Style Selector="Button.sidebar-item.selected:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA3B}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+    </Style>
+    <Style Selector="Button.sidebar-nav-button">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#A9A9B7" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,2" />
+      <Setter Property="FontSize" Value="9" />
+      <!-- Tooltips open beside the rail, never over the neighbouring icons. -->
+      <Setter Property="ToolTip.Placement" Value="Right" />
+      <Setter Property="ToolTip.HorizontalOffset" Value="14" />
+      <Setter Property="ToolTip.ShowDelay" Value="350" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.sidebar-nav-button:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource AccentA24}" />
+    </Style>
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="#F0171720" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="10,6" />
+      <Setter Property="Foreground" Value="#F3F0F7" />
+      <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="Button.sidebar-nav-button:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+    </Style>
+    <Style Selector="Button.sidebar-nav-button.selected">
+      <Setter Property="Background" Value="{DynamicResource AccentA22}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="2,0,0,0" BorderBrush="{DynamicResource AccentAFF}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.sidebar-nav-button.selected:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource AccentA36}" />
+    </Style>
+    <Style Selector="TextBlock.sidebar-nav-icon">
+      <Setter Property="Width" Value="25" />
+      <Setter Property="Height" Value="25" />
+      <Setter Property="FontSize" Value="21" />
+      <Setter Property="Foreground" Value="#A9A9B7" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.sidebar-nav-icon.accent">
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+    </Style>
+    <Style Selector="Button.quick-panel-item">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="5,8.3" />
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="FontSize" Value="15.8" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.quick-panel-item:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA24}" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <!-- Sidebar action buttons share the Settings "action" button look: neutral rounded tile, 1px border, accent-tinted on hover. -->
+    <Style Selector="Button.quick-panel-connect, Button.quick-panel-footer">
+      <Setter Property="Background" Value="#242430" />
+      <Setter Property="BorderBrush" Value="#33333F" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Foreground" Value="#E6E6EE" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.quick-panel-connect">
+      <Setter Property="Padding" Value="11,5" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.quick-panel-footer">
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Button.quick-panel-connect:pointerover /template/ ContentPresenter, Button.quick-panel-footer:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA28}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA88}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.quick-panel-connect:pressed /template/ ContentPresenter, Button.quick-panel-footer:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1C1C26" />
+    </Style>
+    <Style Selector="Button.quick-panel-connect:disabled /template/ ContentPresenter, Button.quick-panel-footer:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1A1A22" />
+      <Setter Property="BorderBrush" Value="#262630" />
+      <Setter Property="Foreground" Value="#6E6E7A" />
+    </Style>
+    <!-- State colours, shared order: hover, selected, pressed, disabled (later styles win). -->
+    <Style Selector="Button.quick-panel-connect.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA36}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+    </Style>
+    <Style Selector="Button.quick-panel-connect.selected:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA22}" />
+    </Style>
+    <Style Selector="Button.quick-panel-item:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA36}" />
+    </Style>
+    <Style Selector="Button.sidebar-nav-button:pressed /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource AccentA36}" />
+    </Style>
+    <!-- Inactive sidebar buttons (gray icon state: disconnected Wi-Fi/BT, discharging battery, single display, muted audio, Zenith off) stay neutral on hover/open/press instead of turning yellow. -->
+    <Style Selector="Button.sidebar-nav-button.inactive:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#248A909E" />
+    </Style>
+    <Style Selector="Button.sidebar-nav-button.inactive:pointerover">
+      <Setter Property="Foreground" Value="#B5BBC7" />
+    </Style>
+    <Style Selector="Button.sidebar-nav-button.inactive.selected">
+      <Setter Property="Background" Value="#228A909E" />
+      <Setter Property="Foreground" Value="#B5BBC7" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="2,0,0,0" BorderBrush="#8A909E">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.sidebar-nav-button.inactive.selected:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#368A909E" />
+    </Style>
+    <Style Selector="Button.sidebar-nav-button.inactive:pressed /template/ Border#Bd">
+      <Setter Property="Background" Value="#368A909E" />
+    </Style>
+    <Style Selector="Button.sidebar-nav-button:disabled, Button.quick-panel-item:disabled, Button.power-action:disabled, Button.rail-button:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.power-action">
+      <Setter Property="Width" Value="88" />
+      <Setter Property="Height" Value="88" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="#331A1A20" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="BorderBrush" Value="#334A4654" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.power-action:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA28}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA99}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+    </Style>
+    <Style Selector="Button.power-action.danger:pointerover">
+      <Setter Property="Background" Value="#66532929" />
+      <Setter Property="Foreground" Value="#FF7474" />
+    </Style>
+    <Style Selector="Button.overlay-close-button">
+      <Setter Property="Width" Value="38" />
+      <Setter Property="Height" Value="38" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="#331A1A20" />
+      <Setter Property="Foreground" Value="#E7E2EC" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="FontSize" Value="24" />
+    </Style>
+    <Style Selector="TextBlock.sidebar-nav-text">
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.rail-button">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="44" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.rail-button:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA24}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA88}" />
+    </Style>
+    <Style Selector="Button.power-action:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA36}" />
+    </Style>
+    <Style Selector="Button.rail-button:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA36}" />
+    </Style>
+    <Style Selector="Button.rail-button.selected">
+      <Setter Property="Background" Value="#39354C" />
+      <Setter Property="BorderBrush" Value="#625B78" />
+    </Style>
+    <Style Selector="Button.sidebar-mark">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="56" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.sidebar-mark:pointerover">
+      <Setter Property="Opacity" Value="0.86" />
+    </Style>
+    <Style Selector="Button.sidebar-dot">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.sidebar-dot:pointerover">
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <Style Selector="Button.sidebar-control">
+      <Setter Property="Width" Value="48" />
+      <Setter Property="Height" Value="46" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.22" Easing="CubicEaseOut" />
+          <CornerRadiusTransition Property="CornerRadius" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.sidebar-control:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA24}" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Button.launcher-result">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="MinHeight" Value="48" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.launcher-result:pointerover">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!-- App Drawer: the whole row card (launch area and pin button) highlights as one. -->
+    <Style Selector="Border.drawer-row">
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.22" Easing="CubicEaseOut" />
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.22" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Border.drawer-row:pointerover">
+      <Setter Property="Background" Value="#332A2B31" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA99}" />
+    </Style>
+    <!-- Keyboard selection (Up/Down while typing in the search box) uses the same highlight as hover. -->
+    <Style Selector="ListBoxItem:selected Border.drawer-row">
+      <Setter Property="Background" Value="#332A2B31" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA99}" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter, ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.pin-app">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="#332A2B31" />
+      <Setter Property="BorderBrush" Value="#55514B5D" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="FontSize" Value="21" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.pin-app:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA28}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA99}" />
+    </Style>
+    <Style Selector="Button.power-control">
+      <Setter Property="Width" Value="58" />
+      <Setter Property="Height" Value="58" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Button.dock-app">
+      <Setter Property="Padding" Value="1.5" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.14" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.dock-app:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA33}" />
+    </Style>
+    <Style Selector="Button.dock-pin-toggle">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="#15151A" />
+      <Setter Property="Background" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="BorderBrush" Value="#19181F" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.rail-button.profile-button">
+      <Setter Property="Background" Value="#24222D" />
+      <Setter Property="BorderBrush" Value="#393644" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style Selector="Button.workspace-chip.current">
+      <Setter Property="Background" Value="#39354C" />
+      <Setter Property="BorderBrush" Value="#625B78" />
+      <Setter Property="Foreground" Value="#E0DCFF" />
+    </Style>
+    <Style Selector="Button.place-card:pointerover, Button.app-card:pointerover, Button.workspace-chip:pointerover">
+      <Setter Property="Background" Value="{DynamicResource AccentA24}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA88}" />
+    </Style>
+  </Application.Styles>
+</Application>

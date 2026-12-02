@@ -1,0 +1,173 @@
+{
+  "servers": {
+    "typescript": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/typescript-language-server/lib/cli.mjs",
+        "--stdio"
+      ],
+      "initializationOptions": {
+        "tsserver": {
+          "fallbackPath": "${root}/npm/node_modules/typescript/lib/tsserver.js"
+        }
+      }
+    },
+    "javascript": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/typescript-language-server/lib/cli.mjs",
+        "--stdio"
+      ],
+      "initializationOptions": {
+        "tsserver": {
+          "fallbackPath": "${root}/npm/node_modules/typescript/lib/tsserver.js"
+        }
+      }
+    },
+    "html": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/vscode-langservers-extracted/bin/vscode-html-language-server",
+        "--stdio"
+      ]
+    },
+    "css": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/vscode-langservers-extracted/bin/vscode-css-language-server",
+        "--stdio"
+      ]
+    },
+    "json": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/vscode-langservers-extracted/bin/vscode-json-language-server",
+        "--stdio"
+      ]
+    },
+    "yaml": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/yaml-language-server/bin/yaml-language-server",
+        "--stdio"
+      ]
+    },
+    "python": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/pyright/langserver.index.js",
+        "--stdio"
+      ]
+    },
+    "shellscript": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/bash-language-server/out/cli.js",
+        "start"
+      ],
+      "initializationOptions": {
+        "shellcheckPath": "${root}/bin/shellcheck/shellcheck.exe"
+      }
+    },
+    "dockerfile": {
+      "command": "node/node.exe",
+      "args": [
+        "npm/node_modules/dockerfile-language-server-nodejs/bin/docker-langserver",
+        "--stdio"
+      ]
+    },
+    "c": {
+      "command": "bin/clangd/clangd_22.1.6/bin/clangd.exe",
+      "args": [
+        "--log=error"
+      ]
+    },
+    "cpp": {
+      "command": "bin/clangd/clangd_22.1.6/bin/clangd.exe",
+      "args": [
+        "--log=error"
+      ]
+    },
+    "rust": {
+      "command": "bin/rust-analyzer/rust-analyzer.exe",
+      "args": []
+    },
+    "markdown": {
+      "command": "bin/marksman/marksman.exe",
+      "args": [
+        "server"
+      ]
+    },
+    "plaintext": {
+      "command": "bin/harper-ls/harper-ls.exe",
+      "args": [
+        "--stdio"
+      ]
+    },
+    "toml": {
+      "command": "bin/taplo/taplo.exe",
+      "args": [
+        "lsp",
+        "stdio"
+      ]
+    },
+    "java": {
+      "command": "bin/jre/jdk-21.0.12.1+1-jre/bin/java.exe",
+      "startupTimeoutMs": 180000,
+      "args": [
+        "-Declipse.application=org.eclipse.jdt.ls.core.id1",
+        "-Dosgi.bundles.defaultStartLevel=4",
+        "-Declipse.product=org.eclipse.jdt.ls.core.product",
+        "-Dosgi.checkConfiguration=true",
+        "-Dosgi.sharedConfiguration.area=${root}/bin/jdtls/config_win",
+        "-Dosgi.sharedConfiguration.area.readOnly=true",
+        "-Dosgi.configuration.cascaded=true",
+        "-Xms256m",
+        "-Xmx2G",
+        "--add-modules=ALL-SYSTEM",
+        "--add-opens",
+        "java.base/java.util=ALL-UNNAMED",
+        "--add-opens",
+        "java.base/java.lang=ALL-UNNAMED",
+        "-jar",
+        "bin/jdtls/plugins/org.eclipse.equinox.launcher_1.8.0.v20260804-1928.jar",
+        "-data",
+        "${workspaceData}"
+      ]
+    },
+    "go": {
+      "command": "bin/gopls/gopls.exe",
+      "args": [],
+      "startupTimeoutMs": 60000,
+      "path": [
+        "bin/go/bin"
+      ],
+      "env": {
+        "GOROOT": "${root}/bin/go",
+        "GOTOOLCHAIN": "local",
+        "GOTELEMETRY": "off"
+      }
+    },
+    "csharp": {
+      "command": "bin/dotnet/dotnet.exe",
+      "args": [
+        "bin/csharp-ls/CSharpLanguageServer.dll"
+      ],
+      "startupTimeoutMs": 120000,
+      "path": [
+        "bin/dotnet"
+      ],
+      "env": {
+        "DOTNET_ROOT": "${root}/bin/dotnet",
+        "DOTNET_MULTILEVEL_LOOKUP": "0",
+        "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+        "DOTNET_NOLOGO": "1",
+        "DOTNET_SKIP_FIRST_TIME_EXPERIENCE": "1"
+      }
+    },
+    "xml": {
+      "command": "bin/lemminx/lemminx-win32.exe",
+      "args": []
+    }
+  }
+}

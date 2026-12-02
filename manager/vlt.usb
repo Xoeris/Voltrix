@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+"""Persistent USB 3.0+, Fast Charging, Thunderbolt/USB4 file transfer, and MTP performance controls."""
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CONFIG = Path(os.environ.get("VOLTRIX_USB_CONFIG", "/var/lib/voltrix/usb.json"))
+LOCK_PATH = Path(os.environ.get("VOLTRIX_USB_LOCK", "/run/voltrix-usb.lock"))
+SYS_ROOT = Path(os.environ.get("VOLTRIX_SYS_ROOT", "/sys"))
+
+USB_MAX_USBFSMEM_MB = 128
+
+
+def _read_text(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8", errors="ignore").strip()
+    except OSError:
+        return None
+
+
+def _write_text(path: Path, value: str) -> bool:
+    try:
+        path.write_text(value, encoding="utf-8")
+        return True
+    except OSError:
+        return False
+
+
+def _modprobe(*modules: str) -> list[str]:
+    if os.geteuid() != 0:
+        return []
+    modprobe = shutil.which("modprobe")
+    if not modprobe:
+        return []
+    loaded = []
+    for mod in modules:
+        res = subprocess.run([modprobe, "-q", mod], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if res.returncode == 0:
+            loaded.append(mod)
+    return loaded
+
+
+def _usb_pci_controllers(sys_root: Path) -> list[Path]:
+    pci_dir = sys_root / "bus/pci/devices"
+    if not pci_dir.is_dir():
+        return []
+    controllers = []
+    for dev in sorted(pci_dir.iterdir()):
+        cls = (_read_text(dev / "class") or "").lower()
+        drv = ""
+        try:
+            drv = (dev / "driver").resolve().name
+        except OSError:
+            pass
+        if cls.startswith(("0x0c03", "0x0c0a")) or drv in {"xhci_hcd", "ehci-pci", "thunderbolt"}:
+            controllers.append(dev)
+    return controllers
+
+
+def _apply_usb_core(sys_root: Path, max_mode: bool) -> dict:
+    params = sys_root / "module/usbcore/parameters"
+    changed: dict[str, object] = {}
+    autosuspend = params / "autosuspend"
+    if autosuspend.exists():
+        target = "-1" if max_mode else "2"
+        if _write_text(autosuspend, target):
+            changed["autosuspend"] = int(target)
+    auth_def = params / "authorized_default"
+    if max_mode and auth_def.exists():
+        if _write_text(auth_def, "1"):
+            changed["authorized_default"] = 1
+    usbfs_mem = params / "usbfs_memory_mb"
+    if max_mode and usbfs_mem.exists():
+        cur_raw = _read_text(usbfs_mem)
+        cur = int(cur_raw) if cur_raw and cur_raw.isdigit() else 16
+        if cur != 0 and cur < USB_MAX_USBFSMEM_MB:
+            if _write_text(usbfs_mem, str(USB_MAX_USBFSMEM_MB)):
+                changed["usbfs_memory_mb"] = USB_MAX_USBFSMEM_MB
+        else:
+            changed["usbfs_memory_mb"] = cur
+    return changed
+
+
+def _apply_usb_devices(sys_root: Path, max_mode: bool) -> dict:
+    usb_dir = sys_root / "bus/usb/devices"
+    stats = {"devices_tuned": 0, "authorized": 0, "mtp_devices": [], "usb3_controllers": []}
+    if not usb_dir.is_dir():
+        return stats
+    pwr_target = "on" if max_mode else "auto"
+    delay_target = "-1" if max_mode else "2000"
+    for dev in sorted(usb_dir.iterdir()):
+        if not dev.is_dir():
+            continue
+        name = dev.name
+        if ":" in name:
+            continue
+        for iface in sorted(dev.glob(f"{name}:*")):
+            if max_mode and (iface / "authorized").exists() and _read_text(iface / "authorized") == "0":
+                _write_text(iface / "authorized", "1")
+            cls = (_read_text(iface / "bInterfaceClass") or "").lower()
+            iface_str = (_read_text(iface / "interface") or "").lower()
+            if cls == "06" or "mtp" in iface_str:
+                prod = _read_text(dev / "product") or name
+                if prod not in stats["mtp_devices"]:
+                    stats["mtp_devices"].append(prod)
+        speed = _read_text(dev / "speed")
+        if name.startswith("usb") and speed:
+            try:
+                if float(speed) >= 5000:
+                    stats["usb3_controllers"].append(f"{name}:{speed}M")
+            except ValueError:
+                pass
+            if max_mode and (dev / "authorized_default").exists():
+                _write_text(dev / "authorized_default", "1")
+        if max_mode and (dev / "authorized").exists() and _read_text(dev / "authorized") == "0":
+            if _write_text(dev / "authorized", "1"):
+                stats["authorized"] += 1
+        if _write_text(dev / "power/control", pwr_target):
+            stats["devices_tuned"] += 1
+        if (dev / "power/autosuspend").exists():
+            _write_text(dev / "power/autosuspend", "-1" if max_mode else "2")
+        if (dev / "power/autosuspend_delay_ms").exists():
+            _write_text(dev / "power/autosuspend_delay_ms", delay_target)
+        if max_mode and (dev / "power/usb2_hardware_lpm").exists():
+            _write_text(dev / "power/usb2_hardware_lpm", "disabled")
+    for ctrl in _usb_pci_controllers(sys_root):
+        _write_text(ctrl / "power/control", pwr_target)
+    return stats
+
+
+def _apply_thunderbolt(sys_root: Path, max_mode: bool) -> dict:
+    info = {"xdomain": _read_text(sys_root / "module/thunderbolt/parameters/xdomain") or "unknown",
+            "devices_authorized": 0, "net_module": False}
+    if max_mode:
+        loaded = _modprobe("thunderbolt", "thunderbolt-net", "uas", "usb_storage")
+        info["net_module"] = "thunderbolt-net" in loaded or (sys_root / "module/thunderbolt_net").is_dir()
+        info["xdomain"] = _read_text(sys_root / "module/thunderbolt/parameters/xdomain") or info["xdomain"]
+        tb_devs = sys_root / "bus/thunderbolt/devices"
+        if tb_devs.is_dir():
+            for dev in sorted(tb_devs.iterdir()):
+                auth = dev / "authorized"
+                if auth.exists() and _read_text(auth) == "0":
+                    if _write_text(auth, "1"):
+                        info["devices_authorized"] += 1
+        boltctl = shutil.which("boltctl")
+        if boltctl:
+            res = subprocess.run([boltctl, "list"], check=False, capture_output=True, text=True, timeout=3)
+            if res.returncode == 0:
+                for line in res.stdout.splitlines():
+                    line = line.strip()
+                    if line.startswith("uuid:"):
+                        uuid = line.split(":", 1)[1].strip()
+                        subprocess.run([boltctl, "authorize", uuid], check=False,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    return info
+
+
+def _apply_fast_charging(sys_root: Path, max_mode: bool) -> dict:
+    info = {"charge_type": None, "usb_charging": None}
+    ps_dir = sys_root / "class/power_supply"
+    if ps_dir.is_dir():
+        for supply in sorted(ps_dir.iterdir()):
+            ct = supply / "charge_types"
+            if not ct.exists():
+                continue
+            avail = _read_text(ct) or ""
+            wanted = "Fast" if max_mode else "Standard"
+            if wanted in avail.replace("[", "").replace("]", "").split():
+                if _write_text(ct, wanted):
+                    info["charge_type"] = f"{supply.name}:{wanted}"
+    for usb_chg in sorted((sys_root / "bus/platform/drivers").glob("*/*/usb_charging")):
+        target = "1" if max_mode else "0"
+        if _write_text(usb_chg, target):
+            info["usb_charging"] = target
+    return info
+
+
+def apply(mode: str, sys_root: Path = SYS_ROOT) -> dict:
+    max_mode = mode == "max"
+    return {
+        "mode": mode,
+        "usbcore": _apply_usb_core(sys_root, max_mode),
+        "usb": _apply_usb_devices(sys_root, max_mode),
+        "thunderbolt": _apply_thunderbolt(sys_root, max_mode),
+        "charging": _apply_fast_charging(sys_root, max_mode),
+    }
+
+
+def _save_mode(mode: str, config_path: Path = CONFIG) -> None:
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = config_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"mode": mode}) + "\n", encoding="utf-8")
+    tmp.replace(config_path)
+
+
+def _load_mode(config_path: Path = CONFIG) -> str | None:
+    try:
+        data = json.loads(config_path.read_text(encoding="utf-8"))
+        mode = data.get("mode")
+        return mode if mode in {"max", "balance"} else None
+    except (OSError, ValueError):
+        return None
+
+
+def print_status(sys_root: Path = SYS_ROOT, config_path: Path = CONFIG) -> int:
+    mode = _load_mode(config_path) or "default"
+    autosuspend = _read_text(sys_root / "module/usbcore/parameters/autosuspend") or "?"
+    usbfs_mb = _read_text(sys_root / "module/usbcore/parameters/usbfs_memory_mb") or "?"
+    xdomain = _read_text(sys_root / "module/thunderbolt/parameters/xdomain") or "n/a"
+    tb_net = (sys_root / "module/thunderbolt_net").is_dir()
+    usb_chg = next((_read_text(p) for p in sorted((sys_root / "bus/platform/drivers").glob("*/*/usb_charging"))), "n/a")
+    charge_types = next((_read_text(p) for p in sorted((sys_root / "class/power_supply").glob("*/charge_types"))), "n/a")
+    usb3 = []
+    if (sys_root / "bus/usb/devices").is_dir():
+        for dev in sorted((sys_root / "bus/usb/devices").glob("usb*")):
+            sp = _read_text(dev / "speed")
+            pw = _read_text(dev / "power/control")
+            if sp and pw:
+                try:
+                    if float(sp) >= 5000:
+                        usb3.append(f"{dev.name}:{sp}M({pw})")
+                except ValueError:
+                    pass
+    print(f"mode={mode} autosuspend={autosuspend} usbfs_memory_mb={usbfs_mb} "
+          f"thunderbolt_xdomain={xdomain} thunderbolt_net={'loaded' if tb_net else 'on-demand'} "
+          f"usb_charging={usb_chg} charge_types={charge_types} usb3=[{', '.join(usb3)}]")
+    return 0
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if args == ["status"]:
+        return print_status()
+    if os.geteuid() != 0:
+        print("vlt: root privileges are required for `vlt set usb`", file=sys.stderr)
+        return 1
+    if args == ["apply"]:
+        mode = _load_mode()
+        if not mode:
+            return 0
+        apply(mode)
+        return 0
+    if len(args) != 1 or args[0] not in {"max", "balance"}:
+        print("Usage: vlt set usb max|balance|status", file=sys.stderr)
+        return 2
+    mode = args[0]
+    summary = apply(mode)
+    _save_mode(mode)
+    usb = summary["usb"]
+    tb = summary["thunderbolt"]
+    chg = summary["charging"]
+    if mode == "max":
+        print(
+            f"USB set to max (USB 3.0+ [{', '.join(usb['usb3_controllers']) or 'ready'}], "
+            f"fast charging: {chg['charge_type'] or 'n/a'} / usb_charging={chg['usb_charging'] or 'n/a'}, "
+            f"Thunderbolt transfer: xdomain={tb['xdomain']} net={'ready' if tb['net_module'] else 'on-demand'}, "
+            f"MTP devices active: {', '.join(usb['mtp_devices']) or 'ready'}). Saved persistently."
+        )
+    else:
+        print("USB restored to balanced power management. Saved persistently.")
+    return 0
+
+
+if __name__ == "__main__":
+    action = sys.argv[1:2]
+    if action == ["status"]:
+        raise SystemExit(main())
+    try:
+        LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(LOCK_PATH, "w", encoding="utf-8") as lock_file:
+            fcntl.flock(lock_file, fcntl.LOCK_EX)
+            raise SystemExit(main())
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"voltrix: {exc}", file=sys.stderr)
+        raise SystemExit(1)

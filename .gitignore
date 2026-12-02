@@ -1,0 +1,67 @@
+
+# Rust
+target/
+
+# .NET
+**/bin/
+**/obj/
+**/TestResults/
+
+# IDEs
+.vs/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*~
+.DS_Store
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+*.pem
+
+# Project notes and working rules are included.
+
+# Local build artifacts
+dist/
+build/
+publish/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Build output and caches
+*.xem
+**/build/
+**/target/
+**/dist/
+**/publish/
+**/out/
+**/.gradle/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.cache/
+**/node_modules/
+**/coverage/
+**/.coverage
+/.codebase-memory/
+/.serena/cache/
+/.serena/logs/
+/.serena/project.local.yml
+
+# Fonts that may not be redistributed
+branding/fonts/mont/*.otf
+hide/resources/fonts/J Audio Cassette.otf
+hide/resources/fonts/StoryMasterDisplay-*.otf
+hide/resources/fonts/Toronto-*.otf

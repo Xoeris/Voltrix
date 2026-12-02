@@ -1,0 +1,64 @@
+#!/bin/sh
+# VoltBtr: writes the two boot buttons the Xoeris theme shows first, "Linux" and "Windows".
+# Installed to /etc/grub.d by `vlt.btr theme grub`; the entries GRUB generates itself (Advanced options, firmware
+# settings) follow them and stay reachable by scrolling down.
+set -e
+
+prefix="/usr"
+exec_prefix="/usr"
+datarootdir="/usr/share"
+. "${datarootdir}/grub/grub-mkconfig_lib"
+
+# --- Linux ---------------------------------------------------------------------------------------------------------
+boot_uuid="$(grub-probe --target=fs_uuid /boot)"
+boot_fs="$(grub-probe --target=fs /boot)"
+boot_map="$(grub-probe --target=partmap /boot)"
+root_uuid="$(grub-probe --target=fs_uuid /)"
+# /boot on its own partition (the usual case with the ESP mounted there) means GRUB sees the kernel at /
+if [ "$(stat -c %d /boot)" != "$(stat -c %d /)" ]; then rel=""; else rel="/boot"; fi
+
+kernel=""
+for candidate in vmlinuz-linux vmlinuz-linux-lts vmlinuz-linux-zen; do
+  if [ -f "/boot/${candidate}" ]; then kernel="${candidate}"; break; fi
+done
+if [ -n "${kernel}" ]; then
+  suffix="${kernel#vmlinuz-}"
+  initrd=""
+  for ucode in intel-ucode.img amd-ucode.img; do
+    if [ -f "/boot/${ucode}" ]; then initrd="${initrd} ${rel}/${ucode}"; fi
+  done
+  if [ -f "/boot/initramfs-${suffix}.img" ]; then initrd="${initrd} ${rel}/initramfs-${suffix}.img"; fi
+  args="$(echo "${GRUB_CMDLINE_LINUX} ${GRUB_CMDLINE_LINUX_DEFAULT}" | sed 's/  */ /g; s/^ //; s/ $//')"
+  cat <<LINUX
+menuentry 'Linux' --class voltbtr_linux --class gnu-linux --class os \$menuentry_id_option 'voltbtr-linux' {
+	load_video
+	set gfxpayload=${GRUB_GFXPAYLOAD_LINUX:-keep}
+	insmod gzio
+	insmod part_${boot_map}
+	insmod ${boot_fs}
+	search --no-floppy --fs-uuid --set=root ${boot_uuid}
+	linux ${rel}/${kernel} root=UUID=${root_uuid} rw ${args}
+	initrd${initrd}
+}
+LINUX
+fi
+
+# --- Windows -------------------------------------------------------------------------------------------------------
+esp=""
+for mount in /boot /boot/efi /efi; do
+  if [ -f "${mount}/EFI/Microsoft/Boot/bootmgfw.efi" ]; then esp="${mount}"; break; fi
+done
+if [ -n "${esp}" ]; then
+  esp_uuid="$(grub-probe --target=fs_uuid "${esp}")"
+  esp_fs="$(grub-probe --target=fs "${esp}")"
+  esp_map="$(grub-probe --target=partmap "${esp}")"
+  cat <<WINDOWS
+menuentry 'Windows' --class voltbtr_windows --class windows --class os \$menuentry_id_option 'voltbtr-windows' {
+	insmod part_${esp_map}
+	insmod ${esp_fs}
+	insmod chain
+	search --no-floppy --fs-uuid --set=root ${esp_uuid}
+	chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+WINDOWS
+fi

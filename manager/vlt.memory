@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Voltrix memory safety net: zram (compressed RAM swap, like Windows memory compression) and a swap file (like the
+Windows page file), so a full RAM slows the system down instead of the kernel killing the biggest app.
+
+  vlt.memory status                       RAM, zram, swap file and zswap state (no root needed)
+  vlt.memory zram off|25%|50%|100%|<N>G   size of the zram device (zstd), applied now and at every boot
+  vlt.memory swapfile off|<N>G            /swapfile on disk, used after zram (lower priority)
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ZRAM_CONF = Path("/etc/systemd/zram-generator.conf")
+ZRAM_UNIT = "systemd-zram-setup@zram0.service"
+# Arch wiki's tuning for zram: swap eagerly to the cheap compressed device, no read-ahead on it.
+SYSCTL_CONF = Path("/etc/sysctl.d/99-voltrix-zram.conf")
+SYSCTL_TEXT = "vm.swappiness = 180\nvm.watermark_boost_factor = 0\nvm.watermark_scale_factor = 125\nvm.page-cluster = 0\n"
+# zswap in front of zram would compress pages twice; keep it off while zram is on (also at boot).
+ZSWAP_TMPFILE = Path("/etc/tmpfiles.d/voltrix-zswap-off.conf")
+ZSWAP_TMPFILE_TEXT = "w- /sys/module/zswap/parameters/enabled - - - - 0\n"
+ZSWAP_PARAM = Path("/sys/module/zswap/parameters/enabled")
+SWAPFILE = Path("/swapfile")
+FSTAB = Path("/etc/fstab")
+FSTAB_LINE = "/swapfile none swap defaults,pri=10 0 0"
+
+
+def parse_zram_size(value):
+    """'50%' -> 'ram / 2', '8G' -> '8192' (MiB, zram-generator's unit). Raises ValueError otherwise."""
+    value = value.strip().lower().replace(" ", "")
+    percent = re.fullmatch(r"(\d{1,3})%", value)
+    if percent:
+        number = int(percent.group(1))
+        if not 1 <= number <= 150:
+            raise ValueError("zram size must be 1%-150% of RAM")
+        return "ram" if number == 100 else f"ram * {number} / 100"
+    gib = parse_gib(value)
+    return str(gib * 1024)
+
+
+def parse_gib(value):
+    match = re.fullmatch(r"(\d{1,4})(g|gb|gib)?", value.strip().lower().replace(" ", ""))
+    if not match or int(match.group(1)) < 1:
+        raise ValueError(f"expected a size such as 8G, got {value!r}")
+    return int(match.group(1))
+
+
+def zram_conf_text(size_expr):
+    return f"[zram0]\nzram-size = {size_expr}\ncompression-algorithm = zstd\nswap-priority = 100\nfs-type = swap\n"
+
+
+def fstab_with_swapfile(text, present):
+    """fstab text with exactly one /swapfile line when `present`, none otherwise; other lines untouched."""
+    lines = [line for line in text.splitlines() if not re.match(r"^\s*/swapfile\s", line)]
+    if present:
+        lines.append(FSTAB_LINE)
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def is_swap_file(path):
+    """True only for a file carrying the Linux swap signature, so `swapfile off` never deletes anything else."""
+    try:
+        with open(path, "rb") as handle:
+            page = os.sysconf("SC_PAGE_SIZE")
+            handle.seek(page - 10)
+            return handle.read(10) in (b"SWAPSPACE2", b"SWAP-SPACE")
+    except OSError:
+        return False
+
+
+def run(*command, check=True):
+    result = subprocess.run(command, capture_output=True, text=True)
+    if check and result.returncode != 0:
+        raise RuntimeError(f"{' '.join(command)} failed: {(result.stderr or result.stdout).strip()}")
+    return result
+
+
+def write_atomic(path, text, mode=0o644):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".vlt-tmp")
+    temporary.write_text(text)
+    os.chmod(temporary, mode)
+    temporary.replace(path)
+
+
+def human(nbytes):
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if nbytes < 1024 or unit == "TiB":
+            return f"{nbytes:.1f} {unit}" if unit != "B" else f"{nbytes} B"
+        nbytes /= 1024
+
+
+def swaps():
+    """[(name, type, size_bytes, used_bytes, priority)] from /proc/swaps."""
+    rows = []
+    for line in Path("/proc/swaps").read_text().splitlines()[1:]:
+        fields = line.split()
+        if len(fields) >= 5:
+            rows.append((fields[0], fields[1], int(fields[2]) * 1024, int(fields[3]) * 1024, int(fields[4])))
+    return rows
+
+
+def status():
+    meminfo = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines() if ":" in line)
+    kib = lambda key: int(meminfo.get(key, "0 kB").split()[0]) * 1024
+    print(f"RAM: {human(kib('MemTotal'))} total, {human(kib('MemAvailable'))} available")
+    active = swaps()
+    zram = [row for row in active if row[0].startswith("/dev/zram")]
+    if zram:
+        name, _, size, used, priority = zram[0]
+        ratio = ""
+        stat = Path(f"/sys/block/{Path(name).name}/mm_stat")
+        try:
+            original, compressed = (int(value) for value in stat.read_text().split()[:2])
+            if compressed and used:  # an empty device reports only metadata, which gives a meaningless ratio
+                ratio = f", {original / compressed:.1f}x compression"
+        except (OSError, ValueError):
+            pass
+        print(f"zram: {human(size)} (priority {priority}), {human(used)} used{ratio}")
+    else:
+        print("zram: off" + (" (configured; starts at next boot)" if ZRAM_CONF.exists() else ""))
+    swapfile = [row for row in active if row[0] == str(SWAPFILE)]
+    if swapfile:
+        _, _, size, used, priority = swapfile[0]
+        print(f"swap file: {SWAPFILE} {human(size)} (priority {priority}), {human(used)} used")
+    else:
+        print("swap file: off" + (f" ({SWAPFILE} exists but is not active)" if SWAPFILE.exists() else ""))
+    try:
+        print("zswap: " + ("on" if ZSWAP_PARAM.read_text().strip() in ("Y", "1") else "off"))
+    except OSError:
+        print("zswap: not available")
+    return 0
+
+
+def set_zram(value):
+    if value.lower() in ("off", "disable", "none", "0"):
+        run("systemctl", "stop", ZRAM_UNIT, check=False)  # swapoff: pages go back to RAM
+        for path in (ZRAM_CONF, SYSCTL_CONF, ZSWAP_TMPFILE):
+            path.unlink(missing_ok=True)
+        run("systemctl", "daemon-reload")
+        run("sysctl", "--system", check=False)
+        print("zram is off.")
+        return 0
+    size_expr = parse_zram_size(value)
+    if not Path("/usr/lib/systemd/system-generators/zram-generator").exists():
+        raise RuntimeError("zram-generator is not installed (pacman -S zram-generator)")
+    write_atomic(ZRAM_CONF, zram_conf_text(size_expr))
+    write_atomic(SYSCTL_CONF, SYSCTL_TEXT)
+    write_atomic(ZSWAP_TMPFILE, ZSWAP_TMPFILE_TEXT)
+    try:
+        ZSWAP_PARAM.write_text("0")
+    except OSError:
+        pass
+    run("sysctl", "-p", str(SYSCTL_CONF))
+    run("systemctl", "daemon-reload")
+    # A running device must be torn down before it takes a new size.
+    run("systemctl", "stop", ZRAM_UNIT, check=False)
+    run("systemctl", "start", ZRAM_UNIT)
+    time.sleep(0.3)
+    print(f"zram is on ({value}, zstd).")
+    return 0
+
+
+def set_swapfile(value):
+    fstab = FSTAB.read_text()
+    if value.lower() in ("off", "disable", "none", "0"):
+        if any(row[0] == str(SWAPFILE) for row in swaps()):
+            run("swapoff", str(SWAPFILE))
+        if fstab_with_swapfile(fstab, False) != fstab:
+            write_atomic(FSTAB.with_name("fstab.vlt-memory.bak"), fstab)
+            write_atomic(FSTAB, fstab_with_swapfile(fstab, False))
+        if SWAPFILE.exists():
+            if not is_swap_file(SWAPFILE):
+                raise RuntimeError(f"{SWAPFILE} is not a swap file; left it alone")
+            SWAPFILE.unlink()
+        print("The swap file is off.")
+        return 0
+    gib = parse_gib(value)
+    free = os.statvfs("/").f_bavail * os.statvfs("/").f_frsize
+    if gib * 1024 ** 3 > free - 10 * 1024 ** 3:
+        raise RuntimeError(f"not enough free disk space for a {gib} GiB swap file (keeps 10 GiB free)")
+    if SWAPFILE.exists():
+        if not is_swap_file(SWAPFILE):
+            raise RuntimeError(f"{SWAPFILE} exists and is not a swap file; left it alone")
+        if any(row[0] == str(SWAPFILE) for row in swaps()):
+            run("swapoff", str(SWAPFILE))
+        SWAPFILE.unlink()
+    run("fallocate", "-l", f"{gib}G", str(SWAPFILE))
+    os.chmod(SWAPFILE, 0o600)
+    run("mkswap", str(SWAPFILE))
+    run("swapon", "--priority", "10", str(SWAPFILE))
+    if fstab_with_swapfile(fstab, True) != fstab:
+        write_atomic(FSTAB.with_name("fstab.vlt-memory.bak"), fstab)
+        write_atomic(FSTAB, fstab_with_swapfile(fstab, True))
+    print(f"The swap file is on ({gib} GiB, used after zram).")
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] == "status":
+        return status()
+    if len(argv) != 2 or argv[0] not in ("zram", "swapfile"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    if os.geteuid() != 0:
+        print("vlt.memory: changing memory settings needs root (use `vlt set memory ...`)", file=sys.stderr)
+        return 1
+    try:
+        return set_zram(argv[1]) if argv[0] == "zram" else set_swapfile(argv[1])
+    except (ValueError, RuntimeError, OSError) as error:
+        print(f"vlt.memory: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

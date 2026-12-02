@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>
+<filter id="b12" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+<filter id="b5" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+<clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="58"/></clipPath>
+<radialGradient id="vig" cx=".5" cy=".45" r=".75"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".78"/></radialGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#220D10"/><stop offset=".6" stop-color="#100608"/><stop offset="1" stop-color="#050203"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE69E"/><stop offset=".45" stop-color="#FFC94A"/><stop offset="1" stop-color="#EA580C"/></linearGradient>
+</defs><g clip-path="url(#tile)">
+<rect x="8" y="8" width="240" height="240" fill="url(#bg)"/>
+<ellipse cx="128" cy="70" rx="100" ry="60" fill="#FF5A36" opacity=".28" filter="url(#b12)"/>
+<ellipse cx="128" cy="195" rx="95" ry="45" fill="#FFC94A" opacity=".22" filter="url(#b12)"/>
+<path d="M128 50 L198 194 H162 L128 122 L94 194 H58 Z" fill="#FF5A36" opacity=".32" filter="url(#b12)"/>
+<path d="M128 50 L198 194 H162 L128 122 L94 194 H58 Z" fill="#0B0506" stroke="url(#gold)" stroke-width="7" stroke-linejoin="round"/>
+<path d="M128 50 L198 194 H162 L128 122 L94 194 H58 Z" fill="none" stroke="#FFF6DC" stroke-width="2" stroke-linejoin="round" opacity=".7" transform="translate(-1 -1.5)"/>
+<polygon points="128,144 150,194 106,194" fill="#FF5A36" opacity=".85"/>
+<circle cx="128" cy="52" r="14" fill="#FFC94A" opacity=".5" filter="url(#b5)"/><circle cx="128" cy="52" r="5" fill="#FFF8E6"/>
+<rect x="8" y="8" width="240" height="240" fill="url(#vig)"/>
+</g><rect x="9.5" y="9.5" width="237" height="237" rx="56.5" fill="none" stroke="#FFD27A" stroke-opacity=".3" stroke-width="2"/></svg>

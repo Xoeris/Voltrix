@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Watch Linux keyboard events for emergency recovery gestures."""
+import glob
+import os
+import pwd
+import re
+import select
+import struct
+import subprocess
+import time
+from pathlib import Path
+
+EVENT = struct.Struct("@llHHI")
+EV_KEY = 1
+KEY_LEFTCTRL, KEY_RIGHTCTRL = 29, 97
+KEY_LEFTALT, KEY_RIGHTALT = 56, 100
+KEY_F8 = 66
+KEY_LEFTMETA, KEY_RIGHTMETA = 125, 126
+HELPER = "/usr/local/libexec/voltrix-recovery-force"
+SUPER_TAP_WINDOW = 4.0
+STATE_CACHE_SECONDS = 0.25
+
+
+def recovery_gesture_allowed():
+    """Allow recovery only outside a healthy Desktop state."""
+    try:
+        result = subprocess.run(
+            ["/usr/bin/systemctl", "show", "voltrix.service", "-p", "ActiveState", "-p", "Result", "-p", "User", "-p", "MainPID"],
+            check=False, capture_output=True, text=True, timeout=2,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return True  # systemd status itself is unavailable: treat as anomaly
+    if result.returncode != 0:
+        return True
+    values = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    active = values.get("ActiveState") == "active"
+    if not active:
+        # An intentional clean stop is not a crash and should not open recovery.
+        return values.get("ActiveState") == "failed" or values.get("Result") not in {"", "success"}
+
+    try:
+        uid = pwd.getpwnam(values.get("User", "")).pw_uid
+        state_path = Path(f"/run/user/{uid}/voltrix-session-state")
+        fields = state_path.read_text().split()
+        state, timestamp = fields[0], int(fields[1])
+    except (KeyError, OSError, ValueError, IndexError):
+        return True  # active compositor has no valid heartbeat: startup/error/freeze
+
+    if state in {"session", "lockscreen", "vaultscreen"}:
+        return True
+    if state == "desktop":
+        return time.time() - timestamp > 4.0  # compositor is frozen or its heartbeat stalled
+    return True
+
+
+def active_vt():
+    try:
+        match = re.fullmatch(r"tty([1-9][0-9]*)", Path("/sys/class/tty/tty0/active").read_text().strip())
+        return int(match.group(1)) if match else None
+    except OSError:
+        return None
+
+
+def open_devices(devices):
+    for path in glob.glob("/dev/input/event*"):
+        if path in devices:
+            continue
+        try:
+            devices[path] = {"fd": os.open(path, os.O_RDONLY | os.O_NONBLOCK), "keys": set(),
+                             "super_taps": []}
+        except OSError:
+            continue
+
+
+def main():
+    devices = {}
+    last_trigger = 0.0
+    state_cache = {"at": 0.0, "allowed": True}
+    print("Voltrix recovery hotkeys active: Ctrl+Alt+F8; tap Super 7 times on any active VT", flush=True)
+    while True:
+        open_devices(devices)
+        by_fd = {item["fd"]: (path, item) for path, item in devices.items()}
+        readable, _, _ = select.select(list(by_fd), [], [], 0.5)
+        for fd in readable:
+            path, item = by_fd[fd]
+            try:
+                data = os.read(fd, EVENT.size * 64)
+            except OSError:
+                data = b""
+            if not data:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+                devices.pop(path, None)
+                continue
+            for offset in range(0, len(data) - EVENT.size + 1, EVENT.size):
+                _, _, event_type, code, value = EVENT.unpack_from(data, offset)
+                if event_type != EV_KEY or value == 2:
+                    continue
+                if value:
+                    item["keys"].add(code)
+                else:
+                    item["keys"].discard(code)
+                keys = item["keys"]
+                if code == KEY_F8 and value == 1 and ({KEY_LEFTCTRL, KEY_RIGHTCTRL} & keys) and ({KEY_LEFTALT, KEY_RIGHTALT} & keys):
+                    now = time.monotonic()
+                    if now - last_trigger > 2:
+                        last_trigger = now
+                        subprocess.run([HELPER, "switch"], check=False)
+                if code in (KEY_LEFTMETA, KEY_RIGHTMETA) and value == 1:
+                    now = time.monotonic()
+                    vt = active_vt()
+                    if vt is None:
+                        item["super_taps"].clear()
+                        continue
+                    if now - state_cache["at"] >= STATE_CACHE_SECONDS:
+                        state_cache["allowed"] = recovery_gesture_allowed()
+                        state_cache["at"] = now
+                    if not state_cache["allowed"]:
+                        item["super_taps"].clear()
+                        continue
+                    if item["super_taps"] and now - item["super_taps"][0] > SUPER_TAP_WINDOW:
+                        item["super_taps"].clear()
+                    item["super_taps"].append(now)
+                    if len(item["super_taps"]) >= 7:
+                        item["super_taps"].clear()
+                        subprocess.run([HELPER, "current", str(vt)], check=False)
+
+
+if __name__ == "__main__":
+    main()

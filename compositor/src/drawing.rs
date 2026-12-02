@@ -1,0 +1,390 @@
+#![allow(clippy::too_many_arguments)]
+
+use smithay::{
+    backend::allocator::Fourcc,
+    backend::renderer::{
+        Color32F, ImportAll, ImportMem, Renderer, Texture,
+        element::{
+            AsRenderElements, Kind,
+            memory::{MemoryRenderBuffer, MemoryRenderBufferRenderElement},
+            surface::WaylandSurfaceRenderElement,
+        },
+    },
+    input::pointer::CursorImageStatus,
+    render_elements,
+    utils::{Logical, Physical, Point, Scale, Transform},
+};
+use std::time::Instant;
+use std::sync::OnceLock;
+#[cfg(feature = "debug")]
+use smithay::{
+    backend::renderer::{
+        Frame,
+        element::{Element, Id, RenderElement},
+        utils::CommitCounter,
+    },
+        utils::{Buffer, Rectangle, Size, Transform, user_data::UserDataMap},
+};
+
+pub fn startup_background_id() -> smithay::backend::renderer::element::Id {
+    static STARTUP_BACKGROUND_ID: OnceLock<smithay::backend::renderer::element::Id> = OnceLock::new();
+    STARTUP_BACKGROUND_ID.get_or_init(smithay::backend::renderer::element::Id::new).clone()
+}
+
+pub static CLEAR_COLOR: Color32F = Color32F::new(0.067, 0.067, 0.086, 1.0);
+pub static CLEAR_COLOR_FULLSCREEN: Color32F = Color32F::new(0.0, 0.0, 0.0, 0.0);
+
+pub struct PointerElement {
+    buffer: Option<MemoryRenderBuffer>,
+    status: CursorImageStatus,
+    preview: Option<smithay::utils::Rectangle<i32, Logical>>,
+    preview_started: Instant,
+    preview_slides_from_top: bool,
+    preview_buffer: Option<MemoryRenderBuffer>,
+    preview_buffer_size: (i32, i32),
+}
+
+impl Default for PointerElement {
+    fn default() -> Self {
+        Self {
+            buffer: Default::default(),
+            status: CursorImageStatus::default_named(),
+            preview: None,
+            preview_started: Instant::now(),
+            preview_slides_from_top: false,
+            preview_buffer: None,
+            preview_buffer_size: (0, 0),
+        }
+    }
+}
+
+impl PointerElement {
+    pub fn set_status(&mut self, status: CursorImageStatus) {
+        self.status = status;
+    }
+
+    pub fn set_buffer(&mut self, buffer: MemoryRenderBuffer) {
+        self.buffer = Some(buffer);
+    }
+
+    pub fn set_preview(
+        &mut self,
+        preview: Option<crate::state::WindowSnapPreview>,
+        output_origin: Point<i32, Logical>,
+    ) {
+        self.preview = preview.map(|preview| {
+            self.preview_started = preview.started;
+            self.preview_slides_from_top = preview.slide_from_top;
+            let mut geometry = preview.geometry;
+            geometry.loc -= output_origin;
+            let size = (geometry.size.w.max(1), geometry.size.h.max(1));
+            if self.preview_buffer_size != size {
+                self.preview_buffer = Some(snap_preview_buffer(size));
+                self.preview_buffer_size = size;
+            }
+            geometry
+        });
+    }
+}
+
+fn snap_preview_buffer(size: (i32, i32)) -> MemoryRenderBuffer {
+    let (width, height) = size;
+    let margin = 6.0_f32.min((width.min(height) as f32) * 0.15);
+    let inner_w = (width as f32 - margin * 2.0).max(2.0);
+    let inner_h = (height as f32 - margin * 2.0).max(2.0);
+    let half_w = inner_w * 0.5;
+    let half_h = inner_h * 0.5;
+    let cx = width as f32 * 0.5;
+    let cy = height as f32 * 0.5;
+    let radius = 12.0_f32.min(half_w * 0.5).min(half_h * 0.5);
+    let border_w = 2.0_f32;
+    let highlight_w = 1.0_f32;
+
+    let mut rgba = vec![0_u8; width as usize * height as usize * 4];
+    for y in 0..height {
+        let py = y as f32 + 0.5 - cy;
+        for x in 0..width {
+            let px = x as f32 + 0.5 - cx;
+            // Signed distance to the inset rounded rectangle (negative inside, positive outside).
+            let qx = px.abs() - (half_w - radius);
+            let qy = py.abs() - (half_h - radius);
+            let dist = (qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0)) - radius;
+
+            let outer_cov = (0.5 - dist).clamp(0.0, 1.0);
+            if outer_cov <= 0.0 {
+                continue;
+            }
+
+            // Layer 1: translucent Voltrix yellow-amber glass fill (#FFC94A @ 16% alpha).
+            let fill_a = 0.16_f32;
+            let (mut r, mut g, mut b, mut a) = (255.0 * fill_a, 201.0 * fill_a, 74.0 * fill_a, fill_a);
+
+            // Layer 2: subtle 1px inner highlight rim (#FFE699 @ 32% alpha) just inside the border.
+            let inner_edge = dist + border_w;
+            let hl_cov = ((0.5 - inner_edge).clamp(0.0, 1.0)) * ((inner_edge + highlight_w + 0.5).clamp(0.0, 1.0));
+            if hl_cov > 0.0 {
+                let ha = 0.32_f32 * hl_cov;
+                let inv = 1.0 - ha;
+                r = 255.0 * ha + r * inv;
+                g = 230.0 * ha + g * inv;
+                b = 153.0 * ha + b * inv;
+                a = ha + a * inv;
+            }
+
+            // Layer 3: crisp 2px Voltrix yellow border (#FFC94A @ 92% alpha).
+            let border_cov = ((dist + border_w + 0.5).clamp(0.0, 1.0)) * outer_cov;
+            if border_cov > 0.0 {
+                let ba = 0.92_f32 * border_cov;
+                let inv = 1.0 - ba;
+                r = 255.0 * ba + r * inv;
+                g = 201.0 * ba + g * inv;
+                b = 74.0 * ba + b * inv;
+                a = ba + a * inv;
+            }
+
+            // Apply outer anti-aliased edge coverage to premultiplied channels.
+            let index = (y as usize * width as usize + x as usize) * 4;
+            rgba[index] = (r * outer_cov).round().clamp(0.0, 255.0) as u8;
+            rgba[index + 1] = (g * outer_cov).round().clamp(0.0, 255.0) as u8;
+            rgba[index + 2] = (b * outer_cov).round().clamp(0.0, 255.0) as u8;
+            rgba[index + 3] = ((a * outer_cov) * 255.0).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+    MemoryRenderBuffer::from_slice(
+        &rgba,
+        Fourcc::Abgr8888,
+        size,
+        1,
+        Transform::Normal,
+        None,
+    )
+}
+
+render_elements! {
+    pub PointerRenderElement<R> where R: ImportAll + ImportMem;
+    Surface=WaylandSurfaceRenderElement<R>,
+    Memory=MemoryRenderBufferRenderElement<R>,
+}
+
+impl<R: Renderer> std::fmt::Debug for PointerRenderElement<R> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Surface(arg0) => f.debug_tuple("Surface").field(arg0).finish(),
+            Self::Memory(arg0) => f.debug_tuple("Memory").field(arg0).finish(),
+            Self::_GenericCatcher(arg0) => f.debug_tuple("_GenericCatcher").field(arg0).finish(),
+        }
+    }
+}
+
+impl<T: Texture + Clone + Send + 'static, R> AsRenderElements<R> for PointerElement
+where
+    R: Renderer<TextureId = T> + ImportAll + ImportMem,
+{
+    type RenderElement = PointerRenderElement<R>;
+    fn render_elements<E>(
+        &self,
+        renderer: &mut R,
+        location: Point<i32, Physical>,
+        scale: Scale<f64>,
+        alpha: f32,
+    ) -> Vec<E>
+    where
+        E: From<PointerRenderElement<R>>,
+    {
+        let mut elements: Vec<PointerRenderElement<R>> = match &self.status {
+            CursorImageStatus::Hidden => vec![],
+            // Always render `Default` for a named shape.
+            CursorImageStatus::Named(_) => {
+                if let Some(buffer) = self.buffer.as_ref() {
+                    vec![
+                        PointerRenderElement::<R>::from(
+                            MemoryRenderBufferRenderElement::from_buffer(
+                                renderer,
+                                location.to_f64(),
+                                buffer,
+                                None,
+                                None,
+                                None,
+                                Kind::Cursor,
+                            )
+                            .expect("Lost system pointer buffer"),
+                        ),
+                    ]
+                } else {
+                    vec![]
+                }
+            }
+            CursorImageStatus::Surface(surface) => {
+                let elements: Vec<PointerRenderElement<R>> =
+                    smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
+                        renderer,
+                        surface,
+                        location,
+                        scale,
+                        alpha,
+                        Kind::Cursor,
+                    );
+                elements
+            }
+        };
+        if let Some(mut geometry) = self.preview {
+            let mut reveal = 1.0;
+            if self.preview_slides_from_top {
+                let progress = (self.preview_started.elapsed().as_secs_f64() / 0.20).clamp(0.0, 1.0);
+                reveal = 1.0 - (1.0 - progress).powi(3);
+                geometry.loc.y -= ((1.0 - reveal) * geometry.size.h as f64) as i32;
+            }
+            if let Some(buffer) = self.preview_buffer.as_ref() {
+                if let Ok(preview) = MemoryRenderBufferRenderElement::from_buffer(
+                    renderer,
+                    geometry.loc.to_f64().to_physical(scale),
+                    buffer,
+                    Some(reveal as f32),
+                    None,
+                    None,
+                    Kind::Unspecified,
+                ) {
+                    elements.push(PointerRenderElement::Memory(preview));
+                }
+            }
+        }
+        elements.into_iter().map(E::from).collect()
+    }
+}
+
+#[cfg(feature = "debug")]
+pub static FPS_NUMBERS_PNG: &[u8] = include_bytes!("../resources/numbers.png");
+
+#[cfg(feature = "debug")]
+#[derive(Debug, Clone)]
+pub struct FpsElement<T: Texture> {
+    id: Id,
+    value: u32,
+    texture: T,
+    commit_counter: CommitCounter,
+}
+
+#[cfg(feature = "debug")]
+impl<T: Texture> FpsElement<T> {
+    pub fn new(texture: T) -> Self {
+        FpsElement {
+            id: Id::new(),
+            texture,
+            value: 0,
+            commit_counter: CommitCounter::default(),
+        }
+    }
+
+    pub fn update_fps(&mut self, fps: u32) {
+        if self.value != fps {
+            self.value = fps;
+            self.commit_counter.increment();
+        }
+    }
+}
+
+#[cfg(feature = "debug")]
+impl<T> Element for FpsElement<T>
+where
+    T: Texture + 'static,
+{
+    fn id(&self) -> &Id {
+        &self.id
+    }
+
+    fn location(&self, _scale: Scale<f64>) -> Point<i32, Physical> {
+        (0, 0).into()
+    }
+
+    fn src(&self) -> Rectangle<f64, Buffer> {
+        let digits = if self.value < 10 {
+            1
+        } else if self.value < 100 {
+            2
+        } else {
+            3
+        };
+        Rectangle::from_size((24 * digits, 35).into()).to_f64()
+    }
+
+    fn geometry(&self, scale: Scale<f64>) -> Rectangle<i32, Physical> {
+        let digits = if self.value < 10 {
+            1
+        } else if self.value < 100 {
+            2
+        } else {
+            3
+        };
+        Rectangle::from_size((24 * digits, 35).into()).to_physical_precise_round(scale)
+    }
+
+    fn current_commit(&self) -> CommitCounter {
+        self.commit_counter
+    }
+}
+
+#[cfg(feature = "debug")]
+impl<R> RenderElement<R> for FpsElement<R::TextureId>
+where
+    R: Renderer + ImportAll,
+    R::TextureId: 'static,
+{
+    fn draw(
+        &self,
+        frame: &mut R::Frame<'_, '_>,
+        _src: Rectangle<f64, Buffer>,
+        dst: Rectangle<i32, Physical>,
+        damage: &[Rectangle<i32, Physical>],
+        _opaque_regions: &[Rectangle<i32, Physical>],
+        _cache: Option<&UserDataMap>,
+    ) -> Result<(), R::Error> {
+        // FIXME: respect the src for cropping
+        let scale = dst.size.to_f64() / self.src().size;
+        let value_str = std::cmp::min(self.value, 999).to_string();
+        let mut offset: Point<f64, Physical> = Point::from((0.0, 0.0));
+        for digit in value_str.chars().map(|d| d.to_digit(10).unwrap()) {
+            let digit_location = dst.loc.to_f64() + offset;
+            let digit_size = Size::<i32, Logical>::from((22, 35)).to_f64().to_physical(scale);
+            let dst = Rectangle::new(
+                digit_location.to_i32_round(),
+                ((digit_size.to_point() + digit_location).to_i32_round() - digit_location.to_i32_round())
+                    .to_size(),
+            );
+            let damage = damage
+                .iter()
+                .cloned()
+                .flat_map(|x| x.intersection(dst))
+                .map(|mut x| {
+                    x.loc -= dst.loc;
+                    x
+                })
+                .collect::<Vec<_>>();
+            let texture_src: Rectangle<i32, Buffer> = match digit {
+                9 => Rectangle::from_size((22, 35).into()),
+                6 => Rectangle::new((22, 0).into(), (22, 35).into()),
+                3 => Rectangle::new((44, 0).into(), (22, 35).into()),
+                1 => Rectangle::new((66, 0).into(), (22, 35).into()),
+                8 => Rectangle::new((0, 35).into(), (22, 35).into()),
+                0 => Rectangle::new((22, 35).into(), (22, 35).into()),
+                2 => Rectangle::new((44, 35).into(), (22, 35).into()),
+                7 => Rectangle::new((0, 70).into(), (22, 35).into()),
+                4 => Rectangle::new((22, 70).into(), (22, 35).into()),
+                5 => Rectangle::new((44, 70).into(), (22, 35).into()),
+                _ => unreachable!(),
+            };
+
+            frame.render_texture_from_to(
+                &self.texture,
+                texture_src.to_f64(),
+                dst,
+                &damage,
+                &[],
+                Transform::Normal,
+                1.0,
+            )?;
+            offset += Point::from((24.0, 0.0)).to_physical(scale);
+        }
+
+        Ok(())
+    }
+}

@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Switch to the validated VT assigned to an emergency recovery instance."""
+import os
+import re
+import subprocess
+import sys
+
+
+def main():
+    match = re.fullmatch(r"tty([1-9][0-9]*)", os.environ.get("VOLTRIX_RECOVERY_TTY", ""))
+    if not match:
+        print("VOLTRIX_RECOVERY_TTY must be a tty number such as tty1.", file=sys.stderr)
+        return 2
+    return subprocess.run(["/usr/bin/chvt", match.group(1)], check=False, timeout=5).returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

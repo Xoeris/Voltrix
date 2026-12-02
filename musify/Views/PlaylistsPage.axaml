@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Musify"
+             x:Class="Musify.Views.PlaylistsPage"
+             Background="Transparent">
+
+  <Grid Margin="30,24,30,24">
+
+    <!-- ALL PLAYLISTS -->
+    <Grid Name="AllView" RowDefinitions="Auto,*" IsVisible="{Binding !IsDetailOpen}">
+      <DockPanel Grid.Row="0" Margin="0,0,0,24">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Button Classes="squareButton" Content="DELETE ALL" Foreground="#FF6B6B" Click="DeleteAll_Click"/>
+          <Button Classes="squareButton" Content="EXPORT ALL" Click="ExportAll_Click"/>
+          <Button Classes="squareButton accent" Content="+  IMPORT PLAYLIST" Click="Import_Click"/>
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Playlists" Foreground="#F0F0F5" FontSize="34" FontWeight="Bold"/>
+          <TextBlock Text="Import .xmpx playlists from Musify on Android or desktop. Tracks are matched to your library." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,2,24,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </DockPanel>
+
+      <Border Grid.Row="1" Name="EmptyState" Classes="dashCard" Padding="32" VerticalAlignment="Top">
+        <StackPanel HorizontalAlignment="Center" Spacing="10">
+          <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_playlist.svg" Width="44" Height="44" Foreground="#555566"/>
+          <TextBlock Text="No playlists yet" Foreground="#F0F0F5" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
+          <TextBlock Text="Import a Musify .xmpx file to see it here." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+        </StackPanel>
+      </Border>
+
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl Name="PlaylistsList" ItemsSource="{Binding Playlists}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border Classes="mCard" Width="220" Height="320" Margin="0,0,20,20" Tapped="PlaylistCard_Tapped" PointerPressed="PlaylistCard_PointerPressed">
+                <Grid RowDefinitions="220,*">
+                  <Border Grid.Row="0" Background="#080810" CornerRadius="12,12,0,0" ClipToBounds="True">
+                    <Panel>
+                      <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_playlist.svg" Width="36" Height="36" Foreground="#555566"/>
+                      <local:PlaylistMosaicCover CoverArts="{Binding CoverArts}" IsVisible="{Binding HasCoverArt}"/>
+                    </Panel>
+                  </Border>
+                  <DockPanel Grid.Row="1" Margin="20,14" LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Top" Text="PLAYLIST" Foreground="{StaticResource AccentYellowBrush}" FontWeight="Black" FontSize="10" Margin="0,0,0,4"/>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock DockPanel.Dock="Bottom" Foreground="#6A6A78" FontSize="11" FontWeight="Bold">
+                      <Run Text="{Binding TrackCount}"/><Run Text=" TRACKS"/>
+                    </TextBlock>
+                  </DockPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+
+    <!-- PLAYLIST DETAIL -->
+    <Grid Name="DetailView" RowDefinitions="Auto,Auto,Auto,*" IsVisible="{Binding IsDetailOpen}">
+      <Button Grid.Row="0" Classes="navButton" HorizontalAlignment="Left" Padding="8,6" Margin="-8,0,0,12" Click="Back_Click">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_arrow_left.svg" Width="12" Height="12"/>
+          <TextBlock Text="All playlists" FontSize="13"/>
+        </StackPanel>
+      </Button>
+      <DockPanel Grid.Row="1" Margin="0,0,0,24">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Button Classes="squareButton" Content="DELETE" Foreground="#FF6B6B" Click="Delete_Click"/>
+          <Button Classes="squareButton" Content="EXPORT" Click="ExportOne_Click"/>
+          <Button Classes="squareButton" Content="SHUFFLE" Click="Shuffle_Click"/>
+          <Button Classes="squareButton accent" Content="PLAY ALL" Click="PlayAll_Click"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+          <Border Width="84" Height="84" CornerRadius="12" ClipToBounds="True" Background="#080810">
+            <Panel>
+              <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_playlist.svg" Width="36" Height="36" Foreground="#555566"/>
+              <local:PlaylistMosaicCover CoverArts="{Binding SelectedPlaylist.CoverArts}" IsVisible="{Binding SelectedPlaylist.HasCoverArt}"/>
+            </Panel>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding SelectedPlaylist.Name}" Foreground="#F0F0F5" FontSize="28" FontWeight="Black" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap">
+              <Run Text="{Binding SelectedPlaylist.TrackCount}"/><Run Text=" tracks · "/><Run Text="{Binding SelectedPlaylist.Description}"/>
+            </TextBlock>
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+      <ContentControl Grid.Row="2" Name="Header"/>
+      <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl Name="PlaylistTracks" ItemsSource="{Binding SelectedPlaylist.Tracks}"/>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

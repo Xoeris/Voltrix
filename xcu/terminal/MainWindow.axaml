@@ -1,0 +1,53 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vi="using:VoltrixIcons"
+        x:Class="Voltrix.Terminal.MainWindow"
+        Icon="avares://Voltrix.Terminal/Assets/app-icon.png" Title="XCU" Width="980" Height="620" MinWidth="360" MinHeight="220"
+        Background="{DynamicResource XcuWindowBgBrush}" WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="40,*">
+    <Grid Grid.Row="0" Height="40" Background="{DynamicResource XcuTabBarBgBrush}" PointerPressed="TabBar_PointerPressed" DoubleTapped="TabBar_DoubleTapped">
+      <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Stretch">
+        <Grid Grid.Column="0" VerticalAlignment="Stretch">
+          <ScrollViewer Name="TabScrollViewer" Margin="8,0,0,0" VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+            <StackPanel Name="TabStrip" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" />
+          </ScrollViewer>
+          <TextBlock Name="SettingsHeaderLabel" Text="Settings" FontSize="13" FontWeight="SemiBold"
+                     Foreground="{DynamicResource XcuToastFgBrush}" VerticalAlignment="Center" Margin="16,0,0,0"
+                     IsVisible="False" Opacity="0" />
+        </Grid>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="6,0,142,0">
+          <Button Name="NewTabBtn" Classes="chrome" Width="28" Height="28" Padding="0" CornerRadius="6" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New tab (Ctrl+Shift+T)" Click="NewTab_Click">
+            <vi:SvgIcon Source="Assets/icons/xoeris_add.svg" Width="13" Height="13" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Button>
+          <Button Name="ThemeToggleButton" Classes="chrome" Width="28" Height="28" Padding="0" CornerRadius="6" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Switch to Light / Dark mode (Ctrl+Shift+L)" Click="ToggleTheme_Click">
+            <vi:SvgIcon Name="ThemeToggleIcon" Width="14" Height="14" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Button>
+          <Button Name="SettingsBtn" Classes="chrome" Width="28" Height="28" Padding="0" CornerRadius="6" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Settings (Ctrl+,)">
+            <vi:SvgIcon Source="Assets/icons/xoeris_settings.svg" Width="14" Height="14" StretchMode="RawViewBox" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Button>
+        </StackPanel>
+      </Grid>
+      <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource XcuTabBarBorderBrush}" IsHitTestVisible="False" />
+    </Grid>
+    <Grid Grid.Row="1">
+      <Grid Name="WorkspaceHost">
+        <Grid Name="Content" />
+        <Border Name="Toast" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="16,0,16,18" Padding="14,8"
+                CornerRadius="10" Background="{DynamicResource XcuToastBgBrush}" BorderBrush="{DynamicResource XcuToastBorderBrush}" BorderThickness="1" IsHitTestVisible="False" MaxWidth="640">
+          <TextBlock Name="ToastText" FontSize="12.5" Foreground="{DynamicResource XcuToastFgBrush}" TextWrapping="Wrap" />
+        </Border>
+      </Grid>
+      <Grid Name="SettingsShellHost" RowDefinitions="Auto,*" IsVisible="False" Opacity="0" Background="{DynamicResource XcuWindowBgBrush}" ZIndex="30">
+        <Border Grid.Row="0" Background="{DynamicResource XcuTabBarBgBrush}" BorderBrush="{DynamicResource XcuTabBarBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+          <Button Name="ShellBackBtn" Classes="chrome" Padding="10,4">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+              <vi:SvgIcon Source="Assets/icons/xoeris_arrow_left.svg" Width="12" Height="12" VerticalAlignment="Center" />
+              <TextBlock Text="Back to XCU" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </Border>
+        <Border Name="SettingsShellBody" Grid.Row="1" />
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

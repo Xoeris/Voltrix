@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Musify"
+             x:Class="Musify.Views.SearchPage"
+             Background="Transparent">
+  <Grid Margin="30,24,30,24" RowDefinitions="Auto,Auto,Auto,*">
+    <StackPanel Grid.Row="0" Margin="0,0,0,20">
+      <TextBlock Text="Search" Foreground="#F0F0F5" FontSize="34" FontWeight="Bold"/>
+      <TextBlock Text="{Binding Status}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/>
+    </StackPanel>
+
+    <Grid Grid.Row="1" Margin="0,0,0,20" MaxWidth="560" HorizontalAlignment="Left">
+      <TextBox Name="QueryBox" Classes="mInput" Width="560" Height="40" FontSize="14" Text="{Binding SearchQuery}" Watermark="What do you want to listen to?"/>
+      <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_search.svg" Foreground="#5A5A68" Width="16" Height="16" HorizontalAlignment="Left" Margin="12,0,0,0" IsHitTestVisible="False"/>
+    </Grid>
+
+    <ContentControl Grid.Row="2" Name="Header"/>
+
+    <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Name="Results" ItemsSource="{Binding SearchResults}"/>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

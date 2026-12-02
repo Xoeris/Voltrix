@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Musify
+Comment=Music player and library
+Exec=/usr/lib/voltrix/msc/VoltMsc %U
+Icon=voltrix-musify
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=VoltMsc
+Keywords=musify;music;player;songs;

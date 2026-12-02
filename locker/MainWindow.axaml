@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="using:VoltLck" xmlns:icons="using:VoltDsk" x:Class="VoltLck.MainWindow" Title="Voltrix Lock Screen"
+ Width="1440" Height="900" MinWidth="900" MinHeight="620" CanResize="False" WindowDecorations="None"
+ Background="#102A35" Foreground="{DynamicResource AccentAFF}" Opened="Window_Opened" KeyDown="Window_KeyDown">
+ <Window.Styles>
+  <Style Selector="Button"><Setter Property="CornerRadius" Value="12"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="24,14"/><Setter Property="Background" Value="#C9080D10"/><Setter Property="Foreground" Value="{DynamicResource AccentAFF}"/><Setter Property="BorderBrush" Value="{DynamicResource AccentA80}"/><Setter Property="BorderThickness" Value="1"/></Style>
+  <Style Selector="Button:pointerover"><Setter Property="Background" Value="#332B2900"/><Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}"/></Style>
+  <Style Selector="Button:pressed"><Setter Property="Background" Value="{DynamicResource AccentAFF}"/><Setter Property="Foreground" Value="#080B0D"/></Style>
+  <Style Selector="Button.primary"><Setter Property="Background" Value="{DynamicResource AccentAFF}"/><Setter Property="Foreground" Value="#080B0D"/><Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}"/></Style>
+  <Style Selector="Button.primary:pointerover"><Setter Property="Background" Value="#FFF45A"/></Style>
+  <Style Selector="Button.media-control"><Setter Property="Padding" Value="6"/><Setter Property="MinWidth" Value="38"/><Setter Property="Height" Value="34"/><Setter Property="FontSize" Value="14"/><Setter Property="Background" Value="#66111619"/></Style>
+  <Style Selector="Button.media-control:pointerover"><Setter Property="Background" Value="{DynamicResource AccentA33}"/></Style>
+  <Style Selector="Button.media-control:disabled"><Setter Property="Opacity" Value="0.45"/></Style>
+  <Style Selector="TextBox"><Setter Property="Background" Value="#E9071014"/><Setter Property="Foreground" Value="{DynamicResource AccentAFF}"/><Setter Property="BorderBrush" Value="#756C6800"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="14,11"/></Style>
+  <Style Selector="TextBox:focus"><Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}"/><Setter Property="BorderThickness" Value="2"/></Style>
+ </Window.Styles>
+ <Grid Name="DesktopRoot" Background="Transparent" PointerPressed="Lockscreen_PointerPressed">
+  <Image Name="Wallpaper" Stretch="UniformToFill" IsHitTestVisible="False"/>
+  <Border IsHitTestVisible="False"><Border.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#C00A0D12" Offset="0"/><GradientStop Color="#850D1118" Offset="0.5"/><GradientStop Color="#D5090C11" Offset="1"/></LinearGradientBrush></Border.Background></Border>
+  <Viewbox Stretch="Uniform" Margin="24"><Grid Width="1392" Height="852"><Grid Margin="20,24" ColumnDefinitions="92,*,240" RowDefinitions="48,*,24" ColumnSpacing="56">
+   <Grid Grid.RowSpan="3" RowDefinitions="Auto,*,Auto">
+    
+    <Border Grid.Row="1" Width="1" Background="{DynamicResource AccentA50}" HorizontalAlignment="Right" Margin="0,28,0,28"/>
+   <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="8"><Image Source="avares://VoltLck/Assets/voltrix-mark.png" Width="84" Height="84" Stretch="Uniform" HorizontalAlignment="Left"/></StackPanel>
+    <TextBlock Grid.Row="2" Text="LOCKED" FontSize="9" TextDecorations="Underline"/>
+   </Grid>
+   <TextBlock Grid.Column="1" Text="YOUR SPACE. WAITING FOR YOU." FontSize="10" LetterSpacing="1.3" VerticalAlignment="Center" Foreground="#D6CE7A"/>
+   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right"><Button Content="RESTART" Click="Restart_Click" Padding="18,10"/><Button Content="SHUTDOWN" Click="Shutdown_Click" Padding="14,10"/></StackPanel>
+   <StackPanel Name="CenterContent" Grid.Column="1" Grid.Row="1" VerticalAlignment="Center" Spacing="24" Margin="0,0,0,0">
+    <TextBlock Name="DateText" FontSize="20" FontWeight="Bold" LetterSpacing="3" Text="TUESDAY • 10 NOV"/>
+    <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Width="620" Height="172"><Grid Width="620" Height="172" ColumnDefinitions="Auto,Auto,Auto,Auto">
+     <local:OutlineClock Name="HourText" Text="09" Width="200" Height="172" IsOutlined="False"/>
+     <TextBlock Grid.Column="1" Text=":" FontSize="112" VerticalAlignment="Center" Margin="2,0,8,10"/>
+     <local:OutlineClock Grid.Column="2" Name="MinuteText" Text="41" Width="220" Height="172"/>
+     <TextBlock Grid.Column="3" Name="AmPmText" Text="AM" FontSize="24" FontWeight="Bold" VerticalAlignment="Bottom" Margin="8,0,0,32"/>
+    </Grid></Viewbox>
+    <TextBlock Name="UserText" Text="WELCOME BACK" FontSize="13" LetterSpacing="2" Foreground="#D6CE7A"/>
+    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0"><Button Name="RevealPasswordButton" Classes="primary" Content="UNLOCK SESSION  →" MinWidth="210" Click="RevealPassword_Click"/><Button Content="LOG OUT" MinWidth="150" Click="Logout_Click"/></StackPanel>
+    <Border Name="PasswordCard" Width="440" HorizontalAlignment="Left" Background="#E9070C0E" BorderBrush="{DynamicResource AccentA80}" BorderThickness="1" CornerRadius="16" Padding="18" IsVisible="False" Opacity="0"><StackPanel Spacing="12"><TextBlock Text="ENTER YOUR PASSWORD" FontSize="11" LetterSpacing="2"/><Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox Name="PasswordInput" PasswordChar="●" PlaceholderText="Password" Height="48" KeyDown="Password_KeyDown"/><Button Name="UnlockButton" Classes="primary" Grid.Column="1" Content="→" Click="Unlock_Click"/></Grid><TextBlock Name="StatusText" IsVisible="False" TextWrapping="Wrap" Foreground="#FFD4B8"/></StackPanel></Border>
+    <TextBlock Name="PowerStatusText" IsVisible="False" Foreground="#FFD4B8"/>
+   </StackPanel>
+   <StackPanel Grid.Column="2" Grid.Row="1" VerticalAlignment="Top" Spacing="16">
+    <TextBlock Text="YOUR SESSION" FontSize="12" FontWeight="Bold" LetterSpacing="2"/>
+    <Border Background="#C0101318" BorderBrush="{DynamicResource AccentA50}" BorderThickness="1" CornerRadius="16" Padding="20"><StackPanel Spacing="14"><Image Name="LockscreenProfileArtwork" IsVisible="False" Width="64" Height="64" Stretch="UniformToFill" HorizontalAlignment="Left"/><TextBlock Text="01 / READY TO RESUME" FontSize="10" LetterSpacing="1"/><TextBlock Name="WindowManagerText" Text="WM : Voltrix" FontSize="15"/><TextBlock Name="UptimeText" Text="UP : —" FontSize="11" Foreground="#D6D1A5"/></StackPanel></Border>
+    <Border Name="MediaCard" IsVisible="False" Background="#C0101318" BorderBrush="{DynamicResource AccentA50}" BorderThickness="1" CornerRadius="16" Padding="14"><StackPanel Spacing="10"><TextBlock Text="02 / NOW PLAYING" FontSize="10" LetterSpacing="1"/><Grid ColumnDefinitions="48,*" ColumnSpacing="10"><Border Width="48" Height="48" Background="#331A1A20" BorderBrush="{DynamicResource AccentA50}" BorderThickness="1" CornerRadius="10" ClipToBounds="True"><Grid><Image Name="MediaArtwork" IsVisible="False" Stretch="UniformToFill"/><TextBlock Name="MediaFallback" Text="♫" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></Border><StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3"><TextBlock Name="MediaTitle" Text="Nothing playing" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis"/><TextBlock Name="MediaArtist" Text="Start playback on this device" FontSize="10" Foreground="#D6D1A5" TextTrimming="CharacterEllipsis"/><TextBlock Name="MediaStatus" Text="MEDIA PLAYER IDLE" FontSize="8" Foreground="{DynamicResource AccentAFF}" TextTrimming="CharacterEllipsis"/></StackPanel></Grid><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8"><Button Name="MediaPrevious" Classes="media-control" ToolTip.Tip="Previous"><icons:SvgIcon Source="avares://VoltLck/Assets/media-controls/xoeris_previous.svg" Width="16.675" Height="16.675" Foreground="{DynamicResource AccentAFF}"/></Button><Button Name="MediaPlayPause" Classes="media-control primary" Background="#C0101318" ToolTip.Tip="Play or pause"><icons:SvgIcon Name="MediaPlayPauseIcon" Source="avares://VoltLck/Assets/media-controls/xoeris_play.svg" Width="17.5" Height="17.5" Foreground="{DynamicResource AccentAFF}"/></Button><Button Name="MediaNext" Classes="media-control" ToolTip.Tip="Next"><icons:SvgIcon Source="avares://VoltLck/Assets/media-controls/xoeris_next.svg" Width="16.675" Height="16.675" Foreground="{DynamicResource AccentAFF}"/></Button></StackPanel></StackPanel></Border>
+    <Border Background="#C0101318" BorderBrush="{DynamicResource AccentA50}" BorderThickness="1" CornerRadius="16" Padding="20"><StackPanel Spacing="12"><TextBlock Text="03 / POWER" FontSize="10" LetterSpacing="1"/><TextBlock Name="BatteryText" Text="BATT: —" FontSize="18"/></StackPanel></Border>
+   </StackPanel>
+   <StackPanel Grid.Column="1" Grid.Row="2" Orientation="Horizontal" Spacing="28"><TextBlock Text="PRIVATE" FontSize="9" TextDecorations="Underline"/><TextBlock Text="PERSONAL" FontSize="9" TextDecorations="Underline"/><TextBlock Text="VOLTRIX" FontSize="9" TextDecorations="Underline"/></StackPanel>
+   <TextBlock Grid.Column="2" Grid.Row="2" Text="YOUR WORKSPACE. YOUR WORLD." FontSize="9" Foreground="#C6C095" HorizontalAlignment="Right"/>
+  </Grid></Grid></Viewbox>
+  <StackPanel IsVisible="False"><TextBlock Name="WeatherCondition" />
+<TextBlock Name="WeatherTemperature" />
+<TextBlock Name="InitialText" />
+<TextBlock Name="CpuTempText" />
+<TextBlock Name="CpuUsageText" />
+<TextBlock Name="RamUsageText" />
+<TextBlock Name="DiskUsageText" />
+<TextBlock Name="NotificationCountText" /></StackPanel>
+  <Border Name="SplashScreen" Background="Black" ZIndex="100" IsVisible="False" Opacity="0"><Image Source="avares://VoltLck/Assets/voltrix-mark.png" Width="180" Height="180" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+ </Grid>
+</Window>

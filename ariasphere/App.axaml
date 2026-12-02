@@ -1,0 +1,276 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             xmlns:dt="using:Avalonia.Markup.Xaml.Templates"
+             x:Class="VoltAfx.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#FFC94A"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+  </Application.Styles>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#1F1F1F"/>
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#333333"/>
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#2D3139"/>
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#252830"/>
+      <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundPointerOver" Color="#2D3139"/>
+      <SolidColorBrush x:Key="MenuFlyoutSubItemBackgroundSubMenuOpened" Color="#2D3139"/>
+      <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#1F1F1F"/>
+      <SolidColorBrush x:Key="FlyoutBorderThemeBrush" Color="#333333"/>
+      <SolidColorBrush x:Key="ToolTipBackground" Color="#1F1F1F"/>
+      <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#333333"/>
+      <SolidColorBrush x:Key="ToolTipForeground" Color="#ECECEC"/>
+      <SolidColorBrush x:Key="IconHoverBackgroundBrush" Color="#2D3139"/>
+      <SolidColorBrush x:Key="IconPressedBackgroundBrush" Color="#252830"/>
+
+      <!-- VoltMsc custom window chrome -->
+      <ControlTheme x:Key="{x:Type chrome:WindowDrawnDecorations}" TargetType="chrome:WindowDrawnDecorations">
+        <Setter Property="DefaultTitleBarHeight" Value="32" />
+        <Setter Property="DefaultFrameThickness" Value="0" />
+        <Setter Property="DefaultShadowThickness" Value="0" />
+        <Setter Property="Template">
+          <dt:WindowDrawnDecorationsTemplate>
+            <chrome:WindowDrawnDecorationsContent>
+              <chrome:WindowDrawnDecorationsContent.Underlay>
+                <Panel x:Name="PART_UnderlayWrapper">
+                  <Border x:Name="PART_WindowBorder"
+                          Background="{DynamicResource SystemControlTransparentBrush}"
+                          BorderThickness="{TemplateBinding FrameThickness}"
+                          BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                          IsHitTestVisible="False" />
+                  <Panel x:Name="PART_TitleBar" VerticalAlignment="Top"
+                         Height="{TemplateBinding TitleBarHeight}"
+                         Background="{DynamicResource TitleBarBackgroundBrush}"
+                         IsVisible="{TemplateBinding HasTitleBar}"
+                         WindowDecorationProperties.ElementRole="TitleBar" />
+                </Panel>
+              </chrome:WindowDrawnDecorationsContent.Underlay>
+              <chrome:WindowDrawnDecorationsContent.Overlay>
+                <Panel x:Name="PART_OverlayWrapper">
+                  <StackPanel x:Name="PART_OverlayPanel"
+                              VerticalAlignment="Top"
+                              HorizontalAlignment="Right"
+                              Height="{TemplateBinding TitleBarHeight}"
+                              IsVisible="{TemplateBinding HasTitleBar}"
+                              Orientation="Horizontal"
+                              Spacing="2"
+                              TextElement.FontSize="10">
+                    <Button x:Name="PART_MinimizeButton" Height="{TemplateBinding TitleBarHeight}" VerticalAlignment="Stretch"
+                            Theme="{StaticResource FluentDrawnCaptionButton}"
+                            WindowDecorationProperties.ElementRole="MinimizeButton">
+                      <Viewbox Width="11" Margin="2">
+                        <Path Stretch="UniformToFill"
+                              Fill="{DynamicResource CaptionButtonForeground}"
+                              Data="M2048 1229v-205h-2048v205h2048z" />
+                      </Viewbox>
+                    </Button>
+                    <Button x:Name="PART_MaximizeButton" Height="{TemplateBinding TitleBarHeight}" VerticalAlignment="Stretch"
+                            Theme="{StaticResource FluentDrawnCaptionButton}"
+                            WindowDecorationProperties.ElementRole="MaximizeButton">
+                      <Viewbox Width="11" Margin="2">
+                        <Viewbox.RenderTransform>
+                          <RotateTransform Angle="-90" />
+                        </Viewbox.RenderTransform>
+                        <Path Stretch="UniformToFill"
+                              Fill="{DynamicResource CaptionButtonForeground}"
+                              Data="M2048 2048v-2048h-2048v2048h2048zM1843 1843h-1638v-1638h1638v1638z" />
+                      </Viewbox>
+                    </Button>
+                    <Button x:Name="PART_CloseButton" Height="{TemplateBinding TitleBarHeight}" VerticalAlignment="Stretch"
+                            Theme="{StaticResource FluentDrawnCaptionButton}"
+                            WindowDecorationProperties.ElementRole="CloseButton">
+                      <Viewbox Width="11" Margin="2">
+                        <Path Stretch="UniformToFill"
+                              Fill="{DynamicResource CaptionButtonForeground}"
+                              Data="M1169 1024l879 -879l-145 -145l-879 879l-879 -879l-145 145l879 879l-879 879l145 145l879 -879l879 879l145 -145z" />
+                      </Viewbox>
+                    </Button>
+                  </StackPanel>
+                </Panel>
+              </chrome:WindowDrawnDecorationsContent.Overlay>
+            </chrome:WindowDrawnDecorationsContent>
+          </dt:WindowDrawnDecorationsTemplate>
+        </Setter>
+      </ControlTheme>
+
+      <!-- VoltMsc Palette -->
+      <Color x:Key="BgMain">#1B1B1F</Color>
+      <Color x:Key="BgCard">#242428</Color>
+      <Color x:Key="BgPanelGlass">#D9121218</Color>
+      <Color x:Key="BgInnerCard">#E015151D</Color>
+      <Color x:Key="BgSelector">#E80D0D14</Color>
+      <Color x:Key="AccentGreen">#6DBE47</Color>
+      <Color x:Key="AccentYellow">#FFC94A</Color>
+      <Color x:Key="AccentYellowDark">#FFB020</Color>
+      <Color x:Key="TextPrimary">#F0F0F5</Color>
+      <Color x:Key="TextSecondary">#888899</Color>
+      <Color x:Key="TextMuted">#555568</Color>
+      <Color x:Key="Border">#2E2E38</Color>
+
+      <SolidColorBrush x:Key="BgMainBrush" Color="{StaticResource BgMain}"/>
+      <SolidColorBrush x:Key="BgCardBrush" Color="{StaticResource BgCard}"/>
+      <SolidColorBrush x:Key="BgPanelGlassBrush" Color="{StaticResource BgPanelGlass}"/>
+      <SolidColorBrush x:Key="BgInnerCardBrush" Color="{StaticResource BgInnerCard}"/>
+      <SolidColorBrush x:Key="BgSelectorBrush" Color="{StaticResource BgSelector}"/>
+      <SolidColorBrush x:Key="AccentGreenBrush" Color="{StaticResource AccentGreen}"/>
+      <SolidColorBrush x:Key="AccentYellowBrush" Color="{StaticResource AccentYellow}"/>
+      <SolidColorBrush x:Key="AccentYellowDarkBrush" Color="{StaticResource AccentYellowDark}"/>
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimary}"/>
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondary}"/>
+      <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMuted}"/>
+      <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource Border}"/>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <Style Selector="Button#PART_MinimizeButton:pointerover /template/ ContentPresenter, Button#PART_MaximizeButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource IconHoverBackgroundBrush}"/>
+    </Style>
+    <Style Selector="Button#PART_MinimizeButton:pressed /template/ ContentPresenter, Button#PART_MaximizeButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource IconPressedBackgroundBrush}"/>
+    </Style>
+    <Style Selector="Button#PART_CloseButton:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E81123"/>
+    </Style>
+    <Style Selector="Button#PART_CloseButton:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F1707A"/>
+    </Style>
+    <Style Selector="Button#PART_CloseButton:pointerover Path">
+      <Setter Property="Fill" Value="White"/>
+    </Style>
+    <Style Selector="Button#PART_FullScreenButton">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+
+    <!-- Titlebar & Icon buttons matching VoltMsc -->
+    <Style Selector="Button.iconButton">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltSubtextBrush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="7"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.iconButton:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+    </Style>
+    <Style Selector="Button.iconButton:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
+    </Style>
+
+    <Style Selector="Button.accentFlat">
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource AccentOnBrush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.accentFlat:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#FFD770"/>
+    </Style>
+
+    <Style Selector="Button.outlineBtn">
+      <Setter Property="Background" Value="{DynamicResource VoltSubtleBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.outlineBtn:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+
+    <!-- Selector ComboBoxes matching FxSound pill dropdowns in VoltMsc dark glass -->
+    <Style Selector="ComboBox.fxDropdown">
+      <Setter Property="Background" Value="{DynamicResource VoltCardBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Height" Value="42"/>
+      <Setter Property="Padding" Value="16,0,12,0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="ComboBox.fxDropdown:pointerover /template/ Border#Background">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
+    </Style>
+    <Style Selector="ComboBox.fxDropdownSmall">
+      <Setter Property="Background" Value="{DynamicResource VoltCardBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Padding" Value="10,0,8,0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <!-- Menus matching VoltMsc -->
+    <Style Selector="Menu">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="MenuItem">
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="Menu > MenuItem">
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="10,0"/>
+    </Style>
+    <Style Selector="MenuItem:selected">
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
+    </Style>
+    <Style Selector="ContextMenu, MenuFlyoutPresenter, FlyoutPresenter">
+      <Setter Property="Background" Value="{DynamicResource VoltPanelBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="ToolTip">
+      <Setter Property="Background" Value="{DynamicResource VoltPanelBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </Application.Styles>
+</Application>

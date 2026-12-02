@@ -1,0 +1,94 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Voltrix.Settings.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <!-- Draw menus, drop-downs and flyouts inside the window instead of as separate xdg_popup surfaces: the Voltrix
+         compositor's popup path (grab/positioning on framed windows) made them fail to appear. -->
+    <Style Selector="Popup">
+      <Setter Property="ShouldUseOverlayLayer" Value="True" />
+    </Style>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#FFC94A" />
+        <ColorPaletteResources x:Key="Light" Accent="#FFC94A" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <Style Selector="Button.nav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}" />
+    </Style>
+    <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA22}" />
+    </Style>
+    <Style Selector="Button.nav.active /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentOnBrush}" />
+    </Style>
+    <Style Selector="Button.nav.active:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentOnBrush}" />
+    </Style>
+    <Style Selector="Button.nav.active Path">
+      <Setter Property="Fill" Value="{DynamicResource AccentOnBrush}" />
+    </Style>
+
+    <Style Selector="Button.action">
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="{DynamicResource VoltSubtleBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="MinHeight" Value="34" />
+    </Style>
+    <Style Selector="Button.action:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA22}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA88}" />
+    </Style>
+    <Style Selector="Button.action.primary">
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentOnBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.action.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentOnBrush}" />
+    </Style>
+    <Style Selector="Button.action.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA33}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.action.selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA44}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.swatch">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="BorderBrush" Value="#44445A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource VoltCardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="20,16" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="MinWidth" Value="200" />
+    </Style>
+  </Application.Styles>
+</Application>

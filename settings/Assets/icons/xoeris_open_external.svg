@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+
+      .st1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <path class="st0" d="M112,52 H70 C59,52 52,59 52,70 V186 C52,197 59,204 70,204 H186 C197,204 204,197 204,186 V144"/>
+  <line class="st0" x1="120" y1="136" x2="204" y2="52"/>
+  <polyline class="st0" points="150,52 204,52 204,106"/>
+</svg>

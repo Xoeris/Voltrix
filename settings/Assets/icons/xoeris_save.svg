@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+
+      .st1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <path class="st0" d="M58,40 H172 L216,84 V198 C216,208 208,216 198,216 H58 C48,216 40,208 40,198 V58 C40,48 48,40 58,40 Z"/>
+  <path class="st0" d="M86,40 V82 H160 V40"/>
+  <circle class="st0" cx="128" cy="156" r="24"/>
+</svg>

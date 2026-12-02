@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xalme-cli"
+version = "0.1.0"
+description = "Xalme CLI - AI coding assistant for your terminal by Xoeris"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [
+    { name = "Xoeris" }
+]
+keywords = ["cli", "ai", "coding-assistant", "openrouter", "terminal"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development",
+]
+dependencies = [
+    "requests>=2.28.0",
+    "prompt_toolkit>=3.0.0",
+    "colorama>=0.4.6; platform_system == 'Windows'",
+]
+
+# NOTE on torch: it is intentionally NOT listed as a hard dependency here.
+# - On Termux, pip has no torch wheels; it must come from `pkg install python-torch`.
+# - On Windows/macOS/desktop Linux, it's a normal (large) pip install.
+# Because PEP 508 markers can't detect "this is Termux" (Termux reports as
+# regular Linux), we can't encode this split declaratively in this file.
+# The build-and-run scripts install torch via the right mechanism per
+# platform instead. If you're installing manually and are NOT on Termux,
+# run: pip install torch
+[project.optional-dependencies]
+local-engine = ["torch"]
+
+[project.urls]
+Homepage = "https://github.com/xalme/xalme-cli"
+Repository = "https://github.com/xalme/xalme-cli"
+
+[project.scripts]
+xalme = "xalme_cli.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["xalme_cli*"]
+
+[tool.setuptools.package-data]
+xalme_cli = ["*.xem", "models/*.xesc"]

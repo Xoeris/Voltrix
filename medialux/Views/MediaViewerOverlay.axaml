@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Medialux.Views.MediaViewerOverlay"
+             Background="#F20A0A0F"
+             Focusable="True">
+  <Grid RowDefinitions="52,*,48" ColumnDefinitions="*,Auto">
+    <!-- Top Bar -->
+    <Border Grid.Row="0" Grid.ColumnSpan="2" Background="#CC111116" BorderBrush="#26FFFFFF" BorderThickness="0,0,0,1" Padding="14,0">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <Button Classes="squareButton" Content="← Back" Click="Close_Click" ToolTip.Tip="Close Viewer (Esc)"/>
+          <StackPanel VerticalAlignment="Center" Margin="4,0,0,0">
+            <TextBlock x:Name="TitleText" Text="Photo" FontSize="14" FontWeight="Bold" Foreground="#F5F5FA" TextTrimming="CharacterEllipsis" MaxWidth="420"/>
+            <TextBlock x:Name="SubtitleText" Text="" FontSize="11.5" Foreground="#9A9AA8"/>
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button x:Name="FavBtn" Classes="squareButton" Content="♡ Favorite" Click="Fav_Click" ToolTip.Tip="Toggle Favorite (F)"/>
+          <Button x:Name="RotateBtn" Classes="squareButton" Content="↻ Rotate" Click="Rotate_Click" ToolTip.Tip="Rotate 90° (R)"/>
+          <Button x:Name="ZoomOutBtn" Classes="squareButton" Content="−" Width="32" Click="ZoomOut_Click" ToolTip.Tip="Zoom Out (-)"/>
+          <Button x:Name="ZoomResetBtn" Classes="squareButton" Content="100%" MinWidth="54" Click="ZoomReset_Click" ToolTip.Tip="Reset Zoom"/>
+          <Button x:Name="ZoomInBtn" Classes="squareButton" Content="+" Width="32" Click="ZoomIn_Click" ToolTip.Tip="Zoom In (+)"/>
+          <Button x:Name="SlideshowBtn" Classes="squareButton" Content="▶ Slideshow" Click="Slideshow_Click" ToolTip.Tip="Toggle Slideshow (Space)"/>
+          <Button Classes="squareButton" Content="Info" Click="ToggleInfo_Click" ToolTip.Tip="Toggle Details (I)"/>
+          <Button Classes="squareButton" Content="Folder" Click="RevealFolder_Click" ToolTip.Tip="Reveal in File Manager"/>
+          <Button Classes="squareButton accent" Content="Open" Click="OpenExternal_Click" ToolTip.Tip="Open in Default App"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Main Stage -->
+    <Grid Grid.Row="1" Grid.Column="0" ClipToBounds="True" Background="Transparent" PointerWheelChanged="Stage_PointerWheelChanged" DoubleTapped="Stage_DoubleTapped">
+      <!-- Image View -->
+      <ScrollViewer x:Name="ImageScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <Image x:Name="MainImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+      </ScrollViewer>
+
+      <!-- Video Controls Card Overlay (shown when viewing a video) -->
+      <Border x:Name="VideoOverlayCard" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="#D814141C" BorderBrush="#66FFC94A" BorderThickness="1" CornerRadius="16" Padding="24,20"
+              BoxShadow="0 10 32 0 #AA000000">
+        <StackPanel Spacing="14" HorizontalAlignment="Center">
+          <TextBlock x:Name="VideoTitleText" Text="Video" FontSize="16" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" MaxWidth="360" TextTrimming="CharacterEllipsis"/>
+          <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+            <TextBlock Text="Playback speed:" Foreground="#A6A6B6" FontSize="12" VerticalAlignment="Center"/>
+            <ComboBox x:Name="SpeedCombo" Width="92" SelectedIndex="3">
+              <ComboBoxItem Content="0.25x" Tag="0.25"/>
+              <ComboBoxItem Content="0.50x" Tag="0.5"/>
+              <ComboBoxItem Content="0.75x" Tag="0.75"/>
+              <ComboBoxItem Content="1.00x" Tag="1.0"/>
+              <ComboBoxItem Content="1.25x" Tag="1.25"/>
+              <ComboBoxItem Content="1.50x" Tag="1.5"/>
+              <ComboBoxItem Content="2.00x" Tag="2.0"/>
+            </ComboBox>
+          </StackPanel>
+          <Button Classes="squareButton accent" Content="▶  PLAY VIDEO" Height="38" Padding="22,0" FontWeight="Bold" Click="PlayVideo_Click" HorizontalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Prev / Next Navigation Buttons -->
+      <Button x:Name="PrevBtn" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="18,0"
+              Width="44" Height="44" CornerRadius="22" Background="#99111116" BorderBrush="#33FFFFFF" BorderThickness="1"
+              Foreground="White" FontSize="20" Content="‹" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              Cursor="Hand" Click="Prev_Click"/>
+      <Button x:Name="NextBtn" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="18,0"
+              Width="44" Height="44" CornerRadius="22" Background="#99111116" BorderBrush="#33FFFFFF" BorderThickness="1"
+              Foreground="White" FontSize="20" Content="›" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              Cursor="Hand" Click="Next_Click"/>
+    </Grid>
+
+    <!-- Details / Info Drawer -->
+    <Border x:Name="InfoDrawer" Grid.Row="1" Grid.Column="1" Width="290" IsVisible="False"
+            Background="#DD14141B" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Padding="18">
+      <StackPanel Spacing="12">
+        <TextBlock Text="MEDIA DETAILS" FontSize="11" FontWeight="Bold" Foreground="#FFC94A"/>
+        <StackPanel Spacing="3">
+          <TextBlock Text="File name" FontSize="11" Foreground="#888899"/>
+          <TextBlock x:Name="InfoName" FontSize="13" Foreground="White" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Spacing="3">
+          <TextBlock Text="Album / Folder" FontSize="11" Foreground="#888899"/>
+          <TextBlock x:Name="InfoAlbum" FontSize="13" Foreground="White" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Spacing="3">
+          <TextBlock Text="Type &amp; Dimensions" FontSize="11" Foreground="#888899"/>
+          <TextBlock x:Name="InfoType" FontSize="13" Foreground="White"/>
+        </StackPanel>
+        <StackPanel Spacing="3">
+          <TextBlock Text="File size" FontSize="11" Foreground="#888899"/>
+          <TextBlock x:Name="InfoSize" FontSize="13" Foreground="White"/>
+        </StackPanel>
+        <StackPanel Spacing="3">
+          <TextBlock Text="Date modified" FontSize="11" Foreground="#888899"/>
+          <TextBlock x:Name="InfoDate" FontSize="13" Foreground="White"/>
+        </StackPanel>
+        <StackPanel Spacing="3">
+          <TextBlock Text="Full path" FontSize="11" Foreground="#888899"/>
+          <TextBlock x:Name="InfoPath" FontSize="11.5" Foreground="#B0B0C0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- Bottom Counter Bar -->
+    <Border Grid.Row="2" Grid.ColumnSpan="2" Background="#CC111116" BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0" Padding="18,0">
+      <Grid ColumnDefinitions="*,Auto,*">
+        <TextBlock x:Name="CounterText" Grid.Column="0" Text="1 / 1" FontSize="12" Foreground="#A6A6B6" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" Text="← / → Navigate  ·  Scroll Zoom  ·  R Rotate  ·  F Favorite  ·  Esc Close"
+                   FontSize="11.5" Foreground="#6A6A7A" VerticalAlignment="Center"/>
+        <TextBlock x:Name="DimensionsFooter" Grid.Column="2" Text="" FontSize="12" Foreground="#A6A6B6"
+                   VerticalAlignment="Center" HorizontalAlignment="Right"/>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

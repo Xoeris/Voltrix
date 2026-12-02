@@ -1,0 +1,6 @@
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", TAG+="systemd", ENV{SYSTEMD_WANTS}+="voltrix-usb.service"
+ACTION=="add", SUBSYSTEM=="thunderbolt", TAG+="systemd", ENV{SYSTEMD_WANTS}+="voltrix-usb.service"
+ACTION=="add", SUBSYSTEM=="typec", TAG+="systemd", ENV{SYSTEMD_WANTS}+="voltrix-usb.service"
+ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_CDROM}!="1", ENV{DEVTYPE}=="partition|disk", ENV{ID_USB_DRIVER}=="?*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="voltrix-external-mount@%k.service"
+ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_CDROM}!="1", ENV{DEVTYPE}=="partition|disk", ENV{ID_BUS}=="usb|ieee1394|mmc", TAG+="systemd", ENV{SYSTEMD_WANTS}+="voltrix-external-mount@%k.service"
+ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_CDROM}!="1", ENV{DEVTYPE}=="partition|disk", SUBSYSTEMS=="thunderbolt", TAG+="systemd", ENV{SYSTEMD_WANTS}+="voltrix-external-mount@%k.service"

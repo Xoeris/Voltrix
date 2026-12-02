@@ -1,0 +1,3 @@
+[submodule "libraries/XIME"]
+	path = libraries/XIME
+	url = https://github.com/Xoeris/XIME.git

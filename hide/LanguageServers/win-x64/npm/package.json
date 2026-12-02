@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "bash-language-server": "^5.8.1",
+    "dockerfile-language-server-nodejs": "^0.15.0",
+    "pyright": "^1.1.414",
+    "typescript": "^6.0.3",
+    "typescript-language-server": "^6.0.0",
+    "vscode-langservers-extracted": "^4.10.0",
+    "yaml-language-server": "^1.24.0"
+  }
+}

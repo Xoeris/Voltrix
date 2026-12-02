@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+
+      .st1 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <rect class="st0" x="26" y="70" width="204" height="116" rx="18"/>
+  <rect class="st1" x="54" y="98" width="16" height="16" rx="3"/>
+  <rect class="st1" x="86" y="98" width="16" height="16" rx="3"/>
+  <rect class="st1" x="118" y="98" width="16" height="16" rx="3"/>
+  <rect class="st1" x="150" y="98" width="16" height="16" rx="3"/>
+  <rect class="st1" x="182" y="98" width="16" height="16" rx="3"/>
+  <rect class="st1" x="54" y="126" width="16" height="16" rx="3"/>
+  <rect class="st1" x="86" y="126" width="16" height="16" rx="3"/>
+  <rect class="st1" x="118" y="126" width="16" height="16" rx="3"/>
+  <rect class="st1" x="150" y="126" width="16" height="16" rx="3"/>
+  <rect class="st1" x="182" y="126" width="16" height="16" rx="3"/>
+  <line class="st0" x1="90" y1="160" x2="166" y2="160"/>
+</svg>

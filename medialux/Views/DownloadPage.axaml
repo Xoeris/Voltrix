@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Medialux"
+             x:Class="Medialux.Views.DownloadPage"
+             Background="Transparent">
+  <Grid Margin="30,24,30,24" RowDefinitions="Auto,Auto,Auto,Auto,*">
+    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+      <TextBlock Text="Download" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="34" FontWeight="Bold"/>
+      <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/>
+      <TextBlock Text="{Binding EngineStatus}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" Margin="0,2,0,0"/>
+    </StackPanel>
+
+    <!-- Search / URL bar -->
+    <Grid Grid.Row="1" Margin="0,0,0,12" ColumnDefinitions="*,Auto,Auto" MaxWidth="920" HorizontalAlignment="Left">
+      <TextBox Name="QueryBox" Grid.Column="0" Classes="mInput" Height="40" FontSize="14" Text="{Binding SearchQuery}" PlaceholderText="Paste a Video / Playlist / Image URL, or search videos"/>
+      <Button Grid.Column="1" Classes="pillYellow" Margin="10,0,0,0" Height="40" Padding="22,0" Content="Search" Command="{Binding SearchCommand}"/>
+      <Button Grid.Column="2" Classes="pillOutline" Margin="8,0,0,0" Height="40" Padding="16,0" Content="Install yt-dlp" Command="{Binding InstallYtDlpCommand}" IsEnabled="{Binding !IsInstallingYtDlp}"/>
+    </Grid>
+
+    <!-- Filter Chips + Options + Retry All + Download All + Count -->
+    <DockPanel Grid.Row="2" Margin="0,0,0,12">
+      <TextBlock DockPanel.Dock="Right" Text="{Binding TaskCountText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"/>
+      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Name="ChipAll" Classes="pillYellow" Padding="14,6" Margin="0,0,8,6" Content="All"/>
+        <Button Name="ChipDownloading" Classes="pillOutline" Padding="14,6" Margin="0,0,8,6" Content="Downloading"/>
+        <Button Name="ChipFinished" Classes="pillOutline" Padding="14,6" Margin="0,0,8,6" Content="Finished"/>
+        <Button Name="ChipFailed" Classes="pillOutline" Padding="14,6" Margin="0,0,8,6" Content="Failed"/>
+        <Button Name="ChipCanceled" Classes="pillOutline" Padding="14,6" Margin="0,0,16,6" Content="Canceled"/>
+
+        <Button Classes="pillYellow" Padding="16,6" Margin="0,0,8,6" Content="Options" Command="{Binding ToggleOptionsCommand}"/>
+        <Button Classes="pillYellow" Padding="16,6" Margin="0,0,8,6" Content="{Binding RetryAllText}" Command="{Binding RetryAllFailedOrCanceledCommand}" IsVisible="{Binding HasRetryable}"/>
+        <Button Classes="pillYellow" Padding="16,6" Margin="0,0,8,6" Content="Download All" Command="{Binding DownloadAllResultsCommand}" IsVisible="{Binding HasMultipleResults}"/>
+      </WrapPanel>
+    </DockPanel>
+
+    <!-- Collapsible Persistent Options Card (Video & Image ONLY — NO Audio-only options) -->
+    <Border Grid.Row="3" Margin="0,0,0,14" Padding="16,12" CornerRadius="12" Background="{DynamicResource BgCardBrush}" HorizontalAlignment="Left" MaxWidth="960" IsVisible="{Binding IsOptionsOpen}">
+      <WrapPanel Orientation="Horizontal">
+        <StackPanel Margin="0,0,14,8" Spacing="3">
+          <TextBlock Text="Video format" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+          <ComboBox Name="VideoFormatBox" Width="130" SelectedIndex="{Binding SelectedVideoFormatIndex}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,14,8" Spacing="3">
+          <TextBlock Text="Video quality" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+          <ComboBox Name="VideoQualityBox" Width="140" SelectedIndex="{Binding SelectedVideoQualityIndex}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,14,8" Spacing="3">
+          <TextBlock Text="Video codec" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+          <ComboBox Name="VideoCodecBox" Width="135" SelectedIndex="{Binding SelectedVideoCodecIndex}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,14,8" Spacing="3">
+          <TextBlock Text="Image format" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+          <ComboBox Name="ImageFormatBox" Width="120" SelectedIndex="{Binding SelectedImageFormatIndex}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,14,8" Spacing="3">
+          <TextBlock Text="Video folder" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+          <TextBox Classes="mInput" Height="32" Width="280" Text="{Binding VideoOutputDirectory}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,0,8" Spacing="3">
+          <TextBlock Text="Image folder" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+          <TextBox Classes="mInput" Height="32" Width="280" Text="{Binding ImageOutputDirectory}"/>
+        </StackPanel>
+        <WrapPanel Orientation="Horizontal" Width="920">
+          <CheckBox Content="Embed thumbnail" IsChecked="{Binding EmbedThumbnail}" Margin="0,0,16,0"/>
+          <CheckBox Content="Save thumbnail .jpg" IsChecked="{Binding SaveThumbnail}" Margin="0,0,16,0"/>
+          <CheckBox Content="Embed metadata" IsChecked="{Binding EmbedMetadata}" Margin="0,0,16,0"/>
+          <CheckBox Content="Embed subtitles" IsChecked="{Binding EmbedSubtitles}" Margin="0,0,16,0"/>
+          <CheckBox Content="Save subtitle file" IsChecked="{Binding SaveSubtitles}" Margin="0,0,16,0"/>
+          <CheckBox Content="aria2c" IsChecked="{Binding UseAria2c}" Margin="0,0,16,0"/>
+          <CheckBox Content="Download playlist" IsChecked="{Binding DownloadPlaylist}" Margin="0,0,16,0"/>
+          <CheckBox Content="Add to gallery" IsChecked="{Binding AutoAddToGallery}" Margin="0,0,16,0"/>
+        </WrapPanel>
+      </WrapPanel>
+    </Border>
+
+    <!-- Main Content: All tab shows Search/Playlist Results + Tasks; Status tabs show ONLY matching Tasks -->
+    <Grid Grid.Row="4" ColumnDefinitions="*,16,390">
+      <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding ShowSearchPanel}">
+        <ItemsControl Name="Results" ItemsSource="{Binding SearchResults}"/>
+      </ScrollViewer>
+
+      <Grid Name="TasksPane" Grid.Column="2" RowDefinitions="Auto,*">
+        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+          <TextBlock Text="{Binding TasksHeaderText}" FontWeight="Bold" FontSize="15" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Classes="pillOutline" Padding="10,2" Content="Clear" Command="{Binding ClearFinishedCommand}"/>
+        </Grid>
+        <Grid Grid.Row="1">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl Name="Queue" ItemsSource="{Binding FilteredQueue}"/>
+          </ScrollViewer>
+          <TextBlock Text="{Binding EmptyTasksMessage}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasNoVisibleTasks}"/>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

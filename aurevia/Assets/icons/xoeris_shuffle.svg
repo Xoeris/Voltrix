@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+    </style>
+  </defs>
+  <path class="st0" d="M32,76h36c30,0,48,20,62,52s32,52,62,52h32"/>
+  <path class="st0" d="M32,180h36c14,0,26-4,36-14"/>
+  <path class="st0" d="M152,90c10-10,22-14,40-14h32"/>
+  <polyline class="st0" points="200 52 224 76 200 100"/>
+  <polyline class="st0" points="200 156 224 180 200 204"/>
+</svg>

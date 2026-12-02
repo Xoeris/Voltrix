@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Validate Voltrix's direct PAM session prerequisites without modifying config."""
+import os
+import pwd
+import sys
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] != "direct":
+        raise SystemExit("Usage: voltrix-service-prepare direct")
+    username = os.environ.get("VOLTRIX_SESSION_USER")
+    if not username:
+        raise SystemExit("VOLTRIX_SESSION_USER is missing from the service unit.")
+    try:
+        user = pwd.getpwnam(username)
+    except KeyError:
+        raise SystemExit(f"Session user does not exist: {username}")
+    if user.pw_uid == 0:
+        raise SystemExit("Voltrix direct session must not run as root.")
+    if os.getuid() != user.pw_uid:
+        raise SystemExit(f"Service is running as uid {os.getuid()}, not the configured session user {username}.")
+    required = (
+        "/usr/local/bin/voltrix-compositor",
+        "/usr/lib/voltrix/VoltDsk",
+        "/usr/lib/voltrix/VoltLck",
+        "/usr/lib/voltrix-session/VoltMgr",
+        "/usr/local/bin/voltrix-session-start",
+    )
+    missing = [path for path in required if not os.access(path, os.X_OK)]
+    if missing:
+        raise SystemExit("Missing direct-session executable(s): " + ", ".join(missing) + ". Run Install.sh first.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,79 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Voltrix.Launcher.MainWindow"
+        Title="Voltrix Launcher"
+        Width="900" Height="680" MinWidth="620" MinHeight="520"
+        Background="#111116" Foreground="#F3F0F7"
+        WindowStartupLocation="CenterScreen"
+        KeyDown="Window_KeyDown" xmlns:shared="using:Voltrix.Shared">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="34,30,34,24">
+    <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,22">
+      <StackPanel Orientation="Horizontal" Spacing="13" VerticalAlignment="Center">
+        <Border Width="58" Height="58" CornerRadius="16" Background="#39354C">
+          <Image Source="avares://Voltrix.Launcher/Assets/voltrix-mark.png" Width="46" Height="46" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <shared:MarqueeTextBlock Text="APPLICATION LAUNCHER" FontSize="9" LetterSpacing="1.4" Foreground="#8E8B99" />
+        </StackPanel>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <shared:MarqueeTextBlock Name="DateText" Text="" FontSize="12" Foreground="#A7A3B2" VerticalAlignment="Center" />
+        <Border Background="#24232B" CornerRadius="12" Padding="11,7">
+          <shared:MarqueeTextBlock Name="ClockText" Text="--:--" FontSize="13" FontWeight="SemiBold" Foreground="#E4E0F3" />
+        </Border>
+      </StackPanel>
+    </Grid>
+
+    <StackPanel Grid.Row="1" Margin="2,0,0,17" Spacing="4">
+      <shared:MarqueeTextBlock Text="Find your next app" FontSize="27" FontWeight="SemiBold" />
+      <shared:MarqueeTextBlock Text="Search installed apps and launch with Enter" FontSize="13" Foreground="#9B98A6" />
+    </StackPanel>
+
+    <Border Grid.Row="2" Background="#232229" BorderBrush="#393741" BorderThickness="1" CornerRadius="20" Padding="16,0" Margin="0,0,0,17">
+      <Grid ColumnDefinitions="Auto,*,Auto" Height="58">
+        <shared:MarqueeTextBlock Text="⌕" FontSize="27" Foreground="#D0CBF3" VerticalAlignment="Center" Margin="0,0,13,4" />
+        <TextBox Grid.Column="1" Name="SearchBox" PlaceholderText="Search applications…" Background="Transparent" BorderThickness="0" FontSize="15" VerticalContentAlignment="Center" TextChanged="Search_Changed" />
+        <Border Grid.Column="2" Background="#35323F" CornerRadius="8" Padding="7,3" VerticalAlignment="Center" Margin="12,0,0,0">
+          <shared:MarqueeTextBlock Text="ESC" FontSize="10" Foreground="#BAB6C8" />
+        </Border>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="3" RowDefinitions="Auto,*">
+      <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,10">
+        <shared:MarqueeTextBlock Name="SectionTitle" Text="Suggested" FontSize="14" FontWeight="SemiBold" Foreground="#D4D0DF" />
+        <shared:MarqueeTextBlock Name="AppCount" Grid.Column="1" Text="" FontSize="11" Foreground="#85818F" VerticalAlignment="Center" />
+      </Grid>
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ItemsControl Name="AppsList">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Spacing="7" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="app-result" Margin="0,0,0,1" Click="App_Click" Tag="{Binding Exec}">
+                <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                  <Border Width="42" Height="42" CornerRadius="14" Background="#39354A">
+                    <shared:MarqueeTextBlock Text="{Binding Glyph}" FontSize="20" Foreground="#D3CEFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="13,0,0,0" Spacing="3">
+                    <shared:MarqueeTextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <shared:MarqueeTextBlock Text="{Binding CategoryLabel}" FontSize="11" Foreground="#A19DAA" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <Border Grid.Column="2" Background="#302E38" CornerRadius="9" Padding="9,5" VerticalAlignment="Center">
+                    <shared:MarqueeTextBlock Text="↵" FontSize="15" Foreground="#BBB5D5" />
+                  </Border>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="2,16,2,0">
+      <shared:MarqueeTextBlock Name="SystemInfo" Text="ARCH LINUX  ·  Loading system…" FontSize="10" Foreground="#85818F" LetterSpacing="1" VerticalAlignment="Center" />
+      <shared:MarqueeTextBlock Grid.Column="1" Text="Voltrix  /  LAUNCHER" FontSize="10" Foreground="#777380" LetterSpacing="1.2" VerticalAlignment="Center" />
+    </Grid>
+  </Grid>
+</Window>

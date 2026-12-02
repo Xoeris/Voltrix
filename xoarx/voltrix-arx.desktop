@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=XoArx
+Comment=Open, create and extract archives
+Exec=/usr/lib/voltrix/arx/VoltArx %F
+Icon=voltrix-arx
+Terminal=false
+MimeType=application/x-xoarx;application/zip;application/x-7z-compressed;application/x-tar;application/x-compressed-tar;
+Categories=Utility;Archiving;Compression;
+StartupWMClass=VoltArx
+Keywords=arx;xoarx;zip;archive;rar;7z;tar;extract;compress;

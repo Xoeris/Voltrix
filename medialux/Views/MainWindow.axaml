@@ -1,0 +1,307 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Medialux"
+        xmlns:views="using:Medialux.Views"
+        xmlns:core="using:Medialux.Core"
+        x:Class="Medialux.Views.MainWindow"
+        Title="Medialux"
+        Icon="avares://Medialux/Assets/logo.ico"
+        Background="{DynamicResource BgMainBrush}"
+        Width="1280" Height="760" MinWidth="960" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="Full"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="40">
+
+  <Window.Styles>
+    <!-- Active nav item: yellow left accent + tinted background (same as Horizone Engine Hub / Musify) -->
+    <Style Selector="Button.navButtonActive">
+      <Setter Property="Background" Value="{DynamicResource AccentA26}"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Margin" Value="0,2"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" CornerRadius="10" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                  BorderThickness="2,0,0,0" BorderBrush="{DynamicResource AccentBrush}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.navButtonActive:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource AccentA33}"/>
+    </Style>
+
+    <Style Selector="Menu">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="MenuItem">
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="MenuItem:selected">
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
+    </Style>
+    <Style Selector="MenuItem /template/ Border#PopupBorder">
+      <Setter Property="Background" Value="{DynamicResource VoltPanelBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}"/>
+    </Style>
+
+    <!-- Sidebar icons follow the button's foreground (hover / active colours) -->
+    <Style Selector="Button.navButton Path.navIcon">
+      <Setter Property="Fill" Value="{Binding $parent[Button].Foreground}"/>
+    </Style>
+    <Style Selector="Button.navButton PathIcon.navIcon">
+      <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+    </Style>
+
+    <Style Selector="Button.popupItem">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.popupItem:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.popupItem:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource VoltTextBrush}"/>
+    </Style>
+
+    <!-- Accent flat yellow button for Upgrade Plan / Sign In -->
+    <Style Selector="Button.accentFlat">
+      <Setter Property="Background" Value="#FFC94A"/>
+      <Setter Property="BorderBrush" Value="#FFC94A"/>
+      <Setter Property="Foreground" Value="#1E1E1E"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.accentFlat:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="#FFD770"/>
+    </Style>
+    <Style Selector="Button.accentFlat:pressed /template/ Border#Bd">
+      <Setter Property="Background" Value="#E6B23F"/>
+    </Style>
+  </Window.Styles>
+
+  <Border Name="WindowOutlineBorder" Background="{DynamicResource BgMainBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0">
+  <Grid Name="RootGrid">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="40"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="34"/>
+    </Grid.RowDefinitions>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- TOP MENU BAR -->
+    <Border Grid.Row="0" Grid.ColumnSpan="2" Background="{DynamicResource BgSidebarBrush}" ZIndex="10" Name="TopBar">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel x:Name="TitleBarLogoStack" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+          <TextBlock Text="MEDIALUX" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="Black" VerticalAlignment="Center" Margin="12,0,8,0" IsHitTestVisible="False"/>
+
+          <Grid>
+            <Menu Name="TopMenu" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center">
+              <MenuItem Header="_File">
+                <MenuItem Header="Add Media Folder..." Click="AddFolder_Click"/>
+                <MenuItem Header="Scan Media Library" Click="ScanLibrary_Click"/>
+                <MenuItem Header="Refresh" InputGesture="F5" Click="Refresh_Click"/>
+                <MenuItem Header="Exit" InputGesture="Ctrl+Shift+Q" Click="CloseButton_Click"/>
+              </MenuItem>
+              <MenuItem Header="_Media">
+                <MenuItem Header="Start Slideshow" Click="MenuSlideshow_Click"/>
+                <MenuItem Header="Larger Thumbnails" Click="MenuTileLarger_Click"/>
+                <MenuItem Header="Smaller Thumbnails" Click="MenuTileSmaller_Click"/>
+              </MenuItem>
+              <MenuItem Header="_View">
+                <MenuItem Header="Photos" Click="NavButton_Click" Tag="Photos"/>
+                <MenuItem Header="Collections" Click="NavButton_Click" Tag="Collections"/>
+                <MenuItem Header="Videos" Click="NavButton_Click" Tag="Videos"/>
+                <MenuItem Header="Download" Click="NavButton_Click" Tag="Download"/>
+                <MenuItem Header="Search" Click="NavButton_Click" Tag="Search"/>
+                <MenuItem Header="Languages" Click="NavButton_Click" Tag="Languages"/>
+                <MenuItem Header="Settings" Click="NavButton_Click" Tag="Settings"/>
+              </MenuItem>
+            </Menu>
+            <TextBlock Name="SettingsHeaderLabel" Text="Settings" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="6,0,0,0"
+                       IsVisible="False" Opacity="0"/>
+          </Grid>
+        </StackPanel>
+
+        <Border Grid.Column="1" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar"/>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
+          <Button x:Name="ThemeToggleBtn" Classes="navButton" Width="28" Height="28" Padding="0" Margin="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+            <PathIcon Name="ThemeToggleIcon" Width="14" Height="14" />
+          </Button>
+          <Button x:Name="SettingsBtn" Classes="navButton" Width="28" Height="28" Padding="0" Margin="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Settings (Ctrl+,)">
+            <local:SvgIcon Source="avares://Medialux/resources/svg/xoeris_settings.svg" Width="14" Height="14"/>
+          </Button>
+
+          <!-- Room for the native caption buttons -->
+          <Border x:Name="CaptionButtonsSpace" Width="142" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- ANIMATED BLOB LAYER -->
+    <Canvas Name="BlobCanvas" Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="2" Background="{DynamicResource BgMainBrush}" IsHitTestVisible="False" ClipToBounds="True">
+      <Ellipse Name="Blob1" Width="500" Height="500" Canvas.Left="-120" Canvas.Top="-160">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#CCFFC94A" Offset="0"/><GradientStop Color="#00FFC94A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="Blob2" Width="560" Height="560" Canvas.Left="640" Canvas.Top="120">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#AA3B82F6" Offset="0"/><GradientStop Color="#003B82F6" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="Blob3" Width="420" Height="420" Canvas.Left="-60" Canvas.Top="360">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#88FFB020" Offset="0"/><GradientStop Color="#00FFB020" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="Blob4" Width="440" Height="440" Canvas.Left="820" Canvas.Top="-130">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#776366D4" Offset="0"/><GradientStop Color="#006366D4" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="Blob5" Width="320" Height="320" Canvas.Left="160" Canvas.Top="180">
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#55FFC94A" Offset="0"/><GradientStop Color="#00FFC94A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      </Ellipse>
+    </Canvas>
+
+    <!-- SIDEBAR -->
+    <Border Name="SidebarPanel" Grid.Row="1" Grid.Column="0" Background="{DynamicResource BgSidebarBrush}">
+      <DockPanel LastChildFill="True">
+        <StackPanel VerticalAlignment="Top">
+          <!-- Hamburger -->
+          <StackPanel Margin="10,12,10,0">
+            <Button Classes="navButton" Click="SidebarToggle_Click" ToolTip.Tip="Toggle Sidebar" Padding="10,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Viewbox Width="17" Height="17">
+                  <Canvas Width="24" Height="24">
+                    <Path Classes="navIcon" Data="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/>
+                  </Canvas>
+                </Viewbox>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <TextBlock Name="TxtHeaderMain" Text="G A L L E R Y" Foreground="{DynamicResource VoltMutedBrush}" FontSize="9" FontWeight="Bold" Margin="22,16,0,6"/>
+          <StackPanel Margin="10,0">
+            <Button Name="NavPhotos" Classes="navButton" Click="NavButton_Click" Tag="Photos" ToolTip.Tip="Photos" Padding="10,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <PathIcon Classes="navIcon" Width="17" Height="17" Data="M21,19V5C21,3.89 20.1,3 19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19M8.5,13.5L11,16.5L14.5,12L19,18H5L8.5,13.5Z"/>
+                <TextBlock Name="TxtPhotos" Text="Photos" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button Name="NavCollections" Classes="navButton" Click="NavButton_Click" Tag="Collections" ToolTip.Tip="Collections" Padding="10,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <PathIcon Classes="navIcon" Width="17" Height="17" Data="M22,16V4A2,2 0 0,0 20,2H8A2,2 0 0,0 6,4V16A2,2 0 0,0 8,18H20A2,2 0 0,0 22,16M11,12L13.03,14.71L16,11L20,16H8M2,6V20A2,2 0 0,0 4,22H18V20H4V6"/>
+                <TextBlock Name="TxtCollections" Text="Collections" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button Name="NavVideos" Classes="navButton" Click="NavButton_Click" Tag="Videos" ToolTip.Tip="Videos" Padding="10,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <PathIcon Classes="navIcon" Width="17" Height="17" Data="M17,10.5V7A1,1 0 0,0 16,6H4A1,1 0 0,0 3,7V17A1,1 0 0,0 4,18H16A1,1 0 0,0 17,17V13.5L21,17.5V6.5L17,10.5Z"/>
+                <TextBlock Name="TxtVideos" Text="Videos" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button Name="NavDownload" Classes="navButton" Click="NavButton_Click" Tag="Download" ToolTip.Tip="Download" Padding="10,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <PathIcon Classes="navIcon" Width="17" Height="17" Data="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/>
+                <TextBlock Name="TxtDownload" Text="Download" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button Name="NavSearch" Classes="navButton" Click="NavButton_Click" Tag="Search" ToolTip.Tip="Search" Padding="10,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <local:SvgIcon Source="avares://Medialux/resources/svg/xoeris_search.svg" Width="17" Height="17"/>
+                <TextBlock Name="TxtSearch" Text="Search" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button Name="NavLanguages" Classes="navButton" Click="NavButton_Click" Tag="Languages" ToolTip.Tip="Languages" Padding="10,10">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <local:SvgIcon Source="avares://Medialux/resources/svg/xoeris_globe.svg" Width="17" Height="17"/>
+                <TextBlock Name="TxtLanguages" Text="Languages" FontSize="13.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- MAIN CONTENT -->
+    <Border Name="MainPageBorder" Grid.Row="1" Grid.Column="1" BorderThickness="1,1,0,0" Background="{DynamicResource BgMainBrush}">
+      <Border.BorderBrush>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Color="#FFC94A" Offset="0.0"/>
+          <GradientStop Color="#FFB020" Offset="0.05"/>
+          <GradientStop Color="#3A3A4A" Offset="0.35"/>
+          <GradientStop Color="#1E1E2A" Offset="0.6"/>
+          <GradientStop Color="#1E1E2A" Offset="1.0"/>
+        </LinearGradientBrush>
+      </Border.BorderBrush>
+      <Grid>
+        <views:PhotosPage      Name="PagePhotos"/>
+        <views:CollectionsPage Name="PageCollections" IsVisible="False"/>
+        <views:VideosPage      Name="PageVideos"      IsVisible="False"/>
+        <views:DownloadPage    Name="PageDownload"    IsVisible="False"/>
+        <views:MediaSearchPage Name="PageSearch"      IsVisible="False"/>
+        <views:LanguagesPage   Name="PageLanguages"   IsVisible="False"/>
+      </Grid>
+    </Border>
+
+    <!-- Morphing Settings Shell Screen -->
+    <Grid Name="SettingsShellHost" Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="2" RowDefinitions="Auto,*"
+          IsVisible="False" Opacity="0" Background="{DynamicResource BgMainBrush}" ZIndex="30">
+      <Border Grid.Row="0" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+        <Button Name="ShellBackBtn" Classes="navButton" Padding="10,4" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <TextBlock Text="&#x2190;" FontSize="14" VerticalAlignment="Center"/>
+            <TextBlock Text="Back to Medialux" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Border>
+      <views:SettingsPage Name="PageSettings" Grid.Row="1"/>
+    </Grid>
+
+    <!-- BOTTOM GALLERY STATUS BAR -->
+    <Border Name="StatusBar" Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,1,0,0" Padding="16,0">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="StatusSummaryText" Grid.Column="0" Text="Medialux · Ready" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="Tile size" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+          <Button Classes="iconButton" Width="22" Height="22" Padding="0" Content="−" FontSize="12" Click="MenuTileSmaller_Click" ToolTip.Tip="Smaller tiles"/>
+          <TextBlock x:Name="TileSizeLabel" Text="180px" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" MinWidth="36" TextAlignment="Center"/>
+          <Button Classes="iconButton" Width="22" Height="22" Padding="0" Content="+" FontSize="12" Click="MenuTileLarger_Click" ToolTip.Tip="Larger tiles"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- LIGHTBOX MEDIA VIEWER OVERLAY -->
+    <views:MediaViewerOverlay Name="MediaViewer" Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="2" IsVisible="False" ZIndex="25"/>
+  </Grid>
+  </Border>
+</Window>

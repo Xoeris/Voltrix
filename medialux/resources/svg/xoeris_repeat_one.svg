@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #000;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+    </style>
+  </defs>
+  <path class="st0" d="M48,132v-20c0-22,18-40,40-40h124"/>
+  <polyline class="st0" points="184 44 212 72 184 100"/>
+  <path class="st0" d="M208,124v20c0,22-18,40-40,40H44"/>
+  <polyline class="st0" points="72 212 44 184 72 156"/>
+  <polyline class="st0" points="118 116 130 108 130 150"/>
+</svg>

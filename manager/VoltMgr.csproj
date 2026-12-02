@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <EnableAvaloniaXamlCompilation>true</EnableAvaloniaXamlCompilation>
+    <AssemblyName>VoltMgr</AssemblyName>
+    <RootNamespace>VoltMgr</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../shared/MarqueeTextBlock.cs" Link="Shared/MarqueeTextBlock.cs" />
+    <Compile Include="../shared/AccentTheme.cs" Link="Shared/AccentTheme.cs" />
+    <Compile Include="../shared/VoltrixCursorTheme.cs" Link="Shared/VoltrixCursorTheme.cs" />
+    <Compile Include="../shared/SystemTime.cs" Link="Shared/SystemTime.cs" />
+    <Compile Include="../shared/ProfileArtworkPlayer.cs" Link="Shared/ProfileArtworkPlayer.cs" />
+    <Compile Include="../shared/MediaPlaybackCardController.cs" Link="Shared/MediaPlaybackCardController.cs" />
+    <Compile Include="../launcher/SvgIcon.cs" Link="Shared/SvgIcon.cs" />
+    <Compile Include="../locker/PamPasswordAuthenticator.cs" Link="Shared/PamPasswordAuthenticator.cs" />
+    <AvaloniaResource Include="Assets/**" />
+    <AvaloniaResource Include="../launcher/Assets/media-controls/*.svg" Link="Assets/media-controls/%(Filename)%(Extension)" />
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,114 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ide="using:Filewave.Views.IDE"
+        x:Class="Filewave.MainWindow"
+        Title="Explorer" Width="1000" Height="680" MinWidth="760" MinHeight="500"
+        Background="{DynamicResource T_141418}" Foreground="{DynamicResource T_CCCCCC}"
+        WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="37.5"
+        WindowDecorations="Full" xmlns:shared="using:Voltrix.Shared">
+   <Border Name="WindowOutlineBorder" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="1" Background="{DynamicResource T_141418}">
+    <Grid Name="RootGrid" RowDefinitions="37.5,*,22">
+      <!-- IDEWindow-style title row: brand, menus, title and caption controls. -->
+      <ide:TitleBarView Name="TitleBarPart" Grid.Row="0" />
+
+      <!-- IDEWindow MainContentGrid shell, with Explorer's file browser in the workspace column. -->
+      <Grid Name="MainContentGrid" Grid.Row="1" ColumnDefinitions="32,260,4,*,4,0,32">
+        <Border Grid.Column="0" Background="{DynamicResource T_181818}" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="0,0,1,0">
+          <StackPanel Margin="0,8" Spacing="5">
+            <Button Classes="activity" Content="▤" ToolTip.Tip="Explorer" />
+            <Button Classes="activity" Content="⌕" ToolTip.Tip="Search" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Background="{DynamicResource T_181818}" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="0,0,1,0" Padding="9,12">
+          <Grid RowDefinitions="Auto,Auto,*">
+            <shared:MarqueeTextBlock Text="EXPLORER" Foreground="{DynamicResource T_9E9EA8}" FontSize="10" FontWeight="Bold" LetterSpacing="1.1" Margin="9,2,0,10" />
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="5" Margin="0,0,0,12">
+              <Button Classes="inactive" Content="←" Click="Back_Click" ToolTip.Tip="Back" />
+              <Button Classes="inactive" Content="→" Click="Forward_Click" ToolTip.Tip="Forward" />
+              <Button Classes="inactive" Content="↑" Click="Up_Click" ToolTip.Tip="Parent folder" />
+            </StackPanel>
+            <StackPanel Grid.Row="2" Spacing="2">
+              <shared:MarqueeTextBlock Text="PLACES" Foreground="{DynamicResource T_77777F}" FontSize="10" LetterSpacing="1.1" Margin="9,2,0,6" />
+              <Button Classes="place-button" Tag="Home" Click="Place_Click"><StackPanel Orientation="Horizontal" Spacing="10"><shared:MarqueeTextBlock Text="⌂" Foreground="{DynamicResource AccentYellowBrush}"/><shared:MarqueeTextBlock Text="Home"/></StackPanel></Button>
+              <Button Classes="place-button" Tag="Desktop" Click="Place_Click"><StackPanel Orientation="Horizontal" Spacing="10"><shared:MarqueeTextBlock Text="▣" Foreground="{DynamicResource AccentYellowBrush}"/><shared:MarqueeTextBlock Text="Desktop"/></StackPanel></Button>
+              <Button Classes="place-button" Tag="Documents" Click="Place_Click"><StackPanel Orientation="Horizontal" Spacing="10"><shared:MarqueeTextBlock Text="▰" Foreground="{DynamicResource AccentYellowBrush}"/><shared:MarqueeTextBlock Text="Documents"/></StackPanel></Button>
+              <Button Classes="place-button" Tag="Downloads" Click="Place_Click"><StackPanel Orientation="Horizontal" Spacing="10"><shared:MarqueeTextBlock Text="⇩" Foreground="{DynamicResource AccentYellowBrush}"/><shared:MarqueeTextBlock Text="Downloads"/></StackPanel></Button>
+              <Button Classes="place-button" Tag="Music" Click="Place_Click"><StackPanel Orientation="Horizontal" Spacing="10"><shared:MarqueeTextBlock Text="♫" Foreground="{DynamicResource AccentYellowBrush}"/><shared:MarqueeTextBlock Text="Music"/></StackPanel></Button>
+              <Button Classes="place-button" Tag="Pictures" Click="Place_Click"><StackPanel Orientation="Horizontal" Spacing="10"><shared:MarqueeTextBlock Text="▧" Foreground="{DynamicResource AccentYellowBrush}"/><shared:MarqueeTextBlock Text="Pictures"/></StackPanel></Button>
+              <Button Classes="place-button" Tag="Videos" Click="Place_Click"><StackPanel Orientation="Horizontal" Spacing="10"><shared:MarqueeTextBlock Text="▶" Foreground="{DynamicResource AccentYellowBrush}"/><shared:MarqueeTextBlock Text="Videos"/></StackPanel></Button>
+              <Button Classes="place-button" Tag="Filesystem" Click="Place_Click"><StackPanel Orientation="Horizontal" Spacing="10"><shared:MarqueeTextBlock Text="⌑" Foreground="{DynamicResource AccentYellowBrush}"/><shared:MarqueeTextBlock Text="Filesystem"/></StackPanel></Button>
+              <Button Classes="place-button" Margin="0,18,0,0" Content="⚙  Settings" Click="Settings_Click" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border Grid.Column="2" Background="{DynamicResource T_2B2B2B}" />
+        <Grid Grid.Column="3" RowDefinitions="43,*">
+          <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="10,5" ColumnSpacing="5">
+            <Button Classes="inactive" Content="←" Click="Back_Click" />
+            <Button Grid.Column="1" Classes="inactive" Content="→" Click="Forward_Click" />
+            <Button Grid.Column="2" Classes="inactive" Content="↑" Click="Up_Click" />
+            <Border Grid.Column="3" Background="{DynamicResource T_15161A}" BorderBrush="{DynamicResource T_2F333E}" BorderThickness="1" CornerRadius="6" Padding="9,0">
+              <TextBox Name="PathBox" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource T_CCCCCC}" VerticalContentAlignment="Center" KeyDown="PathBox_KeyDown" />
+            </Border>
+            <Border Grid.Column="4" Width="230" Background="{DynamicResource T_15161A}" BorderBrush="{DynamicResource T_2F333E}" BorderThickness="1" CornerRadius="6" Padding="9,0">
+              <TextBox Name="SearchBox" PlaceholderText="Search this folder" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource T_CCCCCC}" VerticalContentAlignment="Center" TextChanged="Search_Changed" />
+            </Border>
+          </Grid>
+          <Grid Grid.Row="1" RowDefinitions="32,*">
+            <Border Background="{DynamicResource T_141418}" BorderBrush="{DynamicResource T_2B2B2B}" BorderThickness="0,0,0,1" Padding="14,0">
+              <Grid ColumnDefinitions="*,Auto">
+                <shared:MarqueeTextBlock Name="FolderHeading" Text="Home" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource T_CCCCCC}" />
+                <shared:MarqueeTextBlock Name="ItemCount" Grid.Column="1" Text="" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource T_9E9EA8}" />
+              </Grid>
+            </Border>
+            <ScrollViewer Grid.Row="1" Padding="14" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl Name="FilesList">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemWidth="132" ItemHeight="126" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Classes="file-item" Width="120" Height="112" Tag="{Binding FullPath}" Click="File_Click" DoubleTapped="File_DoubleTapped">
+                      <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                        <shared:MarqueeTextBlock Text="{Binding Glyph}" Foreground="{DynamicResource AccentYellowBrush}" FontSize="39" HorizontalAlignment="Center" />
+                        <shared:MarqueeTextBlock Text="{Binding Name}" Foreground="{DynamicResource T_CCCCCC}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" MaxHeight="34" />
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </Grid>
+      </Grid>
+
+      <!-- IDEWindow's accent status strip -->
+        <Border Name="StatusBarBorder" Grid.Row="2" Background="{DynamicResource T_FFC94A}">
+        <Grid ColumnDefinitions="*,Auto" Margin="9,0">
+          <shared:MarqueeTextBlock Name="StatusText" Text="Ready" Foreground="{DynamicResource T_000000}" FontSize="11" VerticalAlignment="Center" />
+          <shared:MarqueeTextBlock Name="FreeSpaceText" Grid.Column="1" Text="" Foreground="{DynamicResource T_000000}" FontSize="11" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+      <Grid Name="SettingsOverlay" Grid.RowSpan="3" IsVisible="False" Background="#99000000" ZIndex="20">
+        <Border Width="440" Padding="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="{DynamicResource T_1E1E22}" BorderBrush="{DynamicResource T_4A4A55}" BorderThickness="1" CornerRadius="10">
+          <StackPanel Spacing="15">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel>
+                <shared:MarqueeTextBlock Text="Settings" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource T_CCCCCC}" />
+            <shared:MarqueeTextBlock Text="Display scale (automatic)" Margin="0,4,0,0" FontSize="12" Foreground="{DynamicResource T_9E9EA8}" />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="inactive" Content="×" Width="30" Height="30" Click="SettingsClose_Click" />
+            </Grid>
+            <shared:MarqueeTextBlock Text="Explorer follows the compositor's automatic display DPI at 100%." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource T_CCCCCC}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <Button Classes="inactive" Content="Cancel" Click="SettingsClose_Click" />
+                <Button Classes="accentFlat" Content="Done" Click="SettingsClose_Click" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Grid>
+   </Border>
+</Window>

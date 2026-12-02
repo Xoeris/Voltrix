@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Voltrix Ariasphere Audio FX CLI controller (vlt.afx)."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+UI_BIN_CANDIDATES = [
+    "/usr/lib/voltrix/afx/VoltAfx",
+    str(Path(__file__).resolve().parent / "bin/Release/net8.0/linux-x64/publish/VoltAfx"),
+    str(Path(__file__).resolve().parent / "bin/Release/net8.0/VoltAfx"),
+]
+
+USAGE = """Usage: vlt.afx <command>
+  vlt.afx open
+  vlt.afx status [--json]
+  vlt.afx power on|off
+  vlt.afx presets [--json]
+  vlt.afx preset NAME
+  vlt.afx save [NAME]
+  vlt.afx reset
+  vlt.afx outputs [--json]
+  vlt.afx output NODE_NAME
+  vlt.afx effect clarity|ambience|surround|dynamic|bass VALUE(0..10)
+  vlt.afx eq BAND_INDEX GAIN_DB(-12..12)
+  vlt.afx eqfreq BAND_INDEX FREQ_HZ
+  vlt.afx bands 5|10|15|20|31
+  vlt.afx audio volume|master|balance|filterq VALUE
+  vlt.afx route on|off
+"""
+
+
+def control_sock() -> Path:
+    xdg = os.environ.get("XDG_RUNTIME_DIR")
+    if xdg:
+        return Path(xdg) / "voltrix-afx" / "control.sock"
+    return Path(f"/run/user/{os.getuid()}/voltrix-afx/control.sock")
+
+
+def call_daemon(cmd: str) -> tuple[int, dict | None]:
+    sock = control_sock()
+    if not sock.exists():
+        print("vlt.afx: Ariasphere DSP daemon is not running. Start with: systemctl --user start voltrix-ariasphere.service", file=sys.stderr)
+        return 3, None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(2.0)
+            s.connect(str(sock))
+            s.sendall(cmd.encode("utf-8") + b"\n")
+            s.shutdown(socket.SHUT_WR)
+            buf = b""
+            while True:
+                chunk = s.recv(8192)
+                if not chunk:
+                    break
+                buf += chunk
+                if b"\n" in buf:
+                    break
+    except OSError as exc:
+        print(f"vlt.afx: socket error: {exc}", file=sys.stderr)
+        return 3, None
+    try:
+        data = json.loads(buf.decode("utf-8", errors="replace").splitlines()[0])
+    except (IndexError, json.JSONDecodeError) as exc:
+        print(f"vlt.afx: invalid daemon response: {exc}", file=sys.stderr)
+        return 1, None
+    if not data.get("ok"):
+        print(f"vlt.afx: {data.get('error', 'command failed')}", file=sys.stderr)
+        return 1, data
+    return 0, data
+
+
+def route_audio(enable: bool) -> int:
+    if not shutil.which("pactl"):
+        print("vlt.afx: pactl not installed", file=sys.stderr)
+        return 1
+    if enable:
+        target = "ariasphere_sink"
+    else:
+        rc, st = call_daemon("STATUS")
+        target = (st or {}).get("output") or ""
+        if not target:
+            print("vlt.afx: no hardware fallback sink configured", file=sys.stderr)
+            return 1
+    subprocess.run(["pactl", "set-default-sink", target], check=False)
+    out = subprocess.run(["pactl", "list", "short", "sink-inputs"], capture_output=True, text=True, check=False)
+    for line in out.stdout.splitlines():
+        if "ariasphere_processed_output" in line:
+            continue
+        parts = line.split("\t")
+        if parts and parts[0].strip().isdigit():
+            subprocess.run(["pactl", "move-sink-input", parts[0].strip(), target], check=False)
+    print(f"routed system audio to {target}")
+    return 0
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    as_json = "--json" in args
+    args = [a for a in args if a != "--json"]
+    if not args or args[0] in ("help", "-h", "--help"):
+        print(USAGE)
+        return 0
+
+    cmd, rest = args[0], args[1:]
+    if cmd == "open":
+        for c in UI_BIN_CANDIDATES:
+            if os.path.isfile(c) and os.access(c, os.X_OK):
+                os.execv(c, [c, *rest])
+        print("vlt.afx: VoltAfx GUI binary not found", file=sys.stderr)
+        return 1
+    if cmd == "status" and not rest:
+        rc, res = call_daemon("STATUS")
+        if rc != 0 or res is None:
+            return rc
+        if as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            fx = res.get("effects") or {}
+            print(
+                f"preset: {res.get('preset')} | power: {'on' if res.get('power') else 'off'} | "
+                f"output: {res.get('output')} | bands: {res.get('bands')} | "
+                f"clarity={fx.get('clarity', 0):.0f} ambience={fx.get('ambience', 0):.0f} "
+                f"surround={fx.get('surround', 0):.0f} dynamic={fx.get('dynamic', 0):.0f} bass={fx.get('bass', 0):.0f}"
+            )
+        return 0
+    if cmd == "presets" and not rest:
+        rc, res = call_daemon("PRESETS")
+        if rc == 0 and res is not None:
+            print(json.dumps(res, indent=2) if as_json else "\n".join(res.get("presets") or []))
+        return rc
+    if cmd == "outputs" and not rest:
+        rc, res = call_daemon("OUTPUTS")
+        if rc != 0 or res is None:
+            return rc
+        if as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            sel = res.get("selected")
+            for o in res.get("outputs") or []:
+                mark = "*" if o.get("name") == sel else " "
+                print(f"{mark} {o.get('name')}: {o.get('description')}")
+        return 0
+    if cmd == "power" and len(rest) == 1 and rest[0] in ("on", "off"):
+        rc, _ = call_daemon(f"POWER {1 if rest[0] == 'on' else 0}")
+        return rc
+    if cmd == "preset" and rest:
+        rc, _ = call_daemon("PRESET " + " ".join(rest))
+        return rc
+    if cmd == "save":
+        if rest:
+            rc, _ = call_daemon("SAVEPRESET " + " ".join(rest))
+        else:
+            rc, _ = call_daemon("SAVECURRENT")
+        return rc
+    if cmd == "reset" and not rest:
+        rc, _ = call_daemon("RESET")
+        return rc
+    if cmd == "output" and len(rest) == 1:
+        rc, _ = call_daemon(f"OUTPUT {rest[0]}")
+        if rc == 0 and shutil.which("vlt.hardware"):
+            subprocess.run(["vlt.hardware", "audio-apply-device-volume", rest[0]], check=False)
+        return rc
+    if cmd == "effect" and len(rest) == 2:
+        rc, _ = call_daemon(f"EFFECT {rest[0]} {rest[1]}")
+        return rc
+    if cmd == "eq" and len(rest) == 2:
+        rc, _ = call_daemon(f"EQ {rest[0]} {rest[1]}")
+        return rc
+    if cmd == "eqfreq" and len(rest) == 2:
+        rc, _ = call_daemon(f"EQFREQ {rest[0]} {rest[1]}")
+        return rc
+    if cmd == "bands" and len(rest) == 1:
+        rc, _ = call_daemon(f"BANDS {rest[0]}")
+        return rc
+    if cmd == "audio" and len(rest) == 2:
+        rc, _ = call_daemon(f"AUDIO {rest[0]} {rest[1]}")
+        return rc
+    if cmd == "route" and len(rest) == 1 and rest[0] in ("on", "off"):
+        return route_audio(rest[0] == "on")
+
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

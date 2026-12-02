@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Force authenticated recovery on a selected VT independently of Voltrix."""
+import pathlib
+import subprocess
+import sys
+
+MARKER = pathlib.Path("/run/voltrix-recovery-force")
+
+
+def run(*args):
+    return subprocess.run(args, check=False, timeout=10).returncode
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else "switch"
+    if action not in {"switch", "start", "restart", "current"}:
+        print("Usage: voltrix-recovery-force [switch|start|restart|current TTY_NUMBER]", file=sys.stderr)
+        return 2
+    if action == "current":
+        if len(sys.argv) != 3 or not sys.argv[2].isdecimal():
+            return 2
+        tty_number = int(sys.argv[2])
+        active_vt = pathlib.Path("/sys/class/tty/tty0/active").read_text().strip()
+        if active_vt != f"tty{tty_number}":
+            return 1
+        unit = f"voltrix.recovery@tty{tty_number}.service"
+        state = subprocess.run(
+            ["/usr/bin/systemctl", "show", unit, "-p", "ActiveState"],
+            check=False, capture_output=True, text=True, timeout=5,
+        )
+        if state.returncode == 0 and "ActiveState=active" in state.stdout:
+            return run("/usr/bin/chvt", str(tty_number))
+        marker = pathlib.Path(f"/run/voltrix-recovery-force-tty{tty_number}")
+        marker.touch(mode=0o600, exist_ok=True)
+        try:
+            result = run("/usr/bin/systemctl", "start", unit)
+            if result != 0:
+                return result
+            return run("/usr/bin/chvt", str(tty_number))
+        finally:
+            try:
+                marker.unlink()
+            except FileNotFoundError:
+                pass
+    state = subprocess.run(
+        ["/usr/bin/systemctl", "show", "voltrix.recovery.service", "-p", "ActiveState"],
+        check=False, capture_output=True, text=True, timeout=5,
+    )
+    active = state.returncode == 0 and "ActiveState=active" in state.stdout
+    if action == "switch" and active:
+        return run("/usr/bin/chvt", "8")
+    MARKER.touch(mode=0o600, exist_ok=True)
+    try:
+        command = "restart" if action == "restart" and active else "start"
+        result = run("/usr/bin/systemctl", command, "voltrix.recovery.service")
+        if result != 0:
+            return result
+        return run("/usr/bin/chvt", "8")
+    finally:
+        # The ExecCondition normally consumes this. Remove stale requests if
+        # systemd declined the operation or the service was already active.
+        if MARKER.exists():
+            try:
+                MARKER.unlink()
+            except OSError:
+                pass
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,165 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Musify"
+             x:Class="Musify.Views.SettingsPage"
+             Background="Transparent">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="30,24,30,28">
+      <TextBlock x:Name="SettingsTitle" Text="Settings" Foreground="#F0F0F5" FontSize="34" FontWeight="Bold"/>
+      <TextBlock Text="Library folders and playback." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,2,0,28" TextWrapping="Wrap"/>
+
+      <Border Classes="dashCard" Padding="20" Margin="0,0,0,28" Cursor="Arrow">
+        <DockPanel>
+          <ComboBox DockPanel.Dock="Right" x:Name="LanguageCombo" Width="220" VerticalAlignment="Center"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="LanguageTitle" Text="Language" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+            <TextBlock x:Name="LanguageDesc" Text="Choose the language of the interface." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,16,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- LIBRARY -->
+      <TextBlock Text="Library &amp; Scanning" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+      <Border Classes="dashCard" Padding="20" Margin="0,0,0,28">
+        <StackPanel Spacing="14">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Classes="squareButton" Content="SCAN NOW" Command="{Binding ScanNowCommand}" IsEnabled="{Binding !IsScanning}"/>
+              <Button Classes="squareButton accent" Content="+  ADD FOLDER" Click="AddFolder_Click"/>
+            </StackPanel>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Music folders" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="{Binding ScanStatus}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding MusicFolders}" IsVisible="{Binding MusicFolders.Count}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="#121218" CornerRadius="6" Padding="12,8" Margin="0,0,0,6">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="iconButton" Padding="6" ToolTip.Tip="Remove folder"
+                            Command="{Binding $parent[UserControl].DataContext.RemoveFolderCommand}" CommandParameter="{Binding}">
+                      <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_window_close.svg" Width="9" Height="9" StretchMode="RawViewBox"/>
+                    </Button>
+                    <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_folder.svg" Width="16" Height="16" Foreground="#6A6A78" Margin="0,0,10,0"/>
+                    <TextBlock Text="{Binding}" Foreground="#BBBBCC" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- PLAYBACK -->
+      <TextBlock Text="Playback" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+      <Border Classes="dashCard" Padding="20">
+        <StackPanel Spacing="18">
+          <Grid ColumnDefinitions="*,292">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+              <TextBlock Text="Crossfade" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Fades the old song out over the first half, then the new one in over the second half. Pause and Play fade over half too." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <!-- XIME Segments bar, as in Musify Android's settings. -->
+            <local:XimeProgressBar Grid.Column="1" ProgressStyle="Segments" IsSeekable="True" Cursor="Hand"
+                                   Maximum="12" Step="1" ValueFormat="{}{0}s" Value="{Binding CrossfadeSeconds}" VerticalAlignment="Center"/>
+          </Grid>
+          <Rectangle Height="1" Fill="#1A1A24"/>
+          <Grid ColumnDefinitions="*,292">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+              <TextBlock Text="In-app volume" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Adjust Musify's playback volume independently of system volume and volume normalization." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <local:XimeProgressBar Grid.Column="1" ProgressStyle="Segments" IsSeekable="True" Cursor="Hand"
+                                   Maximum="100" Step="1" ValueFormat="{}{0}%" Value="{Binding InAppVolume}" VerticalAlignment="Center"/>
+          </Grid>
+          <Rectangle Height="1" Fill="#1A1A24"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+              <TextBlock Text="Volume normalization" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Keep loudness consistent across tracks." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding NormalizationEnabled}" OnContent="" OffContent="" VerticalAlignment="Center"/>
+          </Grid>
+          <!-- Normalization volume (0-200 %), shown while normalization is on, like Musify Android. -->
+          <Grid ColumnDefinitions="*,292" IsVisible="{Binding NormalizationEnabled}">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+              <TextBlock Text="Volume" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Normalization volume, up to 200 %. Above 100 % boosts quiet tracks." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <local:XimeProgressBar Grid.Column="1" ProgressStyle="Segments" IsSeekable="True" Cursor="Hand"
+                                   Maximum="200" Step="5" ValueFormat="{}{0}%" Value="{Binding Volume}" VerticalAlignment="Center"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- STARTUP -->
+      <TextBlock Text="STARTUP" Foreground="#5A5A68" FontSize="11" FontWeight="Bold" Margin="0,28,0,10"/>
+      <Border Classes="dashCard" Padding="20">
+        <StackPanel Spacing="18">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Show splash screen" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Show the Musify splash while the audio engine and library start. Turn off to open Musify directly. Takes effect next launch." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowSplash}" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Run Musify at startup" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="Start Musify when you sign in to your computer." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding RunAtStartup}" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding RunAtStartup}">
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Minimize to tray on startup" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+              <TextBlock Text="When Musify starts at sign-in, keep it in the tray instead of opening the window." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1" IsChecked="{Binding StartMinimizedToTray}" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- BACKGROUND -->
+      <TextBlock Text="BACKGROUND" Foreground="#5A5A68" FontSize="11" FontWeight="Bold" Margin="0,28,0,10"/>
+      <Border Classes="dashCard" Padding="20" Margin="0,0,0,28">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Close minimizes to tray" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+            <TextBlock Text="Closing the window keeps Musify playing in the tray. Right-click the tray icon and choose Exit to quit." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ToggleSwitch Grid.Column="1" IsChecked="{Binding CloseToTray}" OnContent="" OffContent="" VerticalAlignment="Center" Margin="16,0,0,0"/>
+        </Grid>
+      </Border>
+
+      <!-- DOWNLOADER SETTINGS -->
+      <StackPanel x:Name="DownloaderSettingsHost" Margin="0,0,0,16"/>
+
+      <!-- ABOUT -->
+      <TextBlock Text="About" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+      <Border Classes="dashCard" Padding="24" Margin="0,0,0,28">
+        <StackPanel Orientation="Horizontal" Spacing="20">
+          <Image Source="avares://Musify/Assets/logo.ico" Width="72" Height="72"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Musify" Foreground="#F0F0F5" FontSize="22" FontWeight="Black"/>
+            <TextBlock Name="VersionText" Text="Version 1.0.0" Foreground="{StaticResource AccentYellowBrush}" FontSize="12" FontWeight="Bold" Margin="0,4,0,0"/>
+            <TextBlock Text="A local music player for Windows, macOS and Linux." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,6,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Text="Credits &amp; Open Source" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+      <Border Classes="dashCard" Padding="20" Margin="0,0,0,28">
+        <StackPanel Spacing="6">
+          <TextBlock Text="• Avalonia UI - cross-platform interface" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
+          <TextBlock Text="• LibVLCSharp / VLC - audio playback" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
+          <TextBlock Text="• TagLib# - track metadata and album art" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
+          <TextBlock Text="• Entity Framework Core + SQLite - music library" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
+          <TextBlock Text="• CommunityToolkit.Mvvm" Foreground="#BBBBCC" FontSize="13"/>
+          <TextBlock Text="© 2018 - 2026 Xoeris" Foreground="#5A5A68" FontSize="12" FontWeight="Bold" Margin="0,12,0,0"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

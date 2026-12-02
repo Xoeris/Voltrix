@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Medialux</AssemblyName>
+    <RootNamespace>Medialux</RootNamespace>
+    <Product>Medialux</Product>
+    <AssemblyTitle>Medialux</AssemblyTitle>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);MVVMTK0045;CS0618;AVLN5001</NoWarn>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="resources\svg\**" />
+    <EmbeddedResource Include="Languages\*.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../shared/standalone/ManualDpiSettings.cs" Link="Shared/ManualDpiSettings.cs" />
+    <Compile Include="../shared/AccentTheme.cs" Link="Shared/AccentTheme.cs" />
+    <Compile Include="../shared/TitlebarMenu.cs" Link="Shared/TitlebarMenu.cs" />
+    <Compile Include="../shared/SettingsMorph.cs" Link="Shared/SettingsMorph.cs" />
+    <Compile Include="../shared/VoltrixCursorTheme.cs" Link="Shared/VoltrixCursorTheme.cs" />
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\libraries\XIME\windows\XIME\XIME.Core\XIME.Core.csproj" />
+    <ProjectReference Include="..\libraries\XIME\windows\XIME\XIME.Media\XIME.Media.csproj" />
+  </ItemGroup>
+
+  <!-- Linux uses the system libvlc; Windows' bundled VLC folders are not shipped. -->
+  <Target Name="SkipWindowsVlc" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').StartsWith('libvlc\'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- SkiaSharp / HarfBuzz ship ~100 MB of native debug symbols nobody needs. -->
+  <Target Name="DropNativeSymbols" AfterTargets="Publish">
+    <ItemGroup>
+      <_NativePdb Include="$(PublishDir)lib*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_NativePdb)" />
+  </Target>
+</Project>

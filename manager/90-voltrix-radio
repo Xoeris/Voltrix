@@ -1,0 +1,4 @@
+#!/bin/sh
+case "$2" in
+    up|reapply) systemctl start --no-block voltrix-radio.service ;;
+esac

@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="VoltDsk.WindowFrameBrand"
+             Width="176" Height="40" xmlns:shared="using:Voltrix.Shared">
+  <StackPanel Orientation="Horizontal" Spacing="8"
+              VerticalAlignment="Center" Margin="14,0,0,0">
+    <Image x:Name="AppIcon" Width="24" Height="24" Stretch="Uniform" />
+    <shared:MarqueeTextBlock x:Name="TitleLabel" Text="Untitled" MaxWidth="128" TextTrimming="CharacterEllipsis"
+               Foreground="#F0F0F5" FontSize="13"
+               FontWeight="Bold" LetterSpacing="1.2"
+               VerticalAlignment="Center" />
+  </StackPanel>
+</UserControl>

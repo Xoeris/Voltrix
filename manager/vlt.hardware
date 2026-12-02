@@ -1,0 +1,2922 @@
+#!/usr/bin/env python3
+"""Run detected hardware controls without blocking compositor input."""
+import shutil
+import subprocess
+import sys
+import os
+import json
+import math
+import re
+import socket
+import time
+import signal
+import tempfile
+import threading
+import fcntl
+from datetime import datetime
+from pathlib import Path
+
+
+def stop_wallpaper_players(previous_video=None):
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    pid_file = Path(runtime) / "voltrix-wallpaper-player-pids" if runtime else None
+    pids = set()
+    if pid_file and pid_file.is_file():
+        try:
+            pids.update(int(value) for value in pid_file.read_text().split() if value.isdigit())
+        except OSError:
+            pass
+    if previous_video:
+        previous_video = str(Path(previous_video).resolve())
+        for proc in Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                args = [os.fsdecode(arg) for arg in proc.read_bytes().split(b"\0") if arg]
+                if args and Path(args[0]).name == "mpvpaper" and previous_video in args:
+                    pids.add(int(proc.parent.name))
+            except (OSError, ValueError):
+                continue
+    for pid in pids:
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            continue
+        except PermissionError:
+            continue
+    deadline = time.monotonic() + 0.75
+    alive = []
+    while time.monotonic() < deadline:
+        alive = []
+        for pid in pids:
+            try:
+                os.kill(pid, 0)
+                alive.append(pid)
+            except ProcessLookupError:
+                pass
+            except PermissionError:
+                pass
+        if not alive:
+            break
+        time.sleep(0.05)
+    for pid in alive:
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    if pid_file:
+        pid_file.unlink(missing_ok=True)
+        (Path(runtime) / "voltrix-desktop-wallpaper-animation-paused").unlink(missing_ok=True)
+
+
+def save_wallpaper_player_pids(pids):
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        return
+    pid_file = Path(runtime) / "voltrix-wallpaper-player-pids"
+    temporary = pid_file.with_suffix(".tmp")
+    temporary.write_text("\n".join(str(pid) for pid in pids) + "\n")
+    temporary.replace(pid_file)
+
+
+def signal_process_tree(root_pid, sig):
+    """Signal an animation player and its descendants without touching the shell."""
+    try:
+        root_args = [os.fsdecode(arg) for arg in Path(f"/proc/{root_pid}/cmdline").read_bytes().split(b"\0") if arg]
+    except OSError:
+        return False
+    if not root_args or Path(root_args[0]).name != "mpvpaper":
+        return False
+    pending = [root_pid]
+    ordered = []
+    seen = set()
+    while pending:
+        pid = pending.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        ordered.append(pid)
+        try:
+            children = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
+            pending.extend(int(child) for child in children if child.isdigit())
+        except (OSError, ValueError):
+            pass
+    # Stop children first; resume parents first so descendants can make progress.
+    signalled = False
+    for pid in ordered if sig == signal.SIGCONT else reversed(ordered):
+        try:
+            os.kill(pid, sig)
+            signalled = True
+        except (ProcessLookupError, PermissionError):
+            pass
+    return signalled
+
+
+def config_file(name):
+    config_root = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
+    current = config_root / "voltrix"
+    legacy = config_root / "xime4l"
+    if not current.exists() and legacy.is_dir():
+        shutil.copytree(legacy, current)
+    return current / name
+
+
+def pause_wallpaper_animation(target, desired_state=None):
+    config_root = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "voltrix"
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", "/run/user/" + str(os.getuid())))
+    if target == "session":
+        config = Path(tempfile.gettempdir()) / f"voltrix-session-wallpaper-{os.getuid()}" / "config.json"
+    else:
+        config = config_root / ("wallpaper.json" if target == "desktop" else "lockscreen-wallpaper.json")
+    try:
+        settings = json.loads(config.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"could not read {target} wallpaper settings: {error}") from error
+    if settings.get("mode") != "animation":
+        raise RuntimeError(f"{target} wallpaper is not configured as an animation")
+
+    paused = desired_state == "pause" if desired_state in {"pause", "resume"} else not bool(settings.get("paused", False))
+    if target == "session":
+        settings["paused"] = paused
+        temporary = config.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(settings, ensure_ascii=False) + "\n")
+        temporary.chmod(0o644)
+        temporary.replace(config)
+    else:
+        pid_file = runtime / ("voltrix-wallpaper-player-pids" if target == "desktop" else "voltrix-lockscreen-wallpaper-player-pids")
+        try:
+            pids = [int(line) for line in pid_file.read_text().splitlines() if line.isdigit()]
+        except OSError as error:
+            raise RuntimeError(f"no running {target} wallpaper animation was found") from error
+        if not pids:
+            raise RuntimeError(f"no running {target} wallpaper animation was found")
+        sig = signal.SIGSTOP if paused else signal.SIGCONT
+        signalled = False
+        for pid in pids:
+            if target == "desktop":
+                try:
+                    root_args = [os.fsdecode(arg) for arg in Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0") if arg]
+                    if not root_args or Path(root_args[0]).name != "mpvpaper":
+                        continue
+                    os.killpg(pid, sig)
+                    signalled = True
+                except (OSError, PermissionError):
+                    pass
+            else:
+                signalled = signal_process_tree(pid, sig) or signalled
+        if not signalled:
+            raise RuntimeError(f"could not signal the {target} wallpaper animation")
+        settings["paused"] = paused
+        temporary = config.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(settings, ensure_ascii=False) + "\n")
+        temporary.replace(config)
+    print(f"{target.capitalize()} wallpaper animation {'paused' if paused else 'resumed'}.")
+
+
+def watch_device_scans():
+    import runpy
+    scanner = Path("/usr/local/bin/vlt.scanner")
+    if scanner.exists():
+        runpy.run_path(str(scanner))["worker"]()
+
+
+def bluetooth_audio_devices_without_card(connected_devices, cards_text, info_for):
+    """MAC addresses of connected Bluetooth audio devices that PipeWire has no bluez card for.
+
+    connected_devices: iterable of (mac, name); info_for(mac) returns `bluetoothctl info` text.
+    """
+    missing = []
+    for mac, _name in connected_devices:
+        info = info_for(mac)
+        is_audio = re.search(r"Icon:\s*audio-", info) or re.search(r"UUID: (Audio Sink|Advanced Audio)", info)
+        if not is_audio:
+            continue
+        if "bluez_card." + mac.replace(":", "_") not in cards_text:
+            missing.append(mac)
+    return missing
+
+
+def watch_bluetooth_audio():
+    """Repair Bluetooth audio that BlueZ reports as connected but PipeWire never picked up.
+
+    WirePlumber's Bluetooth monitor loses its endpoints when bluetoothd restarts or when a headset reconnects before
+    WirePlumber is ready, so the device is "connected" yet has no card or sink. Restart WirePlumber first, then try
+    reconnecting the device; give up after two attempts per connection so this can never loop.
+    """
+    bluetoothctl = shutil.which("bluetoothctl")
+    pactl = shutil.which("pactl")
+    systemctl = shutil.which("systemctl")
+    if not (bluetoothctl and pactl and systemctl):
+        return
+    first_missing = {}
+    attempts = {}
+    last_restart = 0.0
+    grace = 10.0
+
+    def run(*command, timeout=8):
+        try:
+            return subprocess.run(command, capture_output=True, text=True, timeout=timeout).stdout
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    while True:
+        time.sleep(4)
+        try:
+            listing = run(bluetoothctl, "devices", "Connected")
+            devices = [m.groups() for m in re.finditer(r"^Device\s+([0-9A-Fa-f:]{17})\s+(.*)$", listing, re.M)]
+            cards = run(pactl, "list", "short", "cards")
+            missing = set(bluetooth_audio_devices_without_card(devices, cards, lambda mac: run(bluetoothctl, "info", mac)))
+            now = time.monotonic()
+            for mac in list(first_missing):
+                if mac not in missing:
+                    first_missing.pop(mac, None)
+            for mac in list(attempts):
+                if mac not in {d[0] for d in devices} or mac not in missing:
+                    attempts.pop(mac, None)
+            for mac in missing:
+                first_missing.setdefault(mac, now)
+                if now - first_missing[mac] < grace or now - last_restart < 30:
+                    continue
+                tried = attempts.get(mac, 0)
+                if tried >= 2:
+                    continue
+                attempts[mac] = tried + 1
+                last_restart = now
+                if tried == 0:
+                    print(f"vlt.hardware: {mac} is connected but has no audio card; restarting WirePlumber", file=sys.stderr, flush=True)
+                    run(systemctl, "--user", "restart", "wireplumber", timeout=15)
+                else:
+                    print(f"vlt.hardware: {mac} still has no audio card; reconnecting it", file=sys.stderr, flush=True)
+                    run(bluetoothctl, "disconnect", mac, timeout=15)
+                    time.sleep(1.5)
+                    run(bluetoothctl, "connect", mac, timeout=25)
+                first_missing[mac] = time.monotonic()
+        except Exception as error:  # a supervisor must never take the watcher down
+            print(f"vlt.hardware: bluetooth audio check failed: {error}", file=sys.stderr, flush=True)
+
+
+def watch_audio_output_connections():
+    threading.Thread(target=watch_device_scans, daemon=True).start()
+    threading.Thread(target=watch_connectivity, daemon=True).start()
+    threading.Thread(target=watch_bluetooth_audio, daemon=True).start()
+    pactl = shutil.which("pactl")
+    if not pactl:
+        while True:
+            time.sleep(3600)
+
+    restore_audio_profiles(pactl, attempts=20, delay=0.5)
+    sanitize_wireplumber_stream_properties()
+    restore_audio_defaults(pactl, force_saved=True)
+    ariasphere_sink_id = sync_sinks_to_ariasphere(pactl)
+    route_streams_to_ariasphere(pactl, ariasphere_sink_id, unmute_stuck=True)
+    # Let PipeWire finish publishing nodes after restoring a card profile,
+    # then pin the saved default once before watching for real hot-plug events.
+    time.sleep(1.0)
+    restore_audio_defaults(pactl, force_saved=True)
+    restore_audio_ports(pactl)
+    ariasphere_sink_id = sync_sinks_to_ariasphere(pactl)
+    sync_source_volumes(pactl)
+    route_streams_to_ariasphere(pactl, ariasphere_sink_id, unmute_stuck=True)
+    ignore_new_sink_until = time.monotonic() + 3.0
+    last_profile_restore = 0.0
+    profile_restore_cooldown = 3.0
+    last_source_port_snapshot = _snapshot_active_source_ports(pactl)
+
+    while True:
+        try:
+            with subprocess.Popen(
+                [pactl, "subscribe"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, bufsize=1,
+            ) as subscription:
+                if subscription.stdout is None:
+                    raise RuntimeError("could not read audio device events")
+                for event in subscription.stdout:
+                    sink_input_new = re.search(r"Event 'new' on sink-input #(\d+)", event)
+                    if sink_input_new:
+                        idx = int(sink_input_new.group(1))
+                        route_streams_to_ariasphere(
+                            pactl,
+                            ariasphere_sink_id,
+                            only_index=idx,
+                            unmute_stuck=True,
+                        )
+                        ensure_stream_not_stuck_zero(pactl, only_index=idx)
+                        ariasphere_sink_id = sync_sinks_to_ariasphere(pactl)
+                        continue
+                    card_event = re.search(r"Event '(new|change|remove)' on card #", event)
+                    if card_event:
+                        # A profile change emits its own card-change events.
+                        # Ignore removals and coalesce the resulting add/change
+                        # burst so we don't repeatedly flip an already-restored
+                        # ALSA profile while PipeWire is rebuilding its nodes.
+                        if card_event.group(1) == "remove":
+                            continue
+                        now = time.monotonic()
+                        if now - last_profile_restore < profile_restore_cooldown:
+                            # Still enforce independent input/output ports on 3.5mm jack plug/unplug bursts.
+                            time.sleep(0.15)
+                            enforce_independent_audio_ports(pactl, last_source_port_snapshot)
+                            last_source_port_snapshot = _snapshot_active_source_ports(pactl)
+                            sync_source_volumes(pactl)
+                            continue
+                        last_profile_restore = now
+                        time.sleep(0.25)
+                        # ALSA cards can appear before WirePlumber finishes
+                        # restoring their saved profile. Reapply a saved
+                        # non-off profile when a card is re-enumerated.
+                        restored = restore_audio_profiles(pactl, attempts=1, delay=0.0)
+                        enforce_independent_audio_ports(pactl, last_source_port_snapshot)
+                        last_source_port_snapshot = _snapshot_active_source_ports(pactl)
+                        sync_source_volumes(pactl)
+                        if restored:
+                            # Profile restoration creates sink events of its
+                            # own. Do not mistake those for a freshly attached
+                            # headset and replace the user's saved default.
+                            ignore_new_sink_until = time.monotonic() + 2.0
+                            ariasphere_sink_id = sync_sinks_to_ariasphere(pactl)
+                            route_streams_to_ariasphere(pactl, ariasphere_sink_id, unmute_stuck=True)
+                        else:
+                            ariasphere_sink_id = sync_sinks_to_ariasphere(pactl)
+                        continue
+                    if "on server" in event or re.search(r"Event 'remove' on (sink|source) #", event):
+                        restore_audio_defaults(pactl)
+                        restore_audio_ports(pactl)
+                        last_source_port_snapshot = _snapshot_active_source_ports(pactl)
+                        ariasphere_sink_id = sync_sinks_to_ariasphere(pactl)
+                        sync_source_volumes(pactl)
+                        route_streams_to_ariasphere(pactl, ariasphere_sink_id)
+                        continue
+                    source_change = re.search(r"Event 'change' on source #(\d+)", event)
+                    if source_change:
+                        # Plugging a 3.5mm audio jack causes ALSA/WirePlumber to flip the analog input
+                        # port away from Internal Microphone even when the user wants Input independent.
+                        enforce_independent_audio_ports(pactl, last_source_port_snapshot)
+                        last_source_port_snapshot = _snapshot_active_source_ports(pactl)
+                        sync_source_volumes(pactl, changed_source_id=int(source_change.group(1)))
+                        continue
+                    change_match = re.search(r"Event 'change' on sink #(\d+)", event)
+                    if change_match:
+                        # During the post-boot/restart settle window, PipeWire/Ariasphere initialization
+                        # emits sink change events at default 100%; restore saved prefs instead of overwriting them.
+                        changed_id = None if time.monotonic() < ignore_new_sink_until else int(change_match.group(1))
+                        ariasphere_sink_id = sync_sinks_to_ariasphere(
+                            pactl, changed_sink_id=changed_id,
+                        )
+                        continue
+                    match = re.search(r"Event 'new' on (sink|source) #(\d+)", event)
+                    if not match:
+                        continue
+                    kind, node_id_str = match.groups()
+                    node_id = int(node_id_str)
+                    during_startup = time.monotonic() < ignore_new_sink_until
+                    if kind == "sink":
+                        time.sleep(0.25)
+                        switched = handle_new_audio_node(pactl, "sink", node_id, during_startup=during_startup)
+                        if not switched and not during_startup:
+                            restore_audio_defaults(pactl)
+                            restore_audio_ports(pactl, kinds=("sink",))
+                        ariasphere_sink_id = sync_sinks_to_ariasphere(pactl)
+                        route_streams_to_ariasphere(pactl, ariasphere_sink_id, unmute_stuck=True)
+                        continue
+
+                    # Let PipeWire finish publishing the new input node before auto-switching or restoring defaults.
+                    time.sleep(0.35)
+                    switched = handle_new_audio_node(pactl, "source", node_id, during_startup=during_startup)
+                    if not switched and not during_startup:
+                        restore_audio_defaults(pactl)
+                        restore_audio_ports(pactl, kinds=("source",))
+                    last_source_port_snapshot = _snapshot_active_source_ports(pactl)
+                    sync_source_volumes(pactl)
+        except (OSError, subprocess.SubprocessError):
+            time.sleep(2)
+
+
+def saved_wireplumber_profiles():
+    state_root = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+    path = state_root / "wireplumber" / "default-profile"
+    profiles = {}
+    try:
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("[") or "=" not in line:
+                continue
+            name, profile = line.split("=", 1)
+            profiles[name.strip()] = profile.strip()
+    except OSError:
+        pass
+    return profiles
+
+
+def saved_wireplumber_nodes():
+    state_root = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+    path = state_root / "wireplumber" / "default-nodes"
+    nodes = {}
+    try:
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("[") or "=" not in line:
+                continue
+            name, node = line.split("=", 1)
+            nodes[name.strip()] = node.strip()
+    except OSError:
+        pass
+    return nodes
+
+
+def set_audio_default(pactl, kind, node):
+    """Set PipeWire's live default metadata and Pulse compatibility default."""
+    if pactl:
+        # Let WirePlumber own metadata reconciliation. Do not write transient
+        # default.audio metadata before Pulse sets the configured default.
+        current = subprocess.run([pactl, "get-default-sink" if kind == "sink" else "get-default-source"],
+                                 capture_output=True, text=True, timeout=5)
+        if current.returncode == 0 and current.stdout.strip() == node:
+            return True
+        result = subprocess.run([pactl, "set-default-sink" if kind == "sink" else "set-default-source", node],
+                                capture_output=True, timeout=5)
+        if result.returncode != 0:
+            return False
+        # Pulse may accept a configured default while live metadata still
+        # references a removed dummy node after media graph recovery.
+        metadata = shutil.which("pw-metadata")
+        if metadata:
+            subprocess.run([metadata, "-n", "default", "0", "default.audio." + kind,
+                            json.dumps({"name": node}), "Spa:String:JSON"],
+                           capture_output=True, timeout=5, check=False)
+        return True
+    metadata = shutil.which("pw-metadata")
+    key = "default.audio.sink" if kind == "sink" else "default.audio.source"
+    if metadata:
+        result = subprocess.run(
+            [metadata, "-n", "default", "0", key,
+             json.dumps({"name": node}, separators=(",", ":")), "Spa:String:JSON"],
+            check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+        )
+        if result.returncode != 0:
+            return False
+    elif shutil.which("wpctl"):
+        listing = subprocess.run(["wpctl", "status", "-n"], capture_output=True,
+                                 text=True, check=False, timeout=5).stdout
+        match = re.search(rf"^\s*(\d+)\.\s+{re.escape(node)}(?:\s|$)", listing, re.MULTILINE)
+        if not match or subprocess.run(["wpctl", "set-default", match.group(1)],
+                                       check=False, timeout=5).returncode != 0:
+            return False
+    if pactl:
+        action = "set-default-sink" if kind == "sink" else "set-default-source"
+        result = subprocess.run([pactl, action, node], check=False,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        if result.returncode != 0:
+            return False
+    return True
+
+
+def resolve_saved_audio_node(pactl, kind, node, available, cards=None):
+    if not node:
+        return None
+    # Pro Audio nodes are the permission-loss fallback, never a deliberate default.
+    if ".pro-output-" in node or ".pro-input-" in node:
+        return None
+    if node in available:
+        return node
+    prefix = "alsa_output." if kind == "sink" else "alsa_input."
+    if not node.startswith(prefix):
+        return None
+    if cards is None:
+        try:
+            cards = json.loads(subprocess.check_output(
+                [pactl, "-f", "json", "list", "cards"], text=True, timeout=5,
+            ))
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+            cards = []
+    for card in cards:
+        properties = card.get("properties", {})
+        bus_path = properties.get("device.bus_path", "")
+        if not bus_path:
+            continue
+        stable_suffix = bus_path.replace(":", "_")
+        saved_prefix = f"{prefix}{stable_suffix}."
+        if not node.startswith(saved_prefix):
+            continue
+        current_suffix = card.get("name", "").removeprefix("alsa_card.")
+        candidate = f"{prefix}{current_suffix}.{node[len(saved_prefix):]}"
+        if candidate in available:
+            return candidate
+    return None
+
+
+def automatic_audio_candidate(name):
+    normalized = re.sub(r"[^a-z0-9]", "", name.casefold())
+    return bool(name) and not any(token in normalized for token in
+        ("ariasphere", "fxsound", "easyeffects", "pulseeffects", "autonull", "defaultsource")) and not name.endswith(".monitor")
+
+
+def _parse_sink_percent(sink):
+    volume = sink.get("volume", {})
+    if not isinstance(volume, dict):
+        return None
+    for item in volume.values():
+        if isinstance(item, dict):
+            raw = str(item.get("value_percent", ""))
+            match = re.search(r"(\d+)%", raw)
+            if match:
+                return int(match.group(1))
+    return None
+
+
+_INTERNAL_STREAM_TOKENS = (
+    "ariasphere", "fxsound", "easyeffects", "pulseeffects", "loopback", "internal", "filter", "dsp",
+)
+_DEAD_TARGETS = {"easyeffects_sink", "easyeffects_source", "fxsound_sink"}
+
+
+def _is_internal_audio_stream(properties):
+    """True for Ariasphere processed output, DSP, or loopback streams that must never be re-routed into ariasphere_sink."""
+    if not isinstance(properties, dict):
+        return False
+    if str(properties.get("media.role", "")).casefold() == "dsp":
+        return True
+    if str(properties.get("node.link-group", "")).casefold() == "ariasphere-afx":
+        return True
+    identity = " ".join(
+        str(properties.get(key, ""))
+        for key in ("application.name", "application.id", "media.name", "media.role", "node.name")
+    ).casefold()
+    return any(token in identity for token in _INTERNAL_STREAM_TOKENS)
+
+
+def sanitize_wireplumber_stream_properties(path=None):
+    """Strip dead EasyEffects targets and stuck muted/zero-volume Output/Audio stream-restore entries."""
+    if path is None:
+        state_root = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+        path = state_root / "wireplumber" / "stream-properties"
+    else:
+        path = Path(path)
+    if not path.is_file():
+        return False
+    try:
+        lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return False
+
+    out = []
+    changed = False
+    for line in lines:
+        if "=" not in line or line.lstrip().startswith("["):
+            out.append(line)
+            continue
+        key, raw_val = line.split("=", 1)
+        if not (key.startswith("Output/Audio:") or key.startswith("Input/Audio:")):
+            out.append(line)
+            continue
+        low_key = key.casefold()
+        if any(tok in low_key for tok in ("ariasphere", "fxsound", "easyeffects", "echo-cancel")):
+            if "ariasphere" in low_key:
+                out.append(line)
+                continue
+        try:
+            payload = json.loads(raw_val)
+        except ValueError:
+            out.append(line)
+            continue
+        if not isinstance(payload, dict):
+            out.append(line)
+            continue
+        entry_changed = False
+        if payload.get("target") in _DEAD_TARGETS:
+            payload.pop("target", None)
+            entry_changed = True
+        if key.startswith("Output/Audio:") and "ariasphere" not in low_key:
+            if payload.get("mute") is True:
+                payload["mute"] = False
+                entry_changed = True
+            vols = payload.get("channelVolumes")
+            if isinstance(vols, list) and vols and all(isinstance(v, (int, float)) and v < 0.08 for v in vols):
+                payload["channelVolumes"] = [1.0 for _ in vols]
+                payload["volume"] = 1.0
+                entry_changed = True
+        if entry_changed:
+            changed = True
+            out.append(f"{key}={json.dumps(payload, separators=(', ', ':'))}")
+        else:
+            out.append(line)
+
+    if not changed:
+        return False
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+        tmp.replace(path)
+        return True
+    except OSError:
+        return False
+
+
+def route_streams_to_ariasphere(pactl, ariasphere_sink_id=None, only_index=None, unmute_stuck=False):
+    """Ensure every non-internal playback app routes through ariasphere_sink and isn't stuck muted/0% by stream-restore."""
+    if not pactl:
+        return 0
+    try:
+        sinks = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sinks"], text=True, timeout=5))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+    afx = next((s for s in sinks if isinstance(s, dict) and s.get("name") == "ariasphere_sink"), None)
+    if afx is None:
+        return 0
+    afx_id = afx.get("index")
+    afx_muted = bool(afx.get("mute", False))
+    if not isinstance(afx_id, int):
+        return 0
+
+    # Respect an explicit user selection of a hardware output if default sink is deliberately another live sink,
+    # unless ariasphere_sink is the default or no explicit non-Ariasphere selection is active.
+    try:
+        default_sink = subprocess.check_output([pactl, "get-default-sink"], text=True, timeout=5).strip()
+    except (OSError, subprocess.SubprocessError):
+        default_sink = ""
+    if default_sink != "ariasphere_sink":
+        # Only force default onto ariasphere_sink when saved selection doesn't explicitly pin another sink.
+        saved_sink = ""
+        try:
+            saved_sink = json.loads(config_file("audio-selection.json").read_text()).get("sink", "")
+        except (OSError, ValueError):
+            pass
+        if not saved_sink or saved_sink == "ariasphere_sink":
+            set_audio_default(pactl, "sink", "ariasphere_sink")
+        else:
+            return 0
+
+    try:
+        streams = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sink-inputs"], text=True, timeout=5))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+    if not isinstance(streams, list):
+        return 0
+
+    touched = 0
+    for stream in streams:
+        if not isinstance(stream, dict):
+            continue
+        idx = stream.get("index")
+        if not isinstance(idx, int):
+            continue
+        if only_index is not None and idx != only_index:
+            continue
+        props = stream.get("properties", {})
+        if _is_internal_audio_stream(props):
+            continue
+        sink_id = stream.get("sink")
+        if isinstance(sink_id, int) and sink_id != afx_id:
+            subprocess.run([pactl, "move-sink-input", str(idx), "ariasphere_sink"], check=False, timeout=5,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            touched += 1
+        if unmute_stuck and not afx_muted:
+            if bool(stream.get("mute", False)):
+                subprocess.run([pactl, "set-sink-input-mute", str(idx), "0"], check=False, timeout=5,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                touched += 1
+            pct = _parse_sink_percent(stream)
+            if pct is not None and pct <= 5:
+                subprocess.run([pactl, "set-sink-input-volume", str(idx), "100%"], check=False, timeout=5,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                touched += 1
+    return touched
+
+
+def ensure_stream_not_stuck_zero(pactl, only_index=None):
+    """Prevent newly created per-app streams from starting stuck at 0% volume or muted when output is unmuted."""
+    if not pactl:
+        return 0
+    try:
+        sinks = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sinks"], text=True, timeout=5))
+        default_sink = subprocess.check_output([pactl, "get-default-sink"], text=True, timeout=5).strip()
+        streams = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sink-inputs"], text=True, timeout=5))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0
+    if not isinstance(streams, list):
+        return 0
+    default_muted = any(
+        isinstance(s, dict) and s.get("name") == default_sink and bool(s.get("mute", False))
+        for s in (sinks if isinstance(sinks, list) else [])
+    )
+    if default_muted:
+        return 0
+
+    touched = 0
+    for stream in streams:
+        if not isinstance(stream, dict):
+            continue
+        idx = stream.get("index")
+        if not isinstance(idx, int):
+            continue
+        if only_index is not None and idx != only_index:
+            continue
+        props = stream.get("properties", {})
+        if _is_internal_audio_stream(props):
+            continue
+        if bool(stream.get("mute", False)):
+            subprocess.run([pactl, "set-sink-input-mute", str(idx), "0"], check=False, timeout=5,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            touched += 1
+        pct = _parse_sink_percent(stream)
+        if pct is not None and pct <= 5:
+            subprocess.run([pactl, "set-sink-input-volume", str(idx), "100%"], check=False, timeout=5,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            touched += 1
+    return touched
+
+
+_VIRTUAL_SINKS = {"ariasphere_sink", "fxsound_sink", "auto_null"}
+
+
+def audio_output_device_key(sink_name, active_port=None):
+    """Build a stable Shared Preferences key for a physical audio output device + active port."""
+    name = str(sink_name or "").strip()
+    if not name or name in _VIRTUAL_SINKS:
+        return ""
+    bt_match = re.match(r"^(?:bluez_output|bluez_sink)\.([0-9A-Fa-f_]+)", name)
+    if bt_match:
+        base = f"bluez_output.{bt_match.group(1).upper()}"
+    else:
+        base = re.sub(r"\.\d+$", "", name)
+    port = str(active_port or "").strip()
+    return f"{base}::{port}" if port else base
+
+
+def _ariasphere_control_socket_path():
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(runtime) / "voltrix-afx" / "control.sock"
+
+
+def _ariasphere_saved_output_node():
+    config_root = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
+    state_root = Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state")))
+    for path in (config_root / "voltrix-afx" / "output-node", state_root / "voltrix-afx" / "output-node"):
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore").strip()
+            if text:
+                return text
+        except OSError:
+            continue
+    return ""
+
+
+def _ariasphere_set_output_node(node_name):
+    """Switch Ariasphere's live hardware target output via control.sock (`OUTPUT <node>`)."""
+    target = str(node_name or "").strip()
+    if not target or target in _VIRTUAL_SINKS:
+        return False
+    sock_path = _ariasphere_control_socket_path()
+    if not sock_path.is_socket():
+        return False
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(0.6)
+            client.connect(str(sock_path))
+            client.sendall(f"OUTPUT {target}\n".encode("utf-8"))
+            data = b""
+            while b"\n" not in data and len(data) < 65536:
+                chunk = client.recv(4096)
+                if not chunk:
+                    break
+                data += chunk
+        if not data:
+            return False
+        payload = json.loads(data.decode("utf-8", errors="ignore").splitlines()[0])
+        return bool(payload.get("ok"))
+    except (OSError, ValueError, IndexError):
+        return False
+
+
+def _ariasphere_target_output_name():
+    # First ask the live Ariasphere control socket (`STATUS`) for its current hardware output node so Bluetooth / HDMI /
+    # Speakers / 3.5mm switches always resolve to the exact active hardware sink rather than falling back to hw_sinks[0].
+    sock_path = _ariasphere_control_socket_path()
+    if sock_path.is_socket():
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+                client.settimeout(0.35)
+                client.connect(str(sock_path))
+                client.sendall(b"STATUS\n")
+                data = b""
+                while b"\n" not in data and len(data) < 65536:
+                    chunk = client.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+            payload = json.loads(data.decode("utf-8", errors="ignore").splitlines()[0])
+            node = str(payload.get("output") or payload.get("output_node") or "").strip()
+            if node:
+                return node
+        except (OSError, ValueError, IndexError):
+            pass
+    return _ariasphere_saved_output_node()
+
+
+def _strip_sink_instance_suffix(name):
+    return re.sub(r"\.\d+$", "", str(name or "").strip())
+
+
+def _resolve_active_hardware_sink(sinks, default_sink_name, preferred_sink_name=None):
+    hw_sinks = [
+        s for s in sinks
+        if isinstance(s, dict) and s.get("name") and s.get("name") not in _VIRTUAL_SINKS
+    ]
+    if not hw_sinks:
+        return None
+
+    def find_match(target):
+        if not target or target in _VIRTUAL_SINKS:
+            return None
+        exact = next((s for s in hw_sinks if s.get("name") == target), None)
+        if exact is not None:
+            return exact
+        target_base = _strip_sink_instance_suffix(target)
+        return next((s for s in hw_sinks if _strip_sink_instance_suffix(s.get("name")) == target_base), None)
+
+    for candidate in (preferred_sink_name, default_sink_name, _ariasphere_target_output_name()):
+        matched = find_match(candidate)
+        if matched is not None:
+            return matched
+    return hw_sinks[0]
+
+
+def audio_input_device_key(source_name, active_port=None):
+    """Build a stable Shared Preferences key for an audio input source + active port."""
+    name = str(source_name or "").strip()
+    if not name or name.endswith(".monitor"):
+        return ""
+    bt_match = re.match(r"^(?:bluez_input|bluez_source)\.([0-9A-Fa-f_]+)", name)
+    if bt_match:
+        base = f"bluez_input.{bt_match.group(1).upper()}"
+    else:
+        base = re.sub(r"\.\d+$", "", name)
+    port = str(active_port or "").strip()
+    return f"{base}::{port}" if port else base
+
+
+def _load_audio_device_volume_prefs():
+    prefs_file = config_file("audio-device-volumes.json")
+    try:
+        raw = json.loads(prefs_file.read_text(encoding="utf-8")) if prefs_file.is_file() else {}
+    except (OSError, ValueError):
+        raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    devices = raw.get("devices")
+    if not isinstance(devices, dict):
+        devices = {}
+    inputs = raw.get("inputs")
+    if not isinstance(inputs, dict):
+        inputs = {}
+    return {
+        "version": 1,
+        "active_device_key": str(raw.get("active_device_key") or ""),
+        "devices": devices,
+        "active_input_key": str(raw.get("active_input_key") or ""),
+        "inputs": inputs,
+    }
+
+
+def _save_audio_device_volume_prefs(prefs):
+    prefs_file = config_file("audio-device-volumes.json")
+    try:
+        prefs_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = prefs_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(prefs, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        tmp.replace(prefs_file)
+    except OSError:
+        pass
+
+
+def _acquire_volume_prefs_lock():
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    try:
+        runtime.mkdir(parents=True, exist_ok=True)
+        lock_file = (runtime / "voltrix-audio-volume-prefs.lock").open("w")
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        return lock_file
+    except OSError:
+        return None
+
+
+def _apply_sink_volume_and_mute(pactl, sink, target_pct, target_mute):
+    if not isinstance(sink, dict):
+        return
+    name = sink.get("name", "")
+    if not name:
+        return
+    if target_pct is not None:
+        clamped = max(0, min(252, int(target_pct)))
+        if _parse_sink_percent(sink) != clamped:
+            subprocess.run([pactl, "set-sink-volume", name, f"{clamped}%"], check=False, timeout=5,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if target_mute is not None and bool(sink.get("mute", False)) != bool(target_mute):
+        subprocess.run([pactl, "set-sink-mute", name, "1" if target_mute else "0"], check=False, timeout=5,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def save_device_volume_preference(pactl, sink, volume_pct, muted=None, also_mirror_ariasphere=True):
+    """Persist a volume/mute preference for a physical output sink+port and sync active Ariasphere pair."""
+    lock = _acquire_volume_prefs_lock()
+    try:
+        try:
+            sinks = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sinks"], text=True, timeout=5))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            sinks = []
+        if not isinstance(sinks, list):
+            sinks = []
+        try:
+            default_sink = subprocess.check_output([pactl, "get-default-sink"], text=True, timeout=5).strip()
+        except (OSError, subprocess.SubprocessError):
+            default_sink = ""
+
+        afx = next((s for s in sinks if isinstance(s, dict) and s.get("name") == "ariasphere_sink"), None)
+        sink_name = sink.get("name", "") if isinstance(sink, dict) else str(sink or "")
+        if sink_name == "ariasphere_sink":
+            target_hw = _resolve_active_hardware_sink(sinks, default_sink)
+        else:
+            target_hw = next((s for s in sinks if isinstance(s, dict) and s.get("name") == sink_name), None)
+            if target_hw is None and isinstance(sink, dict):
+                target_hw = sink
+        if target_hw is None:
+            return
+
+        device_key = audio_output_device_key(target_hw.get("name"), target_hw.get("active_port"))
+        if not device_key:
+            return
+
+        clamped = max(0, min(252, int(volume_pct)))
+        is_muted = bool(target_hw.get("mute", False)) if muted is None else bool(muted)
+
+        prefs = _load_audio_device_volume_prefs()
+        prefs["devices"][device_key] = {"volume": clamped, "mute": is_muted}
+        active_hw = _resolve_active_hardware_sink(sinks, default_sink)
+        if active_hw is not None and active_hw.get("name") == target_hw.get("name"):
+            prefs["active_device_key"] = device_key
+        _save_audio_device_volume_prefs(prefs)
+
+        if sink_name == "ariasphere_sink":
+            # The speaker stays at 0 dB; following the slider here made it jump on every step.
+            _apply_sink_volume_and_mute(pactl, target_hw, 100, is_muted)
+        elif also_mirror_ariasphere and afx is not None and active_hw is not None and active_hw.get("name") == target_hw.get("name"):
+            if default_sink == "ariasphere_sink":
+                _apply_sink_volume_and_mute(pactl, afx, clamped, is_muted)
+    finally:
+        if lock is not None:
+            try:
+                lock.close()
+            except OSError:
+                pass
+
+
+def sync_sinks_to_ariasphere(pactl, changed_sink_id=None, explicit_device_sink=None):
+    """Maintain per-output-device Volume Shared Preferences and keep Ariasphere synced with the active output device."""
+    lock = _acquire_volume_prefs_lock()
+    try:
+        try:
+            sinks = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sinks"], text=True, timeout=5))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+        if not isinstance(sinks, list):
+            return None
+
+        afx = next((s for s in sinks if isinstance(s, dict) and s.get("name") == "ariasphere_sink"), None)
+        afx_index = afx.get("index") if isinstance(afx, dict) and isinstance(afx.get("index"), int) else None
+
+        try:
+            default_sink = subprocess.check_output([pactl, "get-default-sink"], text=True, timeout=5).strip()
+        except (OSError, subprocess.SubprocessError):
+            default_sink = "ariasphere_sink" if afx is not None else ""
+
+        if afx is None:
+            ensure_default_audio_volumes(pactl)
+
+        active_hw = _resolve_active_hardware_sink(sinks, default_sink, preferred_sink_name=explicit_device_sink)
+        if active_hw is None:
+            return afx_index
+
+        current_key = audio_output_device_key(active_hw.get("name"), active_hw.get("active_port"))
+        if not current_key:
+            return afx_index
+
+        prefs = _load_audio_device_volume_prefs()
+        devices = prefs["devices"]
+        previous_key = prefs.get("active_device_key", "")
+        device_switched = (explicit_device_sink is not None) or (previous_key != current_key)
+        prefs_changed = False
+
+        if device_switched:
+            saved = devices.get(current_key)
+            if isinstance(saved, dict) and isinstance(saved.get("volume"), (int, float)):
+                target_pct = max(0, min(252, int(round(saved["volume"]))))
+                target_mute = bool(saved.get("mute", False))
+            else:
+                hw_pct = _parse_sink_percent(active_hw)
+                afx_pct = _parse_sink_percent(afx) if afx is not None else None
+                target_pct = hw_pct if hw_pct is not None else (afx_pct if afx_pct is not None else 100)
+                target_mute = bool(active_hw.get("mute", False))
+                devices[current_key] = {"volume": target_pct, "mute": target_mute}
+            prefs["active_device_key"] = current_key
+            prefs_changed = True
+            if afx is not None and (default_sink == "ariasphere_sink" or not default_sink):
+                # Ariasphere first: raising the speaker before media is turned down would blast.
+                _apply_sink_volume_and_mute(pactl, afx, target_pct, target_mute)
+                _apply_sink_volume_and_mute(pactl, active_hw, 100, target_mute)
+            else:
+                _apply_sink_volume_and_mute(pactl, active_hw, target_pct, target_mute)
+        else:
+            changed_sink = next(
+                (s for s in sinks if isinstance(s, dict) and s.get("index") == changed_sink_id),
+                None,
+            ) if changed_sink_id is not None else None
+
+            if changed_sink is not None and changed_sink.get("name") not in _VIRTUAL_SINKS and changed_sink.get("name") != active_hw.get("name"):
+                # User adjusted an inactive hardware output independently: save under its own key only.
+                other_key = audio_output_device_key(changed_sink.get("name"), changed_sink.get("active_port"))
+                other_pct = _parse_sink_percent(changed_sink)
+                if other_key and other_pct is not None and not (afx is not None and other_pct == 100):
+                    other_entry = {"volume": other_pct, "mute": bool(changed_sink.get("mute", False))}
+                    if devices.get(other_key) != other_entry:
+                        devices[other_key] = other_entry
+                        prefs_changed = True
+            elif changed_sink_id is None and isinstance(devices.get(current_key), dict):
+                # A startup/reconnect/new-sink sync, not a user change: a restarted audio server or
+                # hardware sink pinned at 100% for Ariasphere must restore our saved preference instead
+                # of overwriting audio-device-volumes.json with 100%.
+                saved = devices[current_key]
+                if afx is not None and (default_sink == "ariasphere_sink" or not default_sink):
+                    _apply_sink_volume_and_mute(pactl, afx, saved.get("volume"), saved.get("mute"))
+                    _apply_sink_volume_and_mute(pactl, active_hw, 100, saved.get("mute"))
+                else:
+                    _apply_sink_volume_and_mute(pactl, active_hw, saved.get("volume"), saved.get("mute"))
+            elif afx is not None and (changed_sink_id is None or changed_sink_id == afx_index):
+                target_pct = _parse_sink_percent(afx)
+                target_mute = bool(afx.get("mute", False))
+                if target_pct is not None:
+                    entry = {"volume": target_pct, "mute": target_mute}
+                    if devices.get(current_key) != entry:
+                        devices[current_key] = entry
+                        prefs_changed = True
+                    _apply_sink_volume_and_mute(pactl, active_hw, 100, target_mute)
+            elif afx is not None and (default_sink == "ariasphere_sink" or not default_sink):
+                # The speaker changed on its own. 100% is our pin; any other level is taken as a media change.
+                hw_pct = _parse_sink_percent(active_hw)
+                if hw_pct is not None and hw_pct != 100:
+                    target_mute = bool(active_hw.get("mute", False))
+                    devices[current_key] = {"volume": hw_pct, "mute": target_mute}
+                    prefs_changed = True
+                    _apply_sink_volume_and_mute(pactl, afx, hw_pct, target_mute)
+                    _apply_sink_volume_and_mute(pactl, active_hw, 100, target_mute)
+            else:
+                target_pct = _parse_sink_percent(active_hw)
+                target_mute = bool(active_hw.get("mute", False))
+                if target_pct is not None:
+                    entry = {"volume": target_pct, "mute": target_mute}
+                    if devices.get(current_key) != entry:
+                        devices[current_key] = entry
+                        prefs_changed = True
+                    if afx is not None and (default_sink == "ariasphere_sink" or not default_sink):
+                        _apply_sink_volume_and_mute(pactl, afx, target_pct, target_mute)
+
+        if prefs_changed:
+            _save_audio_device_volume_prefs(prefs)
+        return afx_index
+    finally:
+        if lock is not None:
+            try:
+                lock.close()
+            except OSError:
+                pass
+
+
+def _raw_volume(volume):
+    """First channel of a pactl JSON volume, in raw units (65536 = 100%); percentages are too coarse for mics."""
+    return next((item.get("value") for item in (volume or {}).values() if isinstance(item, dict)), None)
+
+
+def _apply_source_volume_and_mute(pactl, source, target_raw, target_mute):
+    if not isinstance(source, dict):
+        return
+    name = source.get("name", "")
+    if not name:
+        return
+    if target_raw is not None and _raw_volume(source.get("volume")) != int(target_raw):
+        subprocess.run([pactl, "set-source-volume", name, str(max(0, int(target_raw)))], check=False, timeout=5,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if target_mute is not None and bool(source.get("mute", False)) != bool(target_mute):
+        subprocess.run([pactl, "set-source-mute", name, "1" if target_mute else "0"], check=False, timeout=5,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def sync_source_volumes(pactl, changed_source_id=None, explicit_source=None):
+    """Remember each microphone's level and mute, restore them on device changes; new devices start at 0 dB."""
+    if not pactl:
+        return
+    lock = _acquire_volume_prefs_lock()
+    try:
+        try:
+            raw_sources = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sources"], text=True, timeout=5))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return
+        if not isinstance(raw_sources, list):
+            return
+        sources = [
+            s for s in raw_sources
+            if isinstance(s, dict) and s.get("name") and not str(s.get("name")).endswith(".monitor")
+        ]
+        if not sources:
+            return
+        try:
+            default_source = subprocess.check_output([pactl, "get-default-source"], text=True, timeout=5).strip()
+        except (OSError, subprocess.SubprocessError):
+            default_source = ""
+
+        def unity_of(source):
+            return (source.get("base_volume") or {}).get("value", 65536)
+
+        def in_range(source, raw):
+            # Above 200% (+12 dB) the user cannot have chosen it: something else reset the level.
+            return raw <= unity_of(source) * (slider_to_pa_percent(200) / 100.0) + 1
+
+        def find_source(target):
+            if not target:
+                return None
+            exact = next((s for s in sources if s.get("name") == target), None)
+            if exact is not None:
+                return exact
+            base = _strip_sink_instance_suffix(target)
+            return next((s for s in sources if _strip_sink_instance_suffix(s.get("name")) == base), None)
+
+        active_src = find_source(explicit_source) or find_source(default_source) or sources[0]
+        current_key = audio_input_device_key(active_src.get("name"), active_src.get("active_port"))
+        if not current_key:
+            return
+
+        prefs = _load_audio_device_volume_prefs()
+        inputs = prefs["inputs"]
+        switched = explicit_source is not None or prefs.get("active_input_key", "") != current_key
+        # An event naming one source is a level change to remember; anything else is a (re)connect to restore.
+        changed_src = None if switched else next((s for s in sources if s.get("index") == changed_source_id), None)
+        prefs_changed = False
+        if changed_src is not None:
+            raw = _raw_volume(changed_src.get("volume"))
+            if raw is not None and not in_range(changed_src, raw):
+                active_src, changed_src = changed_src, None
+                current_key = audio_input_device_key(active_src.get("name"), active_src.get("active_port"))
+        if changed_src is not None:
+            key = audio_input_device_key(changed_src.get("name"), changed_src.get("active_port"))
+            level = _raw_volume(changed_src.get("volume"))
+            if key and level is not None:
+                entry = {"volume": level, "mute": bool(changed_src.get("mute", False)), "v": 2}
+                if inputs.get(key) != entry:
+                    inputs[key] = entry
+                    prefs_changed = True
+        else:
+            saved = inputs.get(current_key)
+            if not isinstance(saved, dict) or saved.get("v") != 2 or not in_range(active_src, saved["volume"]):  # v1 entries were forced to maximum gain
+                unity = unity_of(active_src)
+                mute = saved.get("mute") if isinstance(saved, dict) else active_src.get("mute", False)
+                saved = {"volume": unity, "mute": bool(mute), "v": 2}
+                inputs[current_key] = saved
+                prefs_changed = True
+            _apply_source_volume_and_mute(pactl, active_src, saved["volume"], saved["mute"])
+            if switched and prefs.get("active_input_key") != current_key:
+                prefs["active_input_key"] = current_key
+                prefs_changed = True
+
+        if prefs_changed:
+            _save_audio_device_volume_prefs(prefs)
+    finally:
+        if lock is not None:
+            try:
+                lock.close()
+            except OSError:
+                pass
+
+
+def ensure_default_audio_volumes(pactl, only_sink=None):
+    """Fallback when Ariasphere is offline: initialize unseen hardware outputs to 100% once."""
+    state_file = config_file("audio-default-volumes.json")
+    try:
+        raw = json.loads(state_file.read_text()) if state_file.exists() else {}
+    except (OSError, ValueError):
+        raw = {}
+    if raw.get("version") != 2:
+        raw = {"version": 2, "initialized_sinks": [], "default_source_initialized": bool(raw.get("default_source_initialized", False))}
+    seen = list(raw.get("initialized_sinks", []))
+    seen_set = set(seen)
+    changed = False
+    skip = {"auto_null", "ariasphere_sink", "fxsound_sink"}
+
+    if only_sink is not None:
+        candidates = [only_sink] if only_sink and only_sink not in skip else []
+    else:
+        try:
+            listing = subprocess.check_output([pactl, "list", "short", "sinks"], text=True, timeout=5)
+            candidates = [
+                fields[1] for line in listing.splitlines()
+                if len(fields := line.split()) > 1 and fields[1] not in skip
+            ]
+        except (OSError, subprocess.SubprocessError):
+            candidates = []
+
+    for sink in candidates:
+        if sink in seen_set:
+            continue
+        result = subprocess.run([pactl, "set-sink-volume", sink, "100%"], check=False, timeout=5,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if result.returncode == 0:
+            seen_set.add(sink)
+            seen.append(sink)
+            changed = True
+
+    if changed:
+        raw["version"] = 2
+        raw["initialized_sinks"] = seen
+        try:
+            state_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = state_file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(raw) + "\n")
+            tmp.replace(state_file)
+        except OSError:
+            pass
+
+
+def split_audio_target(value):
+    """Split an optional 'node::port' target into (node, port_or_none)."""
+    text = str(value or "").strip()
+    if "::" in text:
+        node, port = text.split("::", 1)
+        return node.strip(), port.strip() or None
+    return text, None
+
+
+def _load_audio_selections():
+    selection_file = config_file("audio-selection.json")
+    try:
+        raw = json.loads(selection_file.read_text(encoding="utf-8")) if selection_file.is_file() else {}
+        return raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_audio_selections(selections):
+    selection_file = config_file("audio-selection.json")
+    try:
+        selection_file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = selection_file.with_suffix(".tmp")
+        temporary.write_text(json.dumps(selections) + "\n", encoding="utf-8")
+        temporary.replace(selection_file)
+    except OSError:
+        pass
+
+
+def set_audio_port(pactl, kind, node, port):
+    """Switch only the specified sink or source port without touching the opposite audio direction."""
+    if not pactl or not node or not port:
+        return False
+    cmd = "set-sink-port" if kind == "sink" else "set-source-port"
+    result = subprocess.run([pactl, cmd, node, port], capture_output=True, timeout=5)
+    return result.returncode == 0
+
+
+def _snapshot_active_source_ports(pactl):
+    """Return {source_name: active_port} for hardware sources so jack plug events cannot hijack input."""
+    if not pactl:
+        return {}
+    try:
+        sources = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sources"], text=True, timeout=5))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {}
+    snapshot = {}
+    for src in sources if isinstance(sources, list) else []:
+        if not isinstance(src, dict):
+            continue
+        name = str(src.get("name") or "")
+        if not name or name.endswith(".monitor"):
+            continue
+        port = str(src.get("active_port") or "")
+        if port:
+            snapshot[name] = port
+    return snapshot
+
+
+def restore_audio_ports(pactl, kinds=("sink", "source")):
+    """Re-apply saved independent output/input port selections without coupling 3.5mm jack input and output."""
+    if not pactl:
+        return
+    selections = _load_audio_selections()
+    for kind in kinds:
+        saved_port = str(selections.get(f"{kind}_port") or "").strip()
+        saved_node = str(selections.get(f"{kind}_port_node") or selections.get(kind) or "").strip()
+        if not saved_port:
+            continue
+        try:
+            items = json.loads(subprocess.check_output([pactl, "-f", "json", "list", kind + "s"], text=True, timeout=5))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+        if not isinstance(items, list):
+            continue
+        available_names = {str(item.get("name") or "") for item in items if isinstance(item, dict) and item.get("name")}
+        target_name = resolve_saved_audio_node(pactl, kind, saved_node, available_names) if saved_node else None
+        if not target_name:
+            target_name = next(
+                (str(item.get("name")) for item in items if isinstance(item, dict)
+                 and any(isinstance(p, dict) and p.get("name") == saved_port for p in (item.get("ports") or []))),
+                None,
+            )
+        if not target_name:
+            continue
+        target_item = next((item for item in items if isinstance(item, dict) and item.get("name") == target_name), None)
+        if not target_item:
+            continue
+        ports = {str(p.get("name") or ""): p for p in (target_item.get("ports") or []) if isinstance(p, dict)}
+        if saved_port not in ports:
+            continue
+        # Only skip restoring an external 3.5mm port if it is physically unplugged (not available).
+        # Built-in ports (Speakers / Internal Microphone) are marked 'not available' by ALSA when a 3.5mm jack
+        # is inserted even though they still work independently, so always allow restoring built-in ports.
+        is_external_jack_port = saved_port in ("analog-output-headphones", "analog-input-mic", "analog-input-headset-mic", "analog-input-headphone-mic")
+        if is_external_jack_port and str(ports[saved_port].get("availability") or "") == "not available":
+            continue
+        if str(target_item.get("active_port") or "") != saved_port:
+            set_audio_port(pactl, kind, target_name, saved_port)
+
+
+def ensure_duplex_hdmi_profiles(pactl):
+    """Ensure ALSA cards using an output-only HDMI profile keep analog input active via the matching +input duplex profile."""
+    if not pactl:
+        return
+    try:
+        cards = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "cards"], text=True, timeout=5))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return
+    for card in cards if isinstance(cards, list) else []:
+        if not isinstance(card, dict):
+            continue
+        card_name = str(card.get("name") or "")
+        if not card_name.startswith("alsa_card."):
+            continue
+        active = str(card.get("active_profile") or "")
+        profiles = card.get("profiles") or {}
+        if not active or active in ("off", "pro-audio") or not isinstance(profiles, dict):
+            continue
+        active_info = profiles.get(active)
+        if not isinstance(active_info, dict) or active_info.get("sources", 0) > 0:
+            continue
+        # Output-only HDMI/analog profile on a card that also supports duplex input: switch to <active>+input:analog-stereo
+        # so selecting HDMI output never hides the laptop's microphone input.
+        duplex_candidates = [
+            (pname, pinfo)
+            for pname, pinfo in profiles.items()
+            if isinstance(pinfo, dict)
+            and pinfo.get("available") not in (False, "no")
+            and pinfo.get("sources", 0) > 0
+            and pinfo.get("sinks", 0) > 0
+            and pname.startswith(active + "+input:")
+        ]
+        if duplex_candidates:
+            best = max(duplex_candidates, key=lambda item: int(item[1].get("priority", 0)))[0]
+            subprocess.run([pactl, "set-card-profile", card_name, best], check=False, timeout=5,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def enforce_independent_audio_ports(pactl, previous_source_ports=None):
+    """Keep Audio Input and Audio Output separated across 3.5mm jack, Bluetooth, and HDMI events."""
+    if not pactl:
+        return
+    ensure_duplex_hdmi_profiles(pactl)
+    selections = _load_audio_selections()
+    saved_source = str(selections.get("source") or "").strip()
+    saved_source_port = str(selections.get("source_port") or "").strip()
+    saved_source_node = str(selections.get("source_port_node") or saved_source).strip()
+    try:
+        sources = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "sources"], text=True, timeout=5))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return
+    if not isinstance(sources, list):
+        return
+    available_names = {str(s.get("name") or "") for s in sources if isinstance(s, dict) and s.get("name")}
+    target_source_name = resolve_saved_audio_node(pactl, "source", saved_source_node, available_names) if saved_source_node else None
+
+    # Prevent Bluetooth headset connection from silently hijacking Audio Input when the user did not choose a Bluetooth mic.
+    try:
+        current_default_source = subprocess.check_output([pactl, "get-default-source"], text=True, timeout=5).strip()
+    except (OSError, subprocess.SubprocessError):
+        current_default_source = ""
+    if current_default_source.startswith("bluez_") and not saved_source.startswith("bluez_"):
+        fallback_source = target_source_name or next(
+            (str(s.get("name")) for s in sources if isinstance(s, dict)
+             and str(s.get("name") or "").startswith("alsa_input.")),
+            None,
+        )
+        if fallback_source and fallback_source != current_default_source:
+            set_audio_default(pactl, "source", fallback_source)
+
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        name = str(src.get("name") or "")
+        if not name or name.endswith(".monitor"):
+            continue
+        ports = {str(p.get("name") or ""): p for p in (src.get("ports") or []) if isinstance(p, dict)}
+        if len(ports) < 2:
+            continue
+        active_port = str(src.get("active_port") or "")
+        # Determine desired independent input port: explicit user selection first, else previous active port
+        # if ALSA auto-flipped from Internal Microphone to 3.5mm Microphone on jack insertion.
+        desired_port = None
+        if saved_source_port and (not target_source_name or target_source_name == name) and saved_source_port in ports:
+            is_ext_mic = saved_source_port in ("analog-input-mic", "analog-input-headset-mic", "analog-input-headphone-mic")
+            if is_ext_mic and str(ports[saved_source_port].get("availability") or "") == "not available":
+                # 3.5mm mic was unplugged; fall back cleanly to built-in internal mic.
+                if "analog-input-internal-mic" in ports:
+                    desired_port = "analog-input-internal-mic"
+            else:
+                desired_port = saved_source_port
+        elif previous_source_ports and name in previous_source_ports:
+            prev = previous_source_ports[name]
+            if prev == "analog-input-internal-mic" and active_port in ("analog-input-mic", "analog-input-headset-mic", "analog-input-headphone-mic") and prev in ports:
+                # 3.5mm jack was just plugged in and WirePlumber forcibly switched input away from Internal Mic.
+                desired_port = prev
+        if desired_port and desired_port != active_port:
+            set_audio_port(pactl, "source", name, desired_port)
+
+
+def _find_node_name_by_index(pactl, kind, node_id):
+    """Return the PipeWire node name for a sink/source numeric index, or '' if not found."""
+    try:
+        items = json.loads(subprocess.check_output(
+            [pactl, "-f", "json", "list", kind + "s"], text=True, timeout=5,
+        ))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
+    if not isinstance(items, list):
+        return ""
+    for item in items:
+        if isinstance(item, dict) and item.get("index") == node_id:
+            return str(item.get("name") or "").strip()
+    return ""
+
+
+def _move_non_internal_streams(pactl, kind, target_node):
+    try:
+        streams = json.loads(subprocess.check_output(
+            [pactl, "-f", "json", "list", "sink-inputs" if kind == "sink" else "source-outputs"],
+            text=True, timeout=5,
+        ))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return
+    if not isinstance(streams, list):
+        return
+    for stream in streams:
+        if not isinstance(stream, dict) or not isinstance(stream.get("index"), int):
+            continue
+        props = stream.get("properties", {})
+        if _is_internal_audio_stream(props):
+            continue
+        subprocess.run(
+            [pactl, "move-sink-input" if kind == "sink" else "move-source-output", str(stream["index"]), target_node],
+            check=False, timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+
+def _restore_preferred_hardware_output(pactl, all_sinks, selections):
+    """Ensure the previously selected physical output (e.g. HDMI Monitor 2, USB/BT headset) is active on Ariasphere or default sink."""
+    preferred_hw = str(selections.get("sink_hw") or "").strip() or _ariasphere_saved_output_node()
+    if not preferred_hw or preferred_hw in _VIRTUAL_SINKS:
+        return False
+    resolved = resolve_saved_audio_node(pactl, "sink", preferred_hw, set(all_sinks))
+    if not resolved or resolved in _VIRTUAL_SINKS:
+        return False
+    if "ariasphere_sink" in all_sinks:
+        current_afx = _ariasphere_target_output_name()
+        if _strip_sink_instance_suffix(current_afx) != _strip_sink_instance_suffix(resolved):
+            return _ariasphere_set_output_node(resolved)
+        return True
+    set_audio_default(pactl, "sink", resolved)
+    return True
+
+
+def handle_new_audio_node(pactl, kind, node_id, during_startup=False):
+    """Auto-switch to a newly connected physical audio output/input, or restore a previously selected device that just re-enumerated."""
+    name = _find_node_name_by_index(pactl, kind, node_id)
+    if not name or not automatic_audio_candidate(name):
+        return False
+    if kind == "sink" and name in _VIRTUAL_SINKS:
+        return False
+    if kind == "source" and name.endswith(".monitor"):
+        return False
+
+    selections = _load_audio_selections()
+    try:
+        listing = subprocess.check_output([pactl, "list", "short", kind + "s"], text=True, timeout=5)
+        all_nodes = [fields[1] for line in listing.splitlines() if len(fields := line.split()) > 1]
+    except (OSError, subprocess.SubprocessError):
+        all_nodes = [name]
+
+    if during_startup:
+        # During startup/restart cooldown (e.g. HDMI monitor re-enumerating after `vlt restart`),
+        # only auto-switch if this node matches the previously selected hardware device.
+        saved_hw = (
+            str(selections.get("sink_hw") or "").strip() or _ariasphere_saved_output_node()
+            if kind == "sink"
+            else str(selections.get("source_hw") or selections.get("source") or "").strip()
+        )
+        if not saved_hw or _strip_sink_instance_suffix(saved_hw) != _strip_sink_instance_suffix(name):
+            return False
+
+    if kind == "sink":
+        selections["sink_hw"] = name
+        if "ariasphere_sink" in all_nodes:
+            selections["sink"] = "ariasphere_sink"
+            _save_audio_selections(selections)
+            set_audio_default(pactl, "sink", "ariasphere_sink")
+            _ariasphere_set_output_node(name)
+        else:
+            selections["sink"] = name
+            _save_audio_selections(selections)
+            set_audio_default(pactl, "sink", name)
+            _move_non_internal_streams(pactl, "sink", name)
+        return True
+
+    # Audio Input (source): auto-switch to newly connected microphone (USB/BT/external).
+    selections["source_hw"] = name
+    selections["source"] = name
+    _save_audio_selections(selections)
+    set_audio_default(pactl, "source", name)
+    _move_non_internal_streams(pactl, "source", name)
+    return True
+
+
+def restore_audio_defaults(pactl, force_saved=False):
+    """Restore physical defaults (including Ariasphere's saved hardware output), excluding effects processors and monitors."""
+    try:
+        info = subprocess.check_output([pactl, "info"], text=True, timeout=5)
+        nodes = saved_wireplumber_nodes()
+        try:
+            selections = json.loads(config_file("audio-selection.json").read_text())
+        except (OSError, ValueError):
+            selections = {}
+        for kind, label in (("sink", "Sink"), ("source", "Source")):
+            listing = subprocess.check_output([pactl, "list", "short", kind + "s"], text=True, timeout=5)
+            all_nodes = [fields[1] for line in listing.splitlines()
+                         if len(fields := line.split()) > 1]
+            available = [name for name in all_nodes if automatic_audio_candidate(name)]
+            current = re.search(rf"^Default {label}:\s*(.+)$", info, re.MULTILINE)
+            current_name = current.group(1).strip() if current else ""
+            if kind == "sink":
+                _restore_preferred_hardware_output(pactl, all_nodes, selections)
+            selected = resolve_saved_audio_node(pactl, kind, selections.get(kind, ""), set(all_nodes))
+            if selected:
+                if selected != current_name:
+                    set_audio_default(pactl, kind, selected)
+                continue
+            if not force_saved and current_name in all_nodes:
+                continue
+            key = "default.configured.audio." + kind
+            preferred = [nodes.get(key, "")]
+            preferred.extend(value for name, value in sorted(nodes.items()) if name.startswith(key + "."))
+            candidate = next((resolved for name in preferred
+                              if (resolved := resolve_saved_audio_node(pactl, kind, name, set(all_nodes)))), None)
+            fallback = [name for name in available if kind != "source" or not name.startswith("bluez")]
+            candidate = candidate or (current_name if current_name in all_nodes else None) or next(iter(fallback), None)
+            if candidate and candidate != current_name:
+                set_audio_default(pactl, kind, candidate)
+    except (OSError, subprocess.SubprocessError):
+        return
+
+
+def restore_audio_profiles(pactl, attempts=1, delay=0.0):
+    """Restore saved ALSA card profiles when WirePlumber exposes them as Off."""
+    preferences = saved_wireplumber_profiles()
+    saved_nodes = saved_wireplumber_nodes()
+
+    def stable_card_suffix(card):
+        # WirePlumber 0.5 may append a profile index (for example `.2`) to
+        # device.name. Saved node/profile state uses the stable PCI bus path,
+        # so match by that instead of the volatile PipeWire card name.
+        bus_path = card.get("properties", {}).get("device.bus_path", "")
+        if bus_path:
+            return bus_path.replace(":", "_")
+        name = card.get("name", "")
+        return name.removeprefix("alsa_card.")
+
+    def primary_saved_node_for_card(card):
+        suffix = stable_card_suffix(card)
+        for key, prefix in (
+            ("default.configured.audio.sink", "alsa_output."),
+            ("default.configured.audio.source", "alsa_input."),
+        ):
+            node = saved_nodes.get(key, "")
+            if node.startswith(f"{prefix}{suffix}."):
+                return node
+        return None
+
+    for attempt in range(max(1, attempts)):
+        try:
+            cards = json.loads(subprocess.check_output(
+                [pactl, "-f", "json", "list", "cards"], text=True, timeout=5,
+            ))
+        except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
+            cards = []
+        changed = False
+        needs_retry = not cards
+        preferred_cards = set()
+        try:
+            available_nodes = {
+                fields[1]
+                for command in ("sinks", "sources")
+                for line in subprocess.check_output(
+                    [pactl, "list", "short", command], text=True, timeout=5,
+                ).splitlines()
+                if len(fields := line.split("\t")) > 1
+            }
+        except (OSError, subprocess.SubprocessError):
+            available_nodes = set()
+        for card in cards:
+            card_name = card.get("name", "")
+            if not card_name.startswith("alsa_card."):
+                continue
+            card_suffix = stable_card_suffix(card)
+            if any(
+                saved_nodes.get(key, "").startswith(prefix + card_suffix + ".")
+                for key, prefix in (
+                    ("default.configured.audio.sink", "alsa_output."),
+                    ("default.configured.audio.source", "alsa_input."),
+                )
+            ):
+                preferred_cards.add(card_name)
+        has_saved_alsa_default = any(
+            saved_nodes.get(key, "").startswith(prefix)
+            for key, prefix in (
+                ("default.configured.audio.sink", "alsa_output."),
+                ("default.configured.audio.source", "alsa_input."),
+            )
+        )
+        if has_saved_alsa_default and not preferred_cards:
+            needs_retry = True
+        for key, prefix in (("default.configured.audio.sink.", "alsa_output."),
+                            ("default.configured.audio.source.", "alsa_input.")):
+            for node_key, node in saved_nodes.items():
+                if node_key.startswith(key):
+                    for card in cards:
+                        card_name = card.get("name", "")
+                        if card_name.startswith("alsa_card.") and node.startswith(prefix + card_name.removeprefix("alsa_card.") + "."):
+                            preferred_cards.add(card_name)
+        for card in cards:
+            name = card.get("name", "")
+            if has_saved_alsa_default and name not in preferred_cards:
+                continue
+            active_profile = card.get("active_profile")
+            preferred_node = primary_saved_node_for_card(card)
+            # WirePlumber can report the saved profile as active while its
+            # sink has disappeared and the null sink is active. Reapplying
+            # that same profile recreates the missing node.
+            preferred_kind = "sink" if preferred_node and preferred_node.startswith("alsa_output.") else "source"
+            missing_preferred_node = preferred_node is not None and resolve_saved_audio_node(
+                pactl, preferred_kind, preferred_node, available_nodes, cards,
+            ) is None
+            # A card that lost /dev/snd access during a VT or session handoff comes back as Off or in the
+            # Pro Audio fallback, whose raw multi-channel nodes carry no usable stereo output.
+            if active_profile not in ("off", "pro-audio"):
+                continue
+            properties = card.get("properties", {})
+            if properties.get("device.api") != "alsa":
+                continue
+            profiles = card.get("profiles", {})
+            stable_name = f"alsa_card.{stable_card_suffix(card)}"
+            wanted = preferences.get(name) or preferences.get(stable_name)
+            if not wanted and missing_preferred_node:
+                wanted = active_profile
+            candidate = profiles.get(wanted) if wanted and wanted not in ("off", "pro-audio") else None
+            if not candidate or not candidate.get("available") or not candidate.get("sinks", 0):
+                candidates = [
+                    (profile_name, profile)
+                    for profile_name, profile in profiles.items()
+                    if profile_name not in ("off", "pro-audio") and profile.get("available")
+                    and profile.get("sinks", 0) > 0
+                ]
+                candidates.sort(key=lambda item: (
+                    item[1].get("sources", 0) > 0,
+                    "analog" in item[0].casefold(),
+                    "stereo" in item[0].casefold(),
+                    item[1].get("priority", 0),
+                ), reverse=True)
+                candidate = candidates[0][1] if candidates else None
+                wanted = candidates[0][0] if candidates else None
+            if not wanted or not candidate:
+                # Nothing better than Pro Audio exists (or the card is still Off): keep it, retry only for Off.
+                if active_profile == "off":
+                    needs_retry = True
+                continue
+            result = subprocess.run(
+                [pactl, "set-card-profile", name, wanted], check=False,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+            )
+            changed = changed or result.returncode == 0
+        if changed:
+            # A card profile change can invalidate the current node and make
+            # PipeWire fall back to auto_null. Recover only that missing
+            # default; do not replace a deliberate output choice with the
+            # last startup preference whenever a card emits a change event.
+            restore_audio_defaults(pactl)
+            return True
+        if not needs_retry:
+            restore_audio_defaults(pactl)
+            return False
+        restore_audio_defaults(pactl)
+        if attempt + 1 < attempts and delay:
+            time.sleep(delay)
+    return False
+
+
+def acquire_audio_watch_lock():
+    """Keep one watcher per user and reap pre-lock Voltrix watcher leftovers."""
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    runtime.mkdir(parents=True, exist_ok=True)
+    lock_path = runtime / "voltrix-audio-watch.lock"
+    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock_fd)
+        return None
+
+    own_pid = os.getpid()
+    own_uid = os.getuid()
+    def descendants(root_pid):
+        pending = [root_pid]
+        seen = set()
+        while pending:
+            parent = pending.pop()
+            if parent in seen:
+                continue
+            seen.add(parent)
+            yield parent
+            try:
+                children = (Path(f"/proc/{parent}/task/{parent}/children")
+                            .read_text().split())
+                pending.extend(int(child) for child in children if child.isdecimal())
+            except (OSError, ValueError):
+                continue
+
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            pid = int(proc.name)
+            if pid == own_pid or proc.stat().st_uid != own_uid:
+                continue
+            args = [os.fsdecode(arg) for arg in (proc / "cmdline").read_bytes().split(b"\0") if arg]
+            script_index = next((index for index, arg in enumerate(args)
+                                 if Path(arg).name == "vlt.hardware"), None)
+            if script_index is None or args[script_index + 1:script_index + 2] != ["audio-watch"]:
+                continue
+            for child_pid in reversed(list(descendants(pid))):
+                if child_pid != own_pid:
+                    try:
+                        os.kill(child_pid, signal.SIGTERM)
+                    except (ProcessLookupError, PermissionError):
+                        pass
+        except (OSError, ValueError, ProcessLookupError, PermissionError):
+            continue
+    return lock_fd
+
+
+def hardware_command(*args, timeout=5):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def connect_bluetooth_device(address):
+    """Connect the Bluetooth device and all its profiles cleanly."""
+    hardware_command("rfkill", "unblock", "bluetooth")
+    hardware_command("bluetoothctl", "power", "on")
+    return hardware_command("bluetoothctl", "--timeout", "7", "connect", address, timeout=9)
+
+
+def prefer_bluetooth_stereo(recover_missing=False):
+    pactl = shutil.which("pactl")
+    if not pactl:
+        return
+    try:
+        cards = json.loads(subprocess.check_output([pactl, "-f", "json", "list", "cards"], text=True, timeout=5))
+        for card in cards:
+            if not card.get("name", "").startswith("bluez_card."):
+                continue
+            profiles = [(name, profile) for name, profile in card.get("profiles", {}).items()
+                        if name.startswith("a2dp-sink") and profile.get("available") not in (False, "no")]
+            if not profiles:
+                # A device can remain connected over HFP while the media graph
+                # restarts. Request the missing stereo service explicitly;
+                # never disconnect the device or cycle either radio.
+                if recover_missing:
+                    address = card.get("properties", {}).get("api.bluez5.address")
+                    if address:
+                        connect_bluetooth_device(address)
+                continue
+            # An active stereo profile is already usable. Changing codecs
+            # during playback tears down the Bluetooth transport.
+            if str(card.get("active_profile", "")).startswith("a2dp-sink"):
+                continue
+            wanted = max(profiles, key=lambda entry: int(entry[1].get("priority", 0)))[0]
+            if card.get("active_profile") != wanted:
+                subprocess.run([pactl, "set-card-profile", card["name"], wanted], timeout=5, check=False,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+
+
+def watch_connectivity():
+    """Restore the last usable paired device and saved Wi-Fi profile."""
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    try:
+        runtime.mkdir(parents=True, exist_ok=True)
+        lock = (runtime / "voltrix-connectivity-watch.lock").open("w")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (OSError, BlockingIOError):
+        return
+    state_file = config_file("connectivity.json")
+    try:
+        state = json.loads(state_file.read_text())
+    except (OSError, ValueError):
+        state = {}
+    next_bt_attempt = 0.0
+    startup_bluetooth = True
+    previous_connected = set()
+    stereo_recovery_at = time.monotonic() + 15
+    stereo_recovery_attempts = 0
+    wifi_signature = None
+    wifi_settle_until = 0.0
+    while True:
+        changed = False
+        now = time.monotonic()
+        if shutil.which("nmcli"):
+            active = hardware_command("nmcli", "-t", "-f", "UUID,TYPE", "connection", "show", "--active")
+            active_wifi = next((line.split(":", 1)[0] for line in active.splitlines()
+                                if line.endswith(":802-11-wireless")), None)
+            if active_wifi and state.get("wifi_uuid") != active_wifi:
+                state["wifi_uuid"] = active_wifi
+                changed = True
+            # NetworkManager owns reconnection and profile switching. Forcing
+            # connection-up here races its activation and shared-radio recovery.
+        # Gate all automatic Bluetooth mutations, including profile recovery,
+        # during Wi-Fi association and for ten seconds after a state change.
+        wifi_status = hardware_command("nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device") if shutil.which("nmcli") else ""
+        signature = tuple(sorted(line for line in wifi_status.splitlines() if ":wifi:" in line))
+        if signature != wifi_signature:
+            wifi_signature = signature
+            wifi_settle_until = now + 10
+        wifi_busy = now < wifi_settle_until or any(
+            line.split(":", 2)[2] not in {"connected", "disconnected", "unavailable", "unmanaged"}
+            for line in signature
+        )
+        recover_stereo = not wifi_busy and now >= stereo_recovery_at and stereo_recovery_attempts < 2
+        if recover_stereo:
+            stereo_recovery_attempts += 1
+            stereo_recovery_at = now + 30
+        if not wifi_busy:
+            prefer_bluetooth_stereo(recover_missing=recover_stereo)
+        if shutil.which("bluetoothctl"):
+            connected = re.findall(r"Device ([0-9A-Fa-f:]{17})\b", hardware_command("bluetoothctl", "devices", "Connected"))
+            trusted = set(re.findall(r"Device ([0-9A-Fa-f:]{17})\b", hardware_command("bluetoothctl", "devices", "Trusted")))
+            newly_connected = set(connected) - previous_connected
+            if newly_connected:
+                candidate_addr = next((address for address in reversed(connected) if address in newly_connected and address in trusted), None)
+                if candidate_addr:
+                    state["bluetooth_address"] = candidate_addr
+                    changed = True
+            previous_connected = set(connected)
+            if connected:
+                startup_bluetooth = False
+            if not connected and not wifi_busy and now >= next_bt_attempt:
+                next_bt_attempt = now + 30
+                preferred = state.get("bluetooth_address")
+                # Respect per-device Auto-Connect disabled (untrusted): never auto-connect untrusted devices.
+                if preferred and preferred not in trusted:
+                    startup_bluetooth = False
+                    continue
+                # Let shared-radio association/recovery settle before attempting
+                # a Bluetooth reconnect. Never toggle Wi-Fi to recover Bluetooth.
+                if "Powered: yes" not in hardware_command("bluetoothctl", "show"):
+                    # Restore power only during session startup, never in
+                    # response to Wi-Fi changes or an explicit later radio-off.
+                    if startup_bluetooth and preferred and preferred in trusted:
+                        hardware_command("bluetoothctl", "power", "on")
+                    if "Powered: yes" not in hardware_command("bluetoothctl", "show"):
+                        time.sleep(5)
+                        continue
+                startup_bluetooth = False
+                paired = re.findall(r"Device ([0-9A-Fa-f:]{17})\b", hardware_command("bluetoothctl", "devices", "Paired"))
+                candidates = [preferred] if (preferred in paired and preferred in trusted) else []
+                for address in candidates:
+                    connect_bluetooth_device(address)
+                    if address in hardware_command("bluetoothctl", "devices", "Connected"):
+                        state["bluetooth_address"] = address
+                        changed = True
+                        break
+        if changed:
+            try:
+                state_file.parent.mkdir(parents=True, exist_ok=True)
+                temporary = state_file.with_suffix(".tmp")
+                temporary.write_text(json.dumps(state) + "\n")
+                temporary.replace(state_file)
+            except OSError:
+                pass
+        time.sleep(5)
+
+
+def request_compositor(command, response_size=16):
+    endpoint = os.environ.get("VOLTRIX_LOCK_SOCKET")
+    if not endpoint:
+        raise RuntimeError("display changes must be requested from inside an active Voltrix session")
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(3)
+            client.connect(endpoint)
+            client.sendall(command.encode("utf-8"))
+            return client.recv(response_size)
+    except OSError as error:
+        raise RuntimeError(f"could not contact the Voltrix compositor: {error}") from error
+
+
+def monitor_output_name(index):
+    if index < 1:
+        raise RuntimeError("monitor index must be 1 or greater")
+    lines = request_compositor("outputs", 4096).decode("utf-8", errors="replace").splitlines()[1:]
+    outputs = [line.split("\t", 1)[0] for line in lines if "\t" in line]
+    if index > len(outputs):
+        raise RuntimeError(f"monitor {index} is not available in the active Voltrix session")
+    return outputs[index - 1]
+
+
+def ddc_display_for_output(output_name):
+    ddcutil = shutil.which("ddcutil")
+    if not ddcutil:
+        raise RuntimeError("external monitor brightness requires ddcutil and a monitor with DDC/CI support")
+    try:
+        detected = subprocess.run([ddcutil, "detect", "--brief"], capture_output=True, text=True, timeout=8)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError(f"could not detect DDC/CI monitors: {error}") from error
+    details = detected.stdout + "\n" + detected.stderr
+    blocks = re.split(r"(?=^(?:Display\s+\d+\b|Invalid display\b))", details, flags=re.IGNORECASE | re.MULTILINE)
+    output_key = re.sub(r"[^a-z0-9]", "", output_name.casefold())
+    detected_index = 0
+    for block in blocks:
+        connector = re.search(r"DRM connector:\s*([^\s]+)", block, re.IGNORECASE)
+        display = re.search(r"Display\s+(\d+)\b", block)
+        if connector:
+            detected_index += 1
+            connector_key = re.sub(r"[^a-z0-9]", "", connector.group(1).casefold())
+            if output_key and connector_key.endswith(output_key):
+                if block.lstrip().casefold().startswith("invalid display"):
+                    raise RuntimeError(f"DDC/CI detected output {output_name}, but it is not accessible; enable DDC/CI on the monitor and grant this user read/write access to its /dev/i2c device")
+                return int(display.group(1)) if display else detected_index, block
+    raise RuntimeError(f"no DDC/CI monitor is associated with output {output_name}")
+
+
+def monitor_brightness(index, operation, value=None):
+    output_name = monitor_output_name(index)
+    if output_name.casefold().startswith("edp"):
+        brightnessctl = shutil.which("brightnessctl")
+        if not brightnessctl:
+            raise RuntimeError("internal display brightness requires brightnessctl")
+        if operation == "get":
+            current = subprocess.check_output([brightnessctl, "--class=backlight", "get"], text=True, timeout=5).strip()
+            maximum = subprocess.check_output([brightnessctl, "--class=backlight", "max"], text=True, timeout=5).strip()
+            if not current.isdigit() or not maximum.isdigit() or int(maximum) <= 0:
+                raise RuntimeError("could not read the internal display backlight")
+            print(round(int(current) * 100 / int(maximum)))
+            return
+        if value is None or not 0 <= value <= 100:
+            raise RuntimeError("brightness must be between 0 and 100")
+        subprocess.run([brightnessctl, "--class=backlight", "set", f"{value}%"], check=True, timeout=5)
+        return
+
+    ddc_index, _ = ddc_display_for_output(output_name)
+    ddcutil = shutil.which("ddcutil")
+    if operation == "get":
+        result = subprocess.run([ddcutil, "--display", str(ddc_index), "getvcp", "10", "--brief"],
+                                capture_output=True, text=True, timeout=10, check=True)
+        numbers = re.findall(r"\b\d+\b", result.stdout)
+        if len(numbers) < 2:
+            raise RuntimeError("monitor did not return a DDC/CI brightness level")
+        print(numbers[-2])
+        return
+    if value is None or not 0 <= value <= 100:
+        raise RuntimeError("brightness must be between 0 and 100")
+    subprocess.run([ddcutil, "--display", str(ddc_index), "setvcp", "10", str(value)],
+                   check=True, timeout=10)
+
+
+def monitor_audio_sink(index):
+    if not shutil.which("pactl"):
+        raise RuntimeError("per-monitor audio volume requires pactl")
+    sinks = json.loads(subprocess.check_output(["pactl", "-f", "json", "list", "sinks"], text=True, timeout=5))
+
+    def current_default_sink():
+        try:
+            default_name = subprocess.check_output(
+                ["pactl", "get-default-sink"], text=True, timeout=5,
+            ).strip()
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return next((sink for sink in sinks if sink.get("name") == default_name), None)
+
+    try:
+        output_name = monitor_output_name(index)
+    except RuntimeError:
+        # The hardware-volume popup can be used while the compositor is
+        # restarting or its IPC socket is unavailable. Keep volume usable by
+        # targeting PipeWire's current default sink until output mapping is
+        # available again.
+        fallback = current_default_sink()
+        if fallback is not None:
+            return fallback
+        raise
+
+    if output_name.casefold().startswith("edp"):
+        for sink in sinks:
+            props = sink.get("properties", {})
+            values = " ".join(str(value) for value in [sink.get("name", ""), *props.values()]).casefold()
+            if "analog-stereo" in values or "analog" in values or "speaker" in values:
+                return sink
+
+    try:
+        _, ddc_block = ddc_display_for_output(output_name)
+    except RuntimeError:
+        ddc_block = ""
+    monitor = re.search(r"Monitor:\s*([^\r\n]+)", ddc_block, re.IGNORECASE)
+    model = monitor.group(1).split(":")[1] if monitor and ":" in monitor.group(1) else ""
+    if model:
+        for sink in sinks:
+            props = sink.get("properties", {})
+            values = " ".join(str(value) for value in [sink.get("description", ""), sink.get("name", ""), *props.values()]).casefold()
+            if model.casefold() in values:
+                return sink
+
+    port = re.search(r"(?:hdmi|dp|dvi)[-a-z]*-?(\d+)$", output_name, re.IGNORECASE)
+    if port:
+        expected = f"{re.match(r'[a-z]+', output_name, re.IGNORECASE).group(0)} {port.group(1)}".casefold()
+        for sink in sinks:
+            props = sink.get("properties", {})
+            values = " ".join(str(value) for value in [sink.get("description", ""), sink.get("name", ""), *props.values()]).casefold()
+            if expected in values:
+                return sink
+    fallback = current_default_sink()
+    if fallback is not None:
+        return fallback
+    raise RuntimeError(f"no audio output is associated with monitor {index} ({output_name})")
+
+
+def monitor_audio_volume(index, operation, value=None):
+    sink = monitor_audio_sink(index)
+    name = sink["name"]
+    volume = sink.get("volume", {})
+    current = int(float(next((item.get("value_percent", "0%").rstrip("%") for item in volume.values()), "0")))
+    if operation == "get":
+        muted = bool(sink.get("mute", False))
+        print(f"{current}\t{int(muted)}")
+        return
+    if operation == "adjust":
+        value = max(0, min(200, current + int(value)))
+    if operation not in {"set", "adjust"} or value is None or not 0 <= value <= 200:
+        raise RuntimeError("volume must be between 0 and 200")
+    subprocess.run(["pactl", "set-sink-volume", name, f"{value}%"], check=True, timeout=5)
+    if value > 0:
+        subprocess.run(["pactl", "set-sink-mute", name, "0"], check=True, timeout=5)
+    save_device_volume_preference("pactl", sink, value, muted=False if value > 0 else bool(sink.get("mute", False)))
+
+
+def slider_to_pa_percent(level):
+    """Voltrix volume scale -> PulseAudio percent: 50 = 0 dB, 100 = +12 dB, 200 = +24 dB; below 50 follows PulseAudio."""
+    level = max(0.0, min(200.0, float(level)))
+    if level <= 50:
+        return 2.0 * level
+    db = 12.0 * (level - 50.0) / 50.0 if level <= 100 else 12.0 + 12.0 * (level - 100.0) / 100.0
+    return 100.0 * 10 ** (db / 60.0)
+
+
+def pa_percent_to_slider(percent):
+    if percent <= 100:
+        return percent / 2.0
+    db = 60.0 * math.log10(percent / 100.0)
+    return 50.0 + db * 50.0 / 12.0 if db <= 12 else min(200.0, 100.0 + (db - 12.0) * 100.0 / 12.0)
+
+
+def default_audio_volume(operation, value=None):
+    """Read or change the active default sink used by the volume keys."""
+    pactl = shutil.which("pactl")
+    if not pactl:
+        raise RuntimeError("audio volume requires pactl")
+    info = subprocess.check_output([pactl, "info"], text=True, timeout=5)
+    match = re.search(r"^Default Sink:\s*(.+)$", info, re.MULTILINE)
+    sink_name = match.group(1).strip() if match else ""
+    sinks = json.loads(subprocess.check_output(
+        [pactl, "-f", "json", "list", "sinks"], text=True, timeout=5,
+    ))
+    sink = next((item for item in sinks if item.get("name") == sink_name), None)
+    if sink is None:
+        raise RuntimeError("the current default audio output is unavailable")
+    volume = sink.get("volume", {})
+    current = int(float(next((item.get("value_percent", "0%").rstrip("%")
+                              for item in volume.values()), "0")))
+    current = int(round(pa_percent_to_slider(current)))
+    muted = bool(sink.get("mute", False))
+    if operation == "get":
+        print(f"{current}\t{int(muted)}")
+        return
+    if operation == "adjust":
+        value = max(0, min(200, current + int(value)))
+    if operation not in {"set", "adjust"} or value is None or not 0 <= value <= 200:
+        raise RuntimeError("volume must be between 0 and 200")
+    subprocess.run([pactl, "set-sink-volume", sink_name, f"{round(slider_to_pa_percent(value))}%"], check=True, timeout=5)
+    if value > 0:
+        subprocess.run([pactl, "set-sink-mute", sink_name, "0"], check=True, timeout=5)
+    save_device_volume_preference(pactl, sink, round(slider_to_pa_percent(value)), muted=False if value > 0 else muted)
+
+
+def wallpaper_history_file(target):
+    return config_file(f"wallpaper-history-{target}.json")
+
+
+def wallpaper_kind(mode):
+    if mode in {"color", "drawable"}:
+        return "static"
+    if mode in {"animation", "live"}:
+        return "live"
+    return None
+
+
+def save_wallpaper_history(target, mode, value):
+    kind = wallpaper_kind(mode)
+    if kind is None or (mode == "live" and not value):
+        return
+    value = str(value or "")
+    if mode in {"drawable", "animation"} and value:
+        source = Path(value).expanduser().resolve()
+        if not source.is_file():
+            raise RuntimeError(f"wallpaper file does not exist: {source}")
+        history_dir = config_file("wallpaper-history").parent
+        history_dir.mkdir(parents=True, exist_ok=True)
+        cached = history_dir / f"{target}-{kind}{source.suffix[:16]}"
+        temporary = cached.with_name(f".{cached.name}.tmp")
+        if source != cached.resolve():
+            shutil.copyfile(source, temporary)
+            temporary.chmod(0o600)
+            temporary.replace(cached)
+        value = str(cached)
+    history_path = wallpaper_history_file(target)
+    try:
+        history = json.loads(history_path.read_text())
+    except (OSError, json.JSONDecodeError):
+        history = {}
+    history[kind] = {"mode": mode, "value": value}
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = history_path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(history, ensure_ascii=False) + "\n")
+    temporary.replace(history_path)
+
+
+def load_wallpaper_history(target, kind):
+    history_path = wallpaper_history_file(target)
+    try:
+        history = json.loads(history_path.read_text())
+        entry = history.get(kind)
+        if isinstance(entry, dict) and entry.get("mode"):
+            return entry
+    except (OSError, json.JSONDecodeError, AttributeError):
+        pass
+
+    # Bootstrap history for users whose current wallpaper predates this feature.
+    if target == "desktop":
+        current_path = config_file("wallpaper.json")
+    elif target == "lockscreen":
+        current_path = config_file("lockscreen-wallpaper.json")
+    elif target == "vaultscreen":
+        current_path = config_file("vaultscreen-wallpaper.json")
+    else:
+        current_path = Path(tempfile.gettempdir()) / f"voltrix-session-wallpaper-{os.getuid()}" / "config.json"
+    try:
+        current = json.loads(current_path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    if wallpaper_kind(current.get("mode", "")) != kind:
+        return None
+    try:
+        save_wallpaper_history(target, current["mode"], current.get("value", ""))
+    except (OSError, RuntimeError):
+        return None
+    try:
+        return json.loads(history_path.read_text()).get(kind)
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return None
+
+
+def commands(action):
+    if action == "bluetooth-connect":
+        if len(sys.argv) != 3 or not re.fullmatch(r"[0-9A-Fa-f:]{17}", sys.argv[2]):
+            raise RuntimeError("usage: vlt.hardware bluetooth-connect ADDRESS")
+        print(connect_bluetooth_device(sys.argv[2]))
+        recover_stereo = now >= stereo_recovery_at and stereo_recovery_attempts < 2
+        if recover_stereo:
+            stereo_recovery_attempts += 1
+            stereo_recovery_at = now + 30
+        prefer_bluetooth_stereo(recover_missing=recover_stereo)
+        return []
+    if action == "display-outputs":
+        print(request_compositor("outputs", 4096).decode("utf-8"), end="")
+        return []
+    if action == "display-project":
+        if len(sys.argv) != 3 or sys.argv[2] not in {"extend", "duplicate", "first", "second"}:
+            raise RuntimeError("usage: vlt.hardware display-project extend|duplicate|first|second")
+        if request_compositor("project:" + sys.argv[2]) != b"1":
+            raise RuntimeError("projection mode could not be applied; connect a second display")
+        print("Display projection: " + sys.argv[2])
+        return []
+    if action == "profile-bio":
+        if len(sys.argv) != 3:
+            raise RuntimeError('usage: vlt set profile bio "descriptions"')
+        config = config_file("profile.json")
+        config.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            profile = json.loads(config.read_text()) if config.is_file() else {}
+        except (OSError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"could not read profile settings: {error}") from error
+        profile["bio"] = sys.argv[2]
+        temporary = config.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(profile, ensure_ascii=False) + "\n")
+        temporary.replace(config)
+        print("Profile bio updated.")
+        return []
+    if action == "profile-asset":
+        if len(sys.argv) != 4 or sys.argv[2] not in {"drawable", "animation"}:
+            raise RuntimeError("usage: vlt.hardware profile-asset drawable|animation PATH")
+        mode = sys.argv[2]
+        source = Path(sys.argv[3]).expanduser().resolve()
+        if not source.is_file():
+            raise RuntimeError(f"profile {mode} file does not exist: {source}")
+        if mode == "animation" and not shutil.which("ffmpeg"):
+            raise RuntimeError("profile animation requires ffmpeg")
+        config = config_file("profile.json")
+        profile_dir = config.parent / "profile"
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        suffix = source.suffix[:16]
+        destination = profile_dir / f"avatar{suffix}"
+        staging = profile_dir / f".avatar{suffix}.tmp"
+        shutil.copyfile(source, staging)
+        staging.replace(destination)
+        config = profile_dir.parent / "profile.json"
+        temporary = config.with_suffix(".json.tmp")
+        try:
+            profile = json.loads(config.read_text()) if config.is_file() else {}
+        except (OSError, json.JSONDecodeError):
+            profile = {}
+        profile.update({"mode": mode, "value": str(destination)})
+        temporary.write_text(json.dumps(profile, ensure_ascii=False) + "\n")
+        temporary.replace(config)
+        shared = Path(tempfile.gettempdir()) / f"voltrix-profile-{os.getuid()}"
+        shared.mkdir(mode=0o755, parents=True, exist_ok=True)
+        shared.chmod(0o755)
+        shared_asset = shared / destination.name
+        shared_staging = shared / f".{destination.name}.tmp"
+        shutil.copyfile(destination, shared_staging)
+        shared_staging.chmod(0o644)
+        shared_staging.replace(shared_asset)
+        shared_config = shared / "profile.json"
+        shared_temp = shared / ".profile.json.tmp"
+        shared_temp.write_text(json.dumps({"mode": mode, "value": str(shared_asset)}, ensure_ascii=False) + "\n")
+        shared_temp.chmod(0o644)
+        shared_temp.replace(shared_config)
+        return []
+    if action == "audio-watch":
+        watch_lock = acquire_audio_watch_lock()
+        if watch_lock is None:
+            return []
+        watch_audio_output_connections()
+        return []
+    if action == "wallpaper-stop":
+        stop_wallpaper_players()
+        return []
+    if action == "wallpaper-animation-pause":
+        if len(sys.argv) != 3 or sys.argv[2] not in {"desktop", "lockscreen", "session"}:
+            raise RuntimeError("usage: vlt.hardware wallpaper-animation-pause desktop|lockscreen|session")
+        pause_wallpaper_animation(sys.argv[2])
+        return []
+    if action == "wallpaper-animation-control":
+        if len(sys.argv) != 4 or sys.argv[2] not in {"desktop", "lockscreen", "session"} or sys.argv[3] not in {"pause", "resume"}:
+            raise RuntimeError("usage: vlt.hardware wallpaper-animation-control desktop|lockscreen|session pause|resume")
+        pause_wallpaper_animation(sys.argv[2], sys.argv[3])
+        return []
+    if action == "wallpaper-latest":
+        if len(sys.argv) != 4 or sys.argv[2] not in {"desktop", "lockscreen", "session"} or sys.argv[3] not in {"static", "live"}:
+            raise RuntimeError("usage: vlt.hardware wallpaper-latest desktop|lockscreen|session static|live")
+        target, kind = sys.argv[2], sys.argv[3]
+        entry = load_wallpaper_history(target, kind)
+        if not isinstance(entry, dict):
+            raise RuntimeError(f"no previously selected {kind} wallpaper is saved for {target}")
+        mode = entry.get("mode")
+        value = entry.get("value", "")
+        if mode not in ({"color", "drawable"} if kind == "static" else {"animation", "live"}):
+            raise RuntimeError(f"saved {kind} wallpaper for {target} has an invalid format")
+        if mode in {"drawable", "animation"} and not Path(value).is_file():
+            raise RuntimeError(f"saved {kind} wallpaper file is missing: {value}")
+        if target == "desktop":
+            os.environ["VOLTRIX_WALLPAPER_MODE"] = mode
+            os.environ["VOLTRIX_WALLPAPER_VALUE"] = value
+            return commands("wallpaper")
+        if target == "lockscreen":
+            os.environ["VOLTRIX_LOCKSCREEN_WALLPAPER_MODE"] = mode
+            os.environ["VOLTRIX_LOCKSCREEN_WALLPAPER_VALUE"] = value
+            return commands("lockscreen-wallpaper")
+        if target == "vaultscreen":
+            os.environ["VOLTRIX_VAULTSCREEN_WALLPAPER_MODE"] = mode
+            os.environ["VOLTRIX_VAULTSCREEN_WALLPAPER_VALUE"] = value
+            return commands("vaultscreen-wallpaper")
+        os.environ["VOLTRIX_SESSION_WALLPAPER_MODE"] = mode
+        os.environ["VOLTRIX_SESSION_WALLPAPER_VALUE"] = value
+        return commands("session-wallpaper")
+    if action == "vaultscreen-wallpaper":
+        mode = os.environ.get("VOLTRIX_VAULTSCREEN_WALLPAPER_MODE", "")
+        value = os.environ.get("VOLTRIX_VAULTSCREEN_WALLPAPER_VALUE", "")
+        config = config_file("vaultscreen-wallpaper.json")
+        config.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "static":
+            config.unlink(missing_ok=True)
+            return []
+        if mode not in {"color", "drawable", "animation"}:
+            raise RuntimeError("invalid vaultscreen background mode")
+        temp = config.with_suffix(".json.tmp")
+        temp.write_text(json.dumps({"mode": mode, "value": value, "paused": False}, ensure_ascii=False) + "\n")
+        temp.replace(config)
+        save_wallpaper_history("vaultscreen", mode, value)
+        return []
+    if action == "lockscreen-wallpaper":
+        mode = os.environ.get("VOLTRIX_LOCKSCREEN_WALLPAPER_MODE", "")
+        value = os.environ.get("VOLTRIX_LOCKSCREEN_WALLPAPER_VALUE", "")
+        config = config_file("lockscreen-wallpaper.json")
+        config.parent.mkdir(parents=True, exist_ok=True)
+        if mode == "static":
+            config.unlink(missing_ok=True)
+            return []
+        if mode == "animation" and not shutil.which("ffmpeg"):
+            raise RuntimeError("lockscreen animation requires ffmpeg to be installed")
+        if mode not in {"color", "drawable", "animation"}:
+            raise RuntimeError("invalid lockscreen background mode")
+        temp = config.with_suffix(".json.tmp")
+        temp.write_text(json.dumps({"mode": mode, "value": value, "paused": False}, ensure_ascii=False) + "\n")
+        temp.replace(config)
+        save_wallpaper_history("lockscreen", mode, value)
+        return []
+    if action == "session-wallpaper":
+        mode = os.environ.get("VOLTRIX_SESSION_WALLPAPER_MODE", "")
+        value = os.environ.get("VOLTRIX_SESSION_WALLPAPER_VALUE", "")
+        if mode not in {"static", "color", "drawable", "animation"}:
+            raise RuntimeError("invalid session wallpaper mode")
+        # Publish wallpaper state in a per-user location so previews and the
+        # installed selector see the same configured background.
+        shared = Path(tempfile.gettempdir()) / f"voltrix-session-wallpaper-{os.getuid()}"
+        shared.mkdir(mode=0o755, parents=True, exist_ok=True)
+        shared.chmod(0o755)
+        config = shared / "config.json"
+        previous_value = None
+        try:
+            previous = json.loads(config.read_text())
+            previous_value = previous.get("value")
+        except (OSError, json.JSONDecodeError, AttributeError):
+            pass
+        if mode == "static":
+            value = ""
+        elif mode in {"drawable", "animation"}:
+            source = Path(value).expanduser().resolve()
+            if not source.is_file():
+                raise RuntimeError(f"session wallpaper file does not exist: {source}")
+            if mode == "animation" and not shutil.which("ffmpeg"):
+                raise RuntimeError("session wallpaper animation requires ffmpeg")
+            suffix = source.suffix[:16]
+            published = shared / f"wallpaper{suffix}"
+            staging = shared / f".wallpaper{suffix}.tmp"
+            shutil.copyfile(source, staging)
+            staging.chmod(0o644)
+            staging.replace(published)
+            value = str(published)
+        temp = config.with_suffix(".json.tmp")
+        temp.write_text(json.dumps({"mode": mode, "value": value, "paused": False}, ensure_ascii=False) + "\n")
+        temp.chmod(0o644)
+        temp.replace(config)
+        durable = config_file("session-wallpaper/config.json")
+        durable.parent.mkdir(parents=True, exist_ok=True)
+        durable_value = value
+        if mode in {"drawable", "animation"}:
+            asset = durable.parent / ("wallpaper" + Path(value).suffix)
+            shutil.copyfile(value, asset)
+            durable_value = str(asset)
+        durable_temp = durable.with_suffix(".tmp")
+        durable_temp.write_text(json.dumps({"mode": mode, "value": durable_value, "paused": False}) + "\n")
+        durable_temp.replace(durable)
+        save_wallpaper_history("session", mode, os.environ.get("VOLTRIX_SESSION_WALLPAPER_VALUE", ""))
+        if previous_value and previous_value != value:
+            try:
+                old = Path(previous_value).resolve()
+                if old.parent == shared.resolve() and old.name.startswith("wallpaper"):
+                    old.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return []
+    if action == "wallpaper":
+        mode = os.environ.get("VOLTRIX_WALLPAPER_MODE", "")
+        restoring_at_startup = not mode
+        value = os.environ.get("VOLTRIX_WALLPAPER_VALUE", "")
+        config = config_file("wallpaper.json")
+        if not mode and config.is_file():
+            try:
+                saved = json.loads(config.read_text())
+                mode = saved.get("mode", "")
+                value = saved.get("value", "")
+            except (OSError, json.JSONDecodeError):
+                pass
+        if mode not in {"static", "color", "drawable", "live", "animation"}:
+            raise RuntimeError("invalid wallpaper mode")
+        config.parent.mkdir(parents=True, exist_ok=True)
+        previous_animation = None
+        previous_paused = False
+        if config.is_file():
+            try:
+                previous = json.loads(config.read_text())
+                if previous.get("mode") == "animation":
+                    previous_animation = previous.get("value")
+                    previous_paused = bool(previous.get("paused", False))
+            except (OSError, json.JSONDecodeError):
+                pass
+        keep_paused = not restoring_at_startup and previous_paused and mode == "animation" and value == previous_animation
+        stop_wallpaper_players(previous_animation)
+        render_path = value
+        if mode == "drawable":
+            extension = Path(value).suffix.lower()
+            directly_decodable = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".avif"}
+            if extension not in directly_decodable:
+                converter = shutil.which("magick") or shutil.which("convert")
+                if not converter:
+                    raise RuntimeError(f"{extension or 'this drawable format'} needs ImageMagick (magick/convert) installed for conversion")
+                cache = Path(os.environ.get("XDG_CACHE_HOME", str(Path.home() / ".cache"))) / "voltrix" / "wallpaper"
+                cache.mkdir(parents=True, exist_ok=True)
+                render_path = str(cache / "drawable.png")
+                command = [converter, value + "[0]", "-background", "none", "-alpha", "on", render_path] if Path(converter).name == "magick" else [converter, value + "[0]", "-background", "none", "-alpha", "on", render_path]
+                try:
+                    subprocess.run(command, check=True, timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                except (subprocess.SubprocessError, OSError) as error:
+                    raise RuntimeError(f"could not decode drawable {value}: {error}") from error
+        if mode == "animation":
+            source = Path(value).expanduser().resolve()
+            if not source.is_file():
+                raise RuntimeError(f"wallpaper video is missing: {source}")
+            poster = config.parent / "wallpaper-poster.png"
+            staging = poster.with_suffix(".tmp.png")
+            if shutil.which("ffmpeg"):
+                result = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(source),
+                                         "-frames:v", "1", "-vf", "scale=1920:-2", str(staging)],
+                                        capture_output=True, timeout=30)
+                if result.returncode == 0:
+                    staging.replace(poster)
+            render_path = str(poster) if poster.exists() else ""
+        temp = config.with_suffix(".json.tmp")
+        temp.write_text(json.dumps({"mode": mode, "value": value, "render_path": render_path if mode in {"drawable", "animation"} else "", "paused": keep_paused}, ensure_ascii=False) + "\n")
+        temp.replace(config)
+        if mode == "animation":
+            mpvpaper = shutil.which("mpvpaper")
+            if not mpvpaper:
+                raise RuntimeError("animation config saved; install mpvpaper to display video wallpaper")
+            # mpvpaper needs the compositor's output name (e.g. eDP-1), not
+            # WAYLAND_DISPLAY, which is only the Wayland socket name.
+            try:
+                listed = subprocess.run(
+                    [mpvpaper, "--help-output"], check=True, capture_output=True,
+                    text=True, timeout=10,
+                )
+            except (subprocess.SubprocessError, OSError) as error:
+                raise RuntimeError(f"could not query outputs from mpvpaper: {error}") from error
+            outputs = re.findall(r"Output:\s*([^\s]+)", listed.stdout + "\n" + listed.stderr)
+            if not outputs:
+                raise RuntimeError("mpvpaper did not report any available Wayland outputs")
+            player_pids = []
+            try:
+                for output in outputs:
+                    # Use hardware decoding where available; panscan covers
+                    # the screen with aspect-preserving edge crops.
+                    player = subprocess.Popen(
+                        [mpvpaper, "-o", "no-audio loop --panscan=1.0 --hwdec=auto-safe --framedrop=vo --vd-lavc-threads=2", output, value],
+                        start_new_session=True,
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    player_pids.append(player.pid)
+                save_wallpaper_player_pids(player_pids)
+                if keep_paused:
+                    for pid in player_pids:
+                        try:
+                            os.killpg(pid, signal.SIGSTOP)
+                        except (ProcessLookupError, PermissionError):
+                            pass
+            except OSError:
+                stop_wallpaper_players()
+                raise
+        save_wallpaper_history("desktop", mode, value)
+        return []
+    if action.startswith("audio-"):
+        operation = action.removeprefix("audio-")
+        if operation == "volume":
+            # The right-edge hardware dialog follows the active default sink,
+            # matching media keys and the rest of the desktop volume UI.
+            # Numeric first arguments retain the explicit per-monitor form.
+            if len(sys.argv) >= 3 and sys.argv[2] in {"get", "set", "adjust"}:
+                command = sys.argv[2]
+                if command == "get" and len(sys.argv) == 3:
+                    default_audio_volume("get")
+                    return []
+                if command in {"set", "adjust"} and len(sys.argv) == 4:
+                    default_audio_volume(command, int(sys.argv[3]))
+                    return []
+                raise RuntimeError("usage: vlt.hardware audio-volume get|set LEVEL|adjust DELTA")
+            if len(sys.argv) >= 4:
+                try:
+                    monitor_index = int(sys.argv[2])
+                except ValueError as error:
+                    raise RuntimeError("monitor must be a 1-based output index") from error
+                command = sys.argv[3]
+                if command == "get" and len(sys.argv) == 4:
+                    monitor_audio_volume(monitor_index, "get")
+                    return []
+                if command == "set" and len(sys.argv) == 5:
+                    monitor_audio_volume(monitor_index, "set", int(sys.argv[4]))
+                    return []
+                if command == "adjust" and len(sys.argv) == 5:
+                    monitor_audio_volume(monitor_index, "adjust", int(sys.argv[4]))
+                    return []
+                raise RuntimeError("usage: vlt.hardware audio-volume MONITOR get|set LEVEL|adjust DELTA")
+            value = int(sys.argv[2])
+            if not 0 <= value <= 200:
+                raise RuntimeError("volume must be between 0 and 200")
+            if shutil.which("pactl"):
+                default_audio_volume("set", value)
+                return []
+            if shutil.which("wpctl"):
+                volume_commands = [["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{value}%"]]
+                if value > 0:
+                    volume_commands.append(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"])
+                return volume_commands
+        if operation == "apply-device-volume":
+            pactl = shutil.which("pactl")
+            if pactl:
+                target = sys.argv[2] if len(sys.argv) >= 3 else None
+                sync_sinks_to_ariasphere(pactl, explicit_device_sink=target)
+            return []
+        if operation in {"output-port", "input-port"}:
+            if len(sys.argv) != 4:
+                raise RuntimeError(f"usage: vlt.hardware audio-{operation} NODE PORT")
+            kind = "sink" if operation == "output-port" else "source"
+            node_arg, port_arg = sys.argv[2], sys.argv[3]
+            pactl = shutil.which("pactl")
+            if not pactl:
+                raise RuntimeError("audio port selection requires pactl")
+            listing = subprocess.check_output(
+                [pactl, "list", "short", "sinks" if kind == "sink" else "sources"],
+                text=True, timeout=5,
+            )
+            nodes = [fields[1] for line in listing.splitlines() if len(fields := line.split()) > 1]
+            match = next((node for node in nodes if node == node_arg), None) or next(
+                (node for node in nodes if node_arg.casefold() in node.casefold()), node_arg
+            )
+            if not set_audio_port(pactl, kind, match, port_arg):
+                raise RuntimeError(f"could not select audio {kind} port {port_arg!r} on {match!r}")
+            selections = _load_audio_selections()
+            selections[f"{kind}_port"] = port_arg
+            selections[f"{kind}_port_node"] = match
+            _save_audio_selections(selections)
+            if kind == "sink":
+                sync_sinks_to_ariasphere(pactl, explicit_device_sink=match)
+            else:
+                sync_source_volumes(pactl, explicit_source=match)
+            return []
+        if operation in {"output", "input"}:
+            node_arg, port_arg = split_audio_target(sys.argv[2])
+            kind = "sink" if operation == "output" else "source"
+            nodes = []
+            pactl = shutil.which("pactl")
+            if pactl:
+                listing = subprocess.check_output(
+                    [pactl, "list", "short", "sinks" if kind == "sink" else "sources"],
+                    text=True, timeout=5,
+                )
+                nodes = [fields[1] for line in listing.splitlines()
+                         if len(fields := line.split()) > 1]
+            match = next((node for node in nodes if node == node_arg), None) or next(
+                (node for node in nodes if node_arg.casefold() in node.casefold()), node_arg
+            )
+            selections = _load_audio_selections()
+            previous_node = selections.get(kind, "")
+            selections[kind] = match
+            if kind == "sink" and match not in _VIRTUAL_SINKS:
+                selections["sink_hw"] = match
+            elif kind == "source" and not match.endswith(".monitor"):
+                selections["source_hw"] = match
+            if port_arg:
+                selections[f"{kind}_port"] = port_arg
+                selections[f"{kind}_port_node"] = match
+            elif previous_node != match:
+                selections.pop(f"{kind}_port", None)
+                selections.pop(f"{kind}_port_node", None)
+            _save_audio_selections(selections)
+            if kind == "sink" and match not in _VIRTUAL_SINKS and "ariasphere_sink" in nodes:
+                _ariasphere_set_output_node(match)
+            if not set_audio_default(pactl, kind, match):
+                raise RuntimeError(f"could not select audio {operation} {match!r}")
+            if port_arg and pactl:
+                if not set_audio_port(pactl, kind, match, port_arg):
+                    raise RuntimeError(f"could not select audio {operation} port {port_arg!r} on {match!r}")
+
+            if pactl:
+                streams = json.loads(subprocess.check_output(
+                    [pactl, "-f", "json", "list", "sink-inputs" if kind == "sink" else "source-outputs"],
+                    text=True, timeout=5))
+                for stream in streams:
+                    properties = stream.get("properties", {})
+                    identity = " ".join(str(properties.get(key, "")) for key in
+                        ("application.name", "application.id", "media.name", "media.role", "node.name"))
+                    if any(token in identity.casefold() for token in ("ariasphere", "fxsound", "easyeffects", "pulseeffects", "loopback", "internal", "filter", "dsp")):
+                        continue
+                    subprocess.run([pactl, "move-sink-input" if kind == "sink" else "move-source-output",
+                                    str(stream["index"]), match], check=False, timeout=5,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                if kind == "sink":
+                    sync_sinks_to_ariasphere(pactl, explicit_device_sink=match)
+                else:
+                    sync_source_volumes(pactl, explicit_source=match)
+            return []
+        if operation == "mute":
+            if shutil.which("wpctl"):
+                return [["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1"]]
+            if shutil.which("pactl"):
+                return [["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1"]]
+    if action == "island":
+        if len(sys.argv) != 3 or sys.argv[2] not in {"enable", "disable"}:
+            raise RuntimeError("usage: vlt set island enable|disable")
+        path = config_file("settings.json")
+        try:
+            settings = json.loads(path.read_text())
+        except (OSError, ValueError):
+            settings = {"DockEnabled": True}
+        settings["IslandEnabled"] = sys.argv[2] == "enable"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(settings) + "\n")
+        temporary.replace(path)
+        print("Island " + sys.argv[2] + "d")
+        return []
+    if action == "window-spacing-maximized":
+        if len(sys.argv) != 3:
+            raise RuntimeError('usage: vlt set spacing window maximized "25"')
+        try:
+            amount = int(sys.argv[2])
+        except ValueError as error:
+            raise RuntimeError("window edge spacing must be a whole number from 0 to 1000") from error
+        if not 0 <= amount <= 1000:
+            raise RuntimeError("window edge spacing must be between 0 and 1000 pixels")
+        config = config_file("display.json")
+        config.parent.mkdir(parents=True, exist_ok=True)
+        settings = json.loads(config.read_text()) if config.exists() else {}
+        settings["window_maximized"] = amount
+        temporary = config.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(settings) + "\n")
+        temporary.replace(config)
+        print(f"Maximized window edge spacing set to {amount}px; left inset includes the 60px sidebar.")
+        return []
+    if action.startswith("display-"):
+        operation = action.removeprefix("display-")
+        value = sys.argv[2] if len(sys.argv) > 2 else ""
+        if operation in {"padding-top", "margin-top"}:
+            amount = int(value)
+            if not 0 <= amount <= 1000:
+                raise RuntimeError("display spacing must be between 0 and 1000 pixels")
+            config = config_file("display.json")
+            config.parent.mkdir(parents=True, exist_ok=True)
+            settings = json.loads(config.read_text()) if config.exists() else {}
+            settings[operation.replace("-", "_")] = amount
+            temp = config.with_suffix(".json.tmp")
+            temp.write_text(json.dumps(settings) + "\n")
+            temp.replace(config)
+            return []
+        if operation == "invert":
+            if shutil.which("xcalib"):
+                return [["xcalib", "-invert", "-alter"]]
+            raise RuntimeError("display inversion requires xcalib; the current Wayland output backend has no standard invert control")
+        if operation == "timeout":
+            val = value.strip().lower()
+            config = config_file("screen-timeout.conf")
+            config.parent.mkdir(parents=True, exist_ok=True)
+            if val in {"never", "off", "0", ""}:
+                config.write_text("0\n")
+                return []
+            try:
+                mins = int(val)
+            except ValueError as error:
+                raise RuntimeError("screen timeout must be 'never' or an integer number of minutes (1..240)") from error
+            if not 0 <= mins <= 240:
+                raise RuntimeError("screen timeout must be between 0 (never) and 240 minutes")
+            config.write_text(f"{mins}\n")
+            return []
+        if operation == "fps":
+            val = value.strip().lower()
+            config = config_file("display-fps.conf")
+            config.parent.mkdir(parents=True, exist_ok=True)
+            if val in {"auto", "max", "native", "0", ""}:
+                config.write_text("auto\n")
+                return []
+            try:
+                fps = int(val)
+            except ValueError as error:
+                raise RuntimeError("display fps must be 'auto' or an integer between 24 and 360") from error
+            if not 24 <= fps <= 360:
+                raise RuntimeError("display fps must be between 24 and 360")
+            config.write_text(f"{fps}\n")
+            return []
+        if operation == "off":
+            def read_dmi(name):
+                try:
+                    return Path(f"/sys/class/dmi/id/{name}").read_text().strip()
+                except OSError:
+                    return ""
+            vendor_raw = " ".join(filter(None, [read_dmi("board_vendor"), read_dmi("sys_vendor"), read_dmi("board_name")]))
+            vendor = vendor_raw.lower()
+            # Prefer vendor-specific backlight devices first according to motherboard/laptop brand.
+            vendor_backlights = []
+            if "asus" in vendor:
+                vendor_backlights = ["asus-nb-wmi", "intel_backlight", "amdgpu_bl0", "amdgpu_bl1", "nvidia_0"]
+            elif "lenovo" in vendor or "thinkpad" in vendor:
+                vendor_backlights = ["thinkpad_acpi", "intel_backlight", "amdgpu_bl0", "amdgpu_bl1", "nvidia_0"]
+            elif "dell" in vendor:
+                vendor_backlights = ["dell_backlight", "intel_backlight", "amdgpu_bl0", "amdgpu_bl1", "nvidia_0"]
+            elif "hp" in vendor or "hewlett" in vendor:
+                vendor_backlights = ["intel_backlight", "amdgpu_bl0", "amdgpu_bl1", "acpi_video0", "nvidia_0"]
+            elif "apple" in vendor:
+                vendor_backlights = ["gmux_backlight", "apple-panel-bl", "intel_backlight"]
+            elif "acer" in vendor:
+                vendor_backlights = ["acer-wmi", "intel_backlight", "amdgpu_bl0", "nvidia_0"]
+            elif any(b in vendor for b in ("msi", "micro-star", "gigabyte", "asrock", "biostar")):
+                vendor_backlights = ["intel_backlight", "amdgpu_bl0", "amdgpu_bl1", "nvidia_0", "acpi_video0"]
+            else:
+                vendor_backlights = ["intel_backlight", "amdgpu_bl0", "amdgpu_bl1", "nvidia_0", "acpi_video0"]
+
+            bl_root = Path("/sys/class/backlight")
+            chosen_bl = None
+            if bl_root.is_dir():
+                available = {p.name: p for p in bl_root.iterdir() if p.is_dir()}
+                for candidate in vendor_backlights:
+                    if candidate in available:
+                        chosen_bl = candidate
+                        break
+                if chosen_bl is None and available:
+                    chosen_bl = sorted(available.keys())[0]
+
+            brightnessctl = shutil.which("brightnessctl")
+            if chosen_bl and brightnessctl:
+                # Best-effort bl_power blanking for panels that support FB_BLANK_POWERDOWN (4)
+                bl_power = bl_root / chosen_bl / "bl_power"
+                try:
+                    if bl_power.is_file() and os.access(bl_power, os.W_OK):
+                        bl_power.write_text("4\n")
+                except OSError:
+                    pass
+                return [[brightnessctl, "--class=backlight", f"--device={chosen_bl}", "--min-value=0", "set", "0"]]
+
+            # Desktop motherboards (ASUS, MSI, Gigabyte, ASRock, etc.) without an internal backlight:
+            # use VESA DPMS power-off (VCP D6 = 04) via ddcutil on external monitors.
+            ddcutil = shutil.which("ddcutil")
+            if ddcutil:
+                return [[ddcutil, "setvcp", "D6", "04"]]
+
+            raise RuntimeError(
+                f"display off failed for motherboard '{vendor_raw or 'unknown'}': "
+                "no controllable backlight found and ddcutil is not installed for external monitor DPMS"
+            )
+        if operation == "brightness":
+            if len(sys.argv) >= 4:
+                try:
+                    monitor_index = int(sys.argv[2])
+                except ValueError as error:
+                    raise RuntimeError("monitor must be a 1-based output index") from error
+                command = sys.argv[3]
+                if command == "get" and len(sys.argv) == 4:
+                    monitor_brightness(monitor_index, "get")
+                    return []
+                if command == "set" and len(sys.argv) == 5:
+                    monitor_brightness(monitor_index, "set", int(sys.argv[4]))
+                    return []
+                if command == "adjust" and len(sys.argv) == 5:
+                    current = int(subprocess.check_output([sys.argv[0], "display-brightness", str(monitor_index), "get"], text=True, timeout=15).strip())
+                    monitor_brightness(monitor_index, "set", max(0, min(100, current + int(sys.argv[4]))))
+                    return []
+                raise RuntimeError("usage: vlt.hardware display-brightness MONITOR get|set LEVEL|adjust DELTA")
+            level = int(value)
+            if not 0 <= level <= 100:
+                raise RuntimeError("brightness must be between 0 and 100")
+            if shutil.which("brightnessctl"):
+                return [["brightnessctl", "--class=backlight", "set", f"{level}%"]]
+        if operation == "monitor":
+            try:
+                index = int(value)
+            except ValueError as error:
+                raise RuntimeError("monitor must be a 1-based output index") from error
+            if index < 1:
+                raise RuntimeError("monitor index must be 1 or greater")
+            config = config_file("monitor")
+            config.parent.mkdir(parents=True, exist_ok=True)
+            if os.environ.get("VOLTRIX_LOCK_SOCKET") and request_compositor(f"select:0:{index}") != b"1":
+                raise RuntimeError(f"monitor {index} is not available in the active Voltrix session")
+            config.write_text(f"{index}\n")
+            return []
+        if operation == "rotation":
+            rotation = int(value)
+            if rotation not in {0, 90, 180, 270, 360}:
+                raise RuntimeError("rotation must be 0, 90, 180, 270, or 360")
+            config = config_file("monitor")
+            selector = os.environ.get("VOLTRIX_MONITOR") or (config.read_text().strip() if config.is_file() else "1")
+            if request_compositor(f"rotate:{rotation}:{selector}") != b"1":
+                raise RuntimeError(f"could not rotate output {selector!r}; check the monitor index or output name")
+            return []
+        if operation == "size":
+            config = config_file("monitor")
+            scale = float(value.replace(",", "."))
+            if not 0.25 <= scale <= 4:
+                raise RuntimeError("display size/scale must be between 0.25 and 4")
+            selected = os.environ.get("VOLTRIX_MONITOR") or (config.read_text().strip() if config.is_file() else "1")
+            if request_compositor(f"scale:{scale}:{selected}") != b"1":
+                raise RuntimeError(f"could not set scale on monitor {selected!r}; check the monitor index")
+            return []
+    if action == "screenshot":
+        pictures = Path(os.environ.get("XDG_PICTURES_DIR", str(Path.home() / "Pictures"))).expanduser()
+        destination = pictures / "Screenshots" / f"VOLTRIX_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.png"
+        frame_assets = os.environ.get("VOLTRIX_FRAME_ASSET_DIR")
+        if not frame_assets:
+            raise RuntimeError("screenshot requests must be sent by an active Voltrix compositor")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        request = Path(frame_assets) / "screenshot-request"
+        temporary = request.with_suffix(".tmp")
+        temporary.write_text(str(destination) + "\n")
+        temporary.replace(request)
+        return []
+    if action in {"volume-up", "volume-down"} and shutil.which("pactl"):
+        default_audio_volume("adjust", 5 if action == "volume-up" else -5)
+        return []
+    if action in {"mute", "mic-mute", "volume-up", "volume-down"}:
+        target = "@DEFAULT_AUDIO_SOURCE@" if action == "mic-mute" else "@DEFAULT_AUDIO_SINK@"
+        if shutil.which("wpctl"):
+            if action in {"mute", "mic-mute"}:
+                return [["wpctl", "set-mute", target, "toggle"]]
+            volume_commands = [["wpctl", "set-volume", "--limit", "2.0", target, "5%+" if action == "volume-up" else "5%-"]]
+            if action == "volume-up":
+                volume_commands.append(["wpctl", "set-mute", target, "0"])
+            return volume_commands
+        if shutil.which("pactl"):
+            target = "@DEFAULT_SOURCE@" if action == "mic-mute" else "@DEFAULT_SINK@"
+            if action in {"mute", "mic-mute"}:
+                return [["pactl", "set-source-mute" if action == "mic-mute" else "set-sink-mute", target, "toggle"]]
+            volume_commands = [["pactl", "set-sink-volume", target, "+5%" if action == "volume-up" else "-5%"]]
+            if action == "volume-up":
+                volume_commands.append(["pactl", "set-sink-mute", target, "0"])
+            return volume_commands
+    if action in {"brightness-up", "brightness-down", "keyboard-up", "keyboard-down"} and shutil.which("brightnessctl"):
+        keyboard = action.startswith("keyboard-")
+        # brightnessctl detects devices by class; no vendor-specific device path.
+        cmd = ["brightnessctl", "--class=leds" if keyboard else "--class=backlight"]
+        if keyboard:
+            cmd += ["--device=*kbd_backlight*"]
+        else:
+            cmd += ["--min-value=1"]
+        return [cmd + ["set", "5%+" if action.endswith("-up") else "5%-"]]
+    if action in {"play-pause", "pause", "stop", "previous", "next"} and shutil.which("playerctl"):
+        return [["playerctl", action]]
+    raise RuntimeError(f"No installed device control supports {action!r} (wpctl/pactl, brightnessctl, or playerctl).")
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: vlt.hardware ACTION [VALUE]", file=sys.stderr)
+        return 2
+    action = sys.argv[1]
+    if (action == "profile-asset" and len(sys.argv) != 4) or \
+            (action in {"profile-bio", "wallpaper-animation-pause"} and len(sys.argv) != 3) or \
+            (action == "wallpaper-animation-control" and len(sys.argv) != 4) or \
+            (action not in {"profile-asset", "profile-bio", "wallpaper-animation-pause", "wallpaper-animation-control"} and len(sys.argv) not in (2, 3, 4, 5)):
+        print("Usage: vlt.hardware ACTION [VALUE]", file=sys.stderr)
+        return 2
+    try:
+        for command in commands(action) or []:
+            subprocess.run(command, check=True, timeout=30 if action == "screenshot" else 5)
+        return 0
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as error:
+        print(f"vlt.hardware: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

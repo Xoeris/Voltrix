@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Medialux.Views.CollectionsPage"
+             Background="Transparent">
+  <Grid RowDefinitions="Auto,*">
+    <!-- Header -->
+    <Border Grid.Row="0" Padding="28,22,28,14" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <Button x:Name="BackToCollectionsBtn" Grid.Column="0" Classes="squareButton" Content="← Collections"
+                Click="BackToCollections_Click" IsVisible="False" Margin="0,0,14,0" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="1" Spacing="4">
+          <TextBlock x:Name="HeaderTitle" Text="Collections" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="30" FontWeight="Bold"/>
+          <TextBlock x:Name="HeaderSubtitle" Text="Smart collections and local albums." Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5"/>
+        </StackPanel>
+        <Button Grid.Column="2" Classes="squareButton" Content="+ Add Folder" Click="AddFolder_Click" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Padding="28,18,28,28">
+      <StackPanel Spacing="24">
+        <!-- Collections Overview -->
+        <StackPanel x:Name="OverviewHost" Spacing="24">
+          <StackPanel Spacing="10">
+            <TextBlock Text="SMART COLLECTIONS" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="Bold"/>
+            <WrapPanel x:Name="PinnedWrap" Orientation="Horizontal"/>
+          </StackPanel>
+          <StackPanel Spacing="10">
+            <TextBlock Text="ALBUMS &amp; FOLDERS" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="Bold"/>
+            <WrapPanel x:Name="AlbumsWrap" Orientation="Horizontal"/>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Album Detail View -->
+        <WrapPanel x:Name="AlbumDetailWrap" Orientation="Horizontal" IsVisible="False"/>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

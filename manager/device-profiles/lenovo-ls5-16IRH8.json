@@ -1,0 +1,186 @@
+{
+  "format": "voltrix-keymap-v1",
+  "description": "Lenovo Legion Slim 5 16IRH8 (82YA) laptop keyboard",
+  "hardware": {
+    "sys_vendor": "LENOVO",
+    "product_name": "82YA"
+  },
+  "rules": "evdev",
+  "model": "pc105",
+  "layout": "us",
+  "variant": "",
+  "options": "",
+  "bindings": [
+    {
+      "device": "AT Translated Set 2 keyboard",
+      "key": "F1",
+      "action": "mute"
+    },
+    {
+      "device": "AT Translated Set 2 keyboard",
+      "key": "F2",
+      "action": "volume-down"
+    },
+    {
+      "device": "AT Translated Set 2 keyboard",
+      "key": "F3",
+      "action": "volume-up"
+    },
+    {
+      "device": "AT Translated Set 2 keyboard",
+      "key": "F4",
+      "action": "mic-mute"
+    },
+    {
+      "device": "AT Translated Set 2 keyboard",
+      "key": "F5",
+      "action": "brightness-down"
+    },
+    {
+      "device": "AT Translated Set 2 keyboard",
+      "key": "F6",
+      "action": "brightness-up"
+    },
+    {
+      "device": "AT Translated Set 2 keyboard",
+      "key": "F7",
+      "action": "recent-apps"
+    },
+    {
+      "device": "AT Translated Set 2 keyboard",
+      "key": "Insert",
+      "action": "play-pause"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8295) Keyboard",
+      "key": "F1",
+      "action": "mute"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8295) Keyboard",
+      "key": "F2",
+      "action": "volume-down"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8295) Keyboard",
+      "key": "F3",
+      "action": "volume-up"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8295) Keyboard",
+      "key": "F4",
+      "action": "mic-mute"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8295) Keyboard",
+      "key": "F5",
+      "action": "brightness-down"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8295) Keyboard",
+      "key": "F6",
+      "action": "brightness-up"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8295) Keyboard",
+      "key": "F7",
+      "action": "recent-apps"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8295) Keyboard",
+      "key": "Insert",
+      "action": "play-pause"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8176) Keyboard",
+      "key": "F1",
+      "action": "mute"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8176) Keyboard",
+      "key": "F2",
+      "action": "volume-down"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8176) Keyboard",
+      "key": "F3",
+      "action": "volume-up"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8176) Keyboard",
+      "key": "F4",
+      "action": "mic-mute"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8176) Keyboard",
+      "key": "F5",
+      "action": "brightness-down"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8176) Keyboard",
+      "key": "F6",
+      "action": "brightness-up"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8176) Keyboard",
+      "key": "F7",
+      "action": "recent-apps"
+    },
+    {
+      "device": "ITE Tech. Inc. ITE Device(8176) Keyboard",
+      "key": "Insert",
+      "action": "play-pause"
+    },
+    {
+      "device": "Ideapad extra buttons",
+      "key": "F1",
+      "action": "mute"
+    },
+    {
+      "device": "Ideapad extra buttons",
+      "key": "F2",
+      "action": "volume-down"
+    },
+    {
+      "device": "Ideapad extra buttons",
+      "key": "F3",
+      "action": "volume-up"
+    },
+    {
+      "device": "Ideapad extra buttons",
+      "key": "F4",
+      "action": "mic-mute"
+    },
+    {
+      "device": "Ideapad extra buttons",
+      "key": "F5",
+      "action": "brightness-down"
+    },
+    {
+      "device": "Ideapad extra buttons",
+      "key": "F6",
+      "action": "brightness-up"
+    },
+    {
+      "device": "Ideapad extra buttons",
+      "key": "F7",
+      "action": "recent-apps"
+    },
+    {
+      "device": "Ideapad extra buttons",
+      "key": "Insert",
+      "action": "play-pause"
+    }
+  ],
+  "notes": {
+    "F7": "F7 symbol supported. Firmware-generated p/chord requires event confirmation; ordinary p is never intercepted.",
+    "F8": "Airplane toggle not implemented",
+    "F9": "Lenovo Star action not implemented",
+    "F10": "Touchpad toggle not implemented",
+    "F11": "Workspace manager not implemented",
+    "F12": "Calculator launch not configured",
+    "navigation": "Home/End/PageUp/PageDown remain navigation. Dedicated XF86 playback events retain standard media handling.",
+    "Print": "Existing screenshot handling including the Legion firmware shortcut remains active",
+    "modifiers": "Esc/Tab/CapsLock/Shift/Super/Ctrl/Alt keep standard meanings; Fn is handled by keyboard firmware."
+  }
+}

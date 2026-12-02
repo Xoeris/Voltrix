@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #000;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+    </style>
+  </defs>
+  <rect class="st0" x="36" y="36" width="80" height="80" rx="16" ry="16"/>
+  <rect class="st0" x="36" y="140" width="80" height="80" rx="16" ry="16"/>
+  <rect class="st0" x="140" y="140" width="80" height="80" rx="16" ry="16"/>
+  <line class="st0" x1="180" y1="36" x2="180" y2="116"/>
+  <line class="st0" x1="140" y1="76" x2="220" y2="76"/>
+</svg>

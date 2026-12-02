@@ -1,0 +1,439 @@
+#!/usr/bin/env python3
+"""VoltBtr (Bootrunner): Voltrix boot menu theme and boot logo for GRUB + Plymouth.
+
+VoltBtr does not replace your bootloader. It themes the GRUB menu you already have, sets a Plymouth boot logo and
+wraps the safe day-to-day GRUB controls. Nothing is changed until you run a command, every change keeps a backup
+(`vlt.btr backups`, `vlt.btr restore`), and `--dry-run` shows what would happen without doing it.
+
+  vlt.btr status                      current loader, theme, logo, default entry, timeout
+  vlt.btr list                        boot entries found in grub.cfg
+  vlt.btr theme install [--dry-run]   install the Voltrix GRUB theme and Plymouth boot logo and apply them
+  vlt.btr theme grub    [--dry-run]   apply only the GRUB theme and its Linux/Windows buttons (no Plymouth rebuild)
+  vlt.btr theme remove  [--dry-run]   go back to the previous GRUB theme / Plymouth theme
+  vlt.btr logo "/path/to/image"       use your own image for the boot menu and boot splash
+  vlt.btr logo reset                  back to the Voltrix logo
+  vlt.btr timeout SECONDS|off         boot menu countdown (off = wait for a key)
+  vlt.btr default "ENTRY"|saved|last  entry that boots by default (`last` = remember the last booted entry)
+  vlt.btr next "ENTRY"                boot ENTRY once, on the next restart only
+  vlt.btr menu show|hide              always show the menu, or hide it (hold Shift/Esc to open it)
+  vlt.btr splash on|off               Plymouth splash while booting (adds/removes `splash` in the kernel line)
+  vlt.btr backups                     list saved backups
+  vlt.btr restore [BACKUP]            restore /etc/default/grub and grub.cfg from a backup (default: newest)
+"""
+import datetime
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+DATA = Path(os.environ.get('VOLTBTR_DATA', '/usr/share/voltbtr'))
+GRUB_DEFAULT_FILE = Path('/etc/default/grub')
+GRUB_CFG = Path(os.environ.get('VOLTBTR_GRUB_CFG', '/boot/grub/grub.cfg'))
+GRUB_THEME_DIR = GRUB_CFG.parent / 'themes' / 'voltbtr'
+GRUB_ENTRIES = Path('/etc/grub.d/09_voltbtr')      # writes the "Linux" and "Windows" buttons
+GRUB_LOGO_PX = 112                                  # the Xoeris theme draws the mark at 112 px
+PLYMOUTH_DIR = Path('/usr/share/plymouth/themes/voltbtr')
+STATE = Path('/var/lib/voltbtr')
+CUSTOM_LOGO = STATE / 'logo.png'
+DRY = False
+
+
+def say(message):
+    print(message)
+
+
+def fail(message, code=1):
+    print(f'voltbtr: {message}', file=sys.stderr)
+    return code
+
+
+def need_root():
+    if os.geteuid() != 0 and not DRY:
+        raise PermissionError('root is required (run through `vlt boot ...` or with sudo)')
+
+
+def run(*cmd, check=True):
+    if DRY:
+        say('would run: ' + ' '.join(map(str, cmd)))
+        return subprocess.CompletedProcess(cmd, 0, '', '')
+    return subprocess.run(cmd, check=check, capture_output=True, text=True)
+
+
+# ---------------------------------------------------------------- /etc/default/grub
+
+def read_defaults():
+    try:
+        return GRUB_DEFAULT_FILE.read_text()
+    except OSError:
+        return ''
+
+
+def get_var(name, text=None):
+    text = read_defaults() if text is None else text
+    m = re.search(rf'^\s*{name}=(.*)$', text, re.M)
+    return m.group(1).strip().strip('"\'') if m else None
+
+
+def set_var(name, value, quote=True):
+    text = read_defaults()
+    line = f'{name}="{value}"' if quote else f'{name}={value}'
+    if re.search(rf'^\s*#?\s*{name}=', text, re.M):
+        # Replace the active line if present, otherwise the first commented example.
+        if re.search(rf'^\s*{name}=', text, re.M):
+            text = re.sub(rf'^\s*{name}=.*$', line, text, count=1, flags=re.M)
+        else:
+            text = re.sub(rf'^\s*#\s*{name}=.*$', line, text, count=1, flags=re.M)
+    else:
+        text = text.rstrip('\n') + '\n' + line + '\n'
+    if DRY:
+        say(f'would set {name} in {GRUB_DEFAULT_FILE}: {line}')
+    else:
+        GRUB_DEFAULT_FILE.write_text(text)
+
+
+def backup():
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    folder = STATE / 'backups' / stamp
+    if DRY:
+        say(f'would back up {GRUB_DEFAULT_FILE} and {GRUB_CFG} to {folder}')
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    for source in (GRUB_DEFAULT_FILE, GRUB_CFG):
+        if source.exists():
+            shutil.copy2(source, folder / source.name)
+    say(f'backup saved: {folder}')
+
+
+def regenerate():
+    if shutil.which('grub-mkconfig') is None:
+        raise RuntimeError('grub-mkconfig was not found; is GRUB installed?')
+    result = run('grub-mkconfig', '-o', str(GRUB_CFG))
+    if not DRY:
+        say('grub.cfg regenerated.')
+    return result
+
+
+def apply_grub_change(change):
+    need_root()
+    backup()
+    change()
+    regenerate()
+
+
+# ---------------------------------------------------------------- entries
+
+def entries():
+    try:
+        text = GRUB_CFG.read_text()
+    except OSError:
+        return []
+    found = []
+    depth = 0
+    for line in text.splitlines():
+        m = re.match(r"\s*menuentry\s+'([^']*)'", line) or re.match(r'\s*menuentry\s+"([^"]*)"', line)
+        if m and depth == 0:
+            found.append(m.group(1))
+        depth += line.count('{') - line.count('}')
+        depth = max(depth, 0)
+    return found
+
+
+def resolve_entry(name):
+    options = entries()
+    if name in options:
+        return name
+    if name.isdigit() and int(name) < len(options):
+        return options[int(name)]
+    matches = [entry for entry in options if name.lower() in entry.lower()]
+    if len(matches) == 1:
+        return matches[0]
+    raise ValueError(f'no single boot entry matches "{name}" (try `vlt.btr list`)' if not matches else
+                     f'"{name}" matches several entries: ' + '; '.join(matches))
+
+
+# ---------------------------------------------------------------- commands
+
+def cmd_status():
+    theme = get_var('GRUB_THEME')
+    plymouth = subprocess.run(['plymouth-set-default-theme'], capture_output=True, text=True).stdout.strip() if shutil.which('plymouth-set-default-theme') else 'not installed'
+    say(f'bootloader      GRUB ({"UEFI" if Path("/sys/firmware/efi").exists() else "BIOS"})')
+    say(f'grub theme      {theme or "none"}')
+    say(f'plymouth theme  {plymouth}')
+    say(f'custom logo     {CUSTOM_LOGO if CUSTOM_LOGO.exists() else "Voltrix logo"}')
+    say(f'default entry   {get_var("GRUB_DEFAULT") or "0"}')
+    say(f'menu timeout    {get_var("GRUB_TIMEOUT") or "5"} s ({get_var("GRUB_TIMEOUT_STYLE") or "menu"})')
+    say(f'splash          {"on" if "splash" in (get_var("GRUB_CMDLINE_LINUX_DEFAULT") or "") else "off"}')
+    say(f'entries         {len(entries())}')
+    return 0
+
+
+def cmd_list():
+    options = entries()
+    default = get_var('GRUB_DEFAULT') or '0'
+    for index, title in enumerate(options):
+        mark = '*' if default == str(index) or default == title else ' '
+        say(f'{mark} {index:>2}  {title}')
+    if not options:
+        say('No entries found (is grub.cfg readable?).')
+    return 0
+
+
+def install_logo_files():
+    source = CUSTOM_LOGO if CUSTOM_LOGO.exists() else None
+    if source is None:
+        return
+    converter = shutil.which('magick') or shutil.which('convert')
+    # GRUB does not scale its theme images well and needs plain 8-bit PNGs, so the menu logo is made at the exact size
+    # the theme draws it (GRUB_LOGO_PX); Plymouth scales its own copy.
+    if DRY:
+        say(f'would convert custom logo to {GRUB_THEME_DIR / "logo.png"} ({GRUB_LOGO_PX}x{GRUB_LOGO_PX}, 8-bit) and copy to {PLYMOUTH_DIR / "logo.png"}')
+        return
+    if converter:
+        subprocess.run([converter, str(source), '-background', 'none', '-resize', f'{GRUB_LOGO_PX}x{GRUB_LOGO_PX}', '-gravity', 'center', '-extent', f'{GRUB_LOGO_PX}x{GRUB_LOGO_PX}',
+                        '-define', 'png:bit-depth=8', '-interlace', 'none', 'PNG32:' + str(GRUB_THEME_DIR / 'logo.png')], check=True)
+    else:
+        shutil.copy2(source, GRUB_THEME_DIR / 'logo.png')
+    shutil.copy2(source, PLYMOUTH_DIR / 'logo.png')
+
+
+def apply_grub_theme():
+    """Copy the GRUB theme and the Linux/Windows entry generator, point GRUB_THEME at it. Does not regenerate grub.cfg."""
+    if not (DATA / 'grub').is_dir():
+        raise RuntimeError(f'theme files not found in {DATA}; reinstall Voltrix')
+    if DRY:
+        say(f'would copy {DATA / "grub"} -> {GRUB_THEME_DIR}')
+    else:
+        # Drop files of an older theme layout (for example select_c.png) so only the current theme remains.
+        shutil.rmtree(GRUB_THEME_DIR, ignore_errors=True)
+        shutil.copytree(DATA / 'grub', GRUB_THEME_DIR, dirs_exist_ok=True)
+    generator = DATA / 'grub.d' / '09_voltbtr'
+    if generator.is_file():
+        if DRY:
+            say(f'would install {generator} -> {GRUB_ENTRIES}')
+        else:
+            shutil.copy2(generator, GRUB_ENTRIES)
+            GRUB_ENTRIES.chmod(0o755)
+    install_logo_files()
+    previous = get_var('GRUB_THEME')
+    if previous and 'voltbtr' not in previous and not DRY:
+        (STATE).mkdir(parents=True, exist_ok=True)
+        (STATE / 'previous-grub-theme').write_text(previous)
+    set_var('GRUB_THEME', str(GRUB_THEME_DIR / 'theme.txt'))
+
+
+def cmd_theme_grub():
+    """Apply only the GRUB theme and its Linux/Windows entries (no Plymouth, so no initramfs rebuild)."""
+    need_root()
+    backup()
+    apply_grub_theme()
+    regenerate()
+    say('VoltBtr GRUB theme applied. It shows on the next boot.')
+    return 0
+
+
+def cmd_theme_install():
+    need_root()
+    if not (DATA / 'grub').is_dir() or not (DATA / 'plymouth').is_dir():
+        raise RuntimeError(f'theme files not found in {DATA}; reinstall Voltrix')
+    backup()
+    apply_grub_theme()
+    if DRY:
+        say(f'would copy {DATA / "plymouth"} -> {PLYMOUTH_DIR}')
+    else:
+        shutil.copytree(DATA / 'plymouth', PLYMOUTH_DIR, dirs_exist_ok=True)
+    # Keep the boot clean: quiet + splash, and no blinking text-console cursor (the stray `_`) before the desktop starts.
+    words = (get_var('GRUB_CMDLINE_LINUX_DEFAULT') or '').split()
+    for needed in ('quiet', 'splash', 'vt.global_cursor_default=0'):
+        if needed not in words:
+            words.append(needed)
+    set_var('GRUB_CMDLINE_LINUX_DEFAULT', ' '.join(words))
+    if shutil.which('plymouth-set-default-theme'):
+        current = subprocess.run(['plymouth-set-default-theme'], capture_output=True, text=True).stdout.strip()
+        if current != 'voltbtr' and not DRY:
+            STATE.mkdir(parents=True, exist_ok=True)
+            (STATE / 'previous-plymouth-theme').write_text(current)
+        run('plymouth-set-default-theme', '-R', 'voltbtr')       # -R rebuilds the initramfs
+    else:
+        say('plymouth is not installed: only the GRUB menu theme was applied.')
+    regenerate()
+    say('VoltBtr theme installed. It shows on the next boot.')
+    return 0
+
+
+def cmd_theme_remove():
+    need_root()
+    backup()
+    if GRUB_ENTRIES.exists() and not DRY:
+        GRUB_ENTRIES.unlink()
+    prev = (STATE / 'previous-grub-theme')
+    previous = prev.read_text().strip() if prev.exists() else ''
+    if previous:
+        set_var('GRUB_THEME', previous)
+    else:
+        text = re.sub(r'^\s*GRUB_THEME=.*\n?', '', read_defaults(), flags=re.M)
+        if DRY:
+            say('would remove GRUB_THEME')
+        else:
+            GRUB_DEFAULT_FILE.write_text(text)
+    if shutil.which('plymouth-set-default-theme'):
+        pp = STATE / 'previous-plymouth-theme'
+        theme = pp.read_text().strip() if pp.exists() else 'bgrt'
+        run('plymouth-set-default-theme', '-R', theme or 'bgrt')
+    regenerate()
+    say('Previous boot theme restored.')
+    return 0
+
+
+def cmd_logo(args):
+    need_root()
+    if args == ['reset']:
+        if CUSTOM_LOGO.exists() and not DRY:
+            CUSTOM_LOGO.unlink()
+        say('Logo reset to Voltrix. Run `vlt.btr theme install` to apply it.')
+        return 0
+    path = Path(args[0]).expanduser()
+    if not path.is_file():
+        return fail(f'{path} is not a file')
+    STATE.mkdir(parents=True, exist_ok=True)
+    converter = shutil.which('magick') or shutil.which('convert')
+    if path.suffix.lower() == '.png' or converter is None:
+        if path.suffix.lower() != '.png':
+            return fail('ImageMagick is needed to convert non-PNG images')
+        if not DRY:
+            shutil.copy2(path, CUSTOM_LOGO)
+    elif not DRY:
+        subprocess.run([converter, str(path), '-resize', '1024x1024>', 'PNG32:' + str(CUSTOM_LOGO)], check=True)
+    say(f'Custom logo saved ({CUSTOM_LOGO}).')
+    if GRUB_THEME_DIR.exists():
+        install_logo_files()
+        if shutil.which('plymouth-set-default-theme'):
+            run('plymouth-set-default-theme', '-R', 'voltbtr')
+        say('Logo applied. It shows on the next boot.')
+    else:
+        say('Run `vlt.btr theme install` to apply it.')
+    return 0
+
+
+def cmd_timeout(args):
+    value = args[0]
+    if value == 'off':
+        apply_grub_change(lambda: (set_var('GRUB_TIMEOUT', '-1', quote=False), set_var('GRUB_TIMEOUT_STYLE', 'menu')))
+        say('The menu now waits for a key.')
+        return 0
+    if not value.isdigit() or int(value) > 600:
+        return fail('timeout must be 0-600 seconds or "off"', 2)
+    apply_grub_change(lambda: set_var('GRUB_TIMEOUT', value, quote=False))
+    say(f'Menu timeout set to {value} s.')
+    return 0
+
+
+def cmd_default(args):
+    value = args[0]
+    if value in ('saved', 'last'):
+        apply_grub_change(lambda: (set_var('GRUB_DEFAULT', 'saved'), set_var('GRUB_SAVEDEFAULT', 'true') if value == 'last' else None))
+        say('Default entry: ' + ('last booted.' if value == 'last' else 'saved choice.'))
+        return 0
+    entry = resolve_entry(value)
+    def change():
+        set_var('GRUB_DEFAULT', 'saved')
+        run('grub-set-default', entry)
+    apply_grub_change(change)
+    say(f'Default entry: {entry}')
+    return 0
+
+
+def cmd_next(args):
+    need_root()
+    entry = resolve_entry(args[0])
+    if get_var('GRUB_DEFAULT') != 'saved':
+        return fail('set `vlt.btr default saved` (or a named default) first; one-time boot needs GRUB_DEFAULT=saved')
+    run('grub-reboot', entry)
+    say(f'Next boot only: {entry}')
+    return 0
+
+
+def cmd_menu(args):
+    if args[0] not in ('show', 'hide'):
+        return fail('use: vlt.btr menu show|hide', 2)
+    apply_grub_change(lambda: set_var('GRUB_TIMEOUT_STYLE', 'menu' if args[0] == 'show' else 'hidden'))
+    say('Menu will ' + ('always show.' if args[0] == 'show' else 'stay hidden; hold Shift or Esc at boot to open it.'))
+    return 0
+
+
+def cmd_splash(args):
+    if args[0] not in ('on', 'off'):
+        return fail('use: vlt.btr splash on|off', 2)
+    current = get_var('GRUB_CMDLINE_LINUX_DEFAULT') or ''
+    words = [w for w in current.split() if w != 'splash']
+    if args[0] == 'on':
+        words.append('splash')
+    apply_grub_change(lambda: set_var('GRUB_CMDLINE_LINUX_DEFAULT', ' '.join(words)))
+    say(f'Splash {args[0]}.')
+    return 0
+
+
+def list_backups():
+    root = STATE / 'backups'
+    return sorted(p for p in root.glob('*') if p.is_dir()) if root.exists() else []
+
+
+def cmd_backups():
+    items = list_backups()
+    for item in items:
+        say(item.name)
+    if not items:
+        say('No backups yet.')
+    return 0
+
+
+def cmd_restore(args):
+    need_root()
+    items = list_backups()
+    if not items:
+        return fail('no backups to restore')
+    folder = items[-1] if not args else STATE / 'backups' / args[0]
+    if not folder.is_dir():
+        return fail(f'backup {args[0]} not found')
+    if (folder / 'grub').exists():
+        shutil.copy2(folder / 'grub', GRUB_DEFAULT_FILE)
+    if (folder / GRUB_CFG.name).exists():
+        shutil.copy2(folder / GRUB_CFG.name, GRUB_CFG)
+    say(f'Restored from {folder.name}.')
+    return 0
+
+
+def main(argv):
+    global DRY
+    if '--dry-run' in argv:
+        DRY = True
+        argv = [a for a in argv if a != '--dry-run']
+    if not argv or argv[0] in ('-h', '--help', 'help'):
+        print(__doc__)
+        return 0
+    command, rest = argv[0], argv[1:]
+    try:
+        if command == 'status': return cmd_status()
+        if command == 'list': return cmd_list()
+        if command == 'backups': return cmd_backups()
+        if command == 'restore': return cmd_restore(rest)
+        if command == 'theme' and rest[:1] == ['install']: return cmd_theme_install()
+        if command == 'theme' and rest[:1] == ['grub']: return cmd_theme_grub()
+        if command == 'theme' and rest[:1] == ['remove']: return cmd_theme_remove()
+        if command == 'logo' and len(rest) == 1: return cmd_logo(rest)
+        if command == 'timeout' and len(rest) == 1: return cmd_timeout(rest)
+        if command == 'default' and len(rest) == 1: return cmd_default(rest)
+        if command == 'next' and len(rest) == 1: return cmd_next(rest)
+        if command == 'menu' and len(rest) == 1: return cmd_menu(rest)
+        if command == 'splash' and len(rest) == 1: return cmd_splash(rest)
+    except PermissionError as error:
+        return fail(str(error))
+    except (RuntimeError, ValueError, OSError, subprocess.CalledProcessError) as error:
+        detail = getattr(error, 'stderr', '') or ''
+        return fail(f'{error} {detail}'.strip())
+    return fail('unknown command; run `vlt.btr help`', 2)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

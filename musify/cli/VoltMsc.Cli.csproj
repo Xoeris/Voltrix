@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Musify.Cli</AssemblyName>
+    <RootNamespace>Musify.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    The `musify` command (play, pause, queue, status, ...). Its sources are a copy of Musify/cli, kept current by
+    ../sync-musify.py, and it is built against VoltMsc's copy of Musify, exactly as Musify builds it against its own app.
+    Build.sh publishes it into the same folder as VoltMsc, so both share one set of libraries.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\VoltMsc.csproj" />
+  </ItemGroup>
+
+  <!-- Linux uses the system libvlc: the Windows VLC folders that XIME.Media carries are not shipped. -->
+  <Target Name="SkipWindowsVlc" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').StartsWith('libvlc\'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The referenced Musify project also brings its own launcher; VoltMsc's launcher is the one named VoltMsc. -->
+  <Target Name="DropMusifyLauncher" AfterTargets="Publish">
+    <Delete Files="$(PublishDir)Musify" />
+  </Target>
+</Project>

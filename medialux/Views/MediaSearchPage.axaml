@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Medialux.Views.MediaSearchPage"
+             Background="Transparent">
+  <Grid RowDefinitions="Auto,*">
+    <Border Grid.Row="0" Padding="28,22,28,14" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="0,0,0,1">
+      <StackPanel Spacing="12">
+        <TextBlock Text="Search" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="30" FontWeight="Bold"/>
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox x:Name="QueryBox" Grid.Column="0" PlaceholderText="Search photos, videos, albums, or dates (e.g. PNG, Screenshots, Today)..."
+                   Height="38" VerticalContentAlignment="Center" Margin="0,0,10,0"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+            <Button x:Name="ChipAll" Classes="squareButton accent" Content="All" Click="Filter_Click" Tag="All"/>
+            <Button x:Name="ChipPhotos" Classes="squareButton" Content="Photos" Click="Filter_Click" Tag="Photos"/>
+            <Button x:Name="ChipVideos" Classes="squareButton" Content="Videos" Click="Filter_Click" Tag="Videos"/>
+            <Button x:Name="ChipFavs" Classes="squareButton" Content="Favorites" Click="Filter_Click" Tag="Favorites"/>
+          </StackPanel>
+        </Grid>
+        <TextBlock x:Name="ResultSummary" Text="Type to filter your library." Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
+      </StackPanel>
+    </Border>
+
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Padding="28,18,28,28">
+      <WrapPanel x:Name="ResultsWrap" Orientation="Horizontal"/>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

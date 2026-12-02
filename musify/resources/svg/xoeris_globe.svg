@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #000;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+    </style>
+  </defs>
+  <circle class="st0" cx="128" cy="128" r="92"/>
+  <ellipse class="st0" cx="128" cy="128" rx="40" ry="92"/>
+  <line class="st0" x1="36" y1="128" x2="220" y2="128"/>
+  <path class="st0" d="M50,80h156"/>
+  <path class="st0" d="M50,176h156"/>
+</svg>

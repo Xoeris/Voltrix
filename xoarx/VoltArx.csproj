@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <AssemblyName>VoltArx</AssemblyName>
+    <RootNamespace>VoltArx</RootNamespace>
+    <Product>VoltArx</Product>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../shared/AccentTheme.cs" Link="Shared/AccentTheme.cs" />
+    <Compile Include="../shared/TitlebarMenu.cs" Link="Shared/TitlebarMenu.cs" />
+    <Compile Include="../shared/ExitConfirmDialog.cs" Link="Shared/ExitConfirmDialog.cs" />
+    <Compile Include="../shared/SettingsMorph.cs" Link="Shared/SettingsMorph.cs" />
+    <Compile Include="../shared/VoltrixCursorTheme.cs" Link="Shared/VoltrixCursorTheme.cs" />
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Voltrix icon set: old Horizone IDE icons + new Xoeris theme (Voltrix-backups/icons-replace-*/MANIFEST.json) -->
+    <AvaloniaResource Include="Assets/icons/**" />
+  </ItemGroup>
+</Project>

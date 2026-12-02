@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <!-- Generator: Adobe Illustrator 29.7.1, SVG Export Plug-In . SVG Version: 2.1.1 Build 8)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke-width: 15px;
+      }
+
+      .st0, .st1 {
+        stroke: #fff;
+        stroke-miterlimit: 10;
+      }
+
+      .st1 {
+        stroke-width: 4px;
+      }
+    </style>
+  </defs>
+  <rect class="st0" x="45.14" y="62.97" width="165.71" height="138.67" rx="16" ry="16"/>
+  <line class="st0" x1="45.14" y1="103.73" x2="210.86" y2="103.73"/>
+  <path class="st1" d="M68.86,145.69l35.18-18.12v5.23l-29.65,14.86v.15l29.65,14.86v5.23l-35.18-18.12v-4.09h0Z"/>
+  <path class="st1" d="M144.75,174.45v2.94h-29.36v-2.94h29.36Z"/>
+  <path class="st1" d="M189.6,145.7v4.09s-35.18,18.12-35.18,18.12v-5.23s29.65-14.86,29.65-14.86v-.15s-29.65-14.86-29.65-14.86v-5.23s35.18,18.12,35.18,18.12h0Z"/>
+</svg>

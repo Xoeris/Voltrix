@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <!-- Backdrop -->
+  <rect width="256" height="256" fill="#e3f0fc"/>
+  <circle cx="128" cy="128" r="108" fill="#cfe5fa"/>
+  <!-- Faint big target behind -->
+  <circle cx="176" cy="170" r="66" fill="none" stroke="#b5d3f2" stroke-width="7" opacity=".5"/>
+  <circle cx="176" cy="170" r="38" fill="none" stroke="#b5d3f2" stroke-width="7" opacity=".5"/>
+  <path fill="none" stroke="#b5d3f2" stroke-width="5" d="M176,92V248M98,170H254" opacity=".5"/>
+  <!-- Floor shadow -->
+  <ellipse cx="92" cy="252" rx="46" ry="6" fill="#b5d3f2"/>
+  <!-- Main target -->
+  <circle cx="160" cy="92" r="60" fill="#1e88e5" stroke="#0d47a1" stroke-width="3"/>
+  <circle cx="160" cy="92" r="44" fill="#e3f0fc"/>
+  <circle cx="160" cy="92" r="28" fill="#1e88e5"/>
+  <circle cx="160" cy="92" r="13" fill="#e3f0fc"/>
+  <g id="man">
+  <!-- Legs -->
+  <path fill="#2b3a67" d="M68,194L91,194L89,246L72,246Z"/>
+  <path fill="#243153" d="M91,194L114,194L110,246L93,246Z"/>
+  <path fill="#171c2b" d="M70,246h20q4,2,4,6H66q0-4,4-6ZM92,246h20q4,2,4,6H88q0-4,4-6Z"/>
+  <!-- Left arm (hand on hip) -->
+  <path fill="none" stroke="#ffb300" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="M70,142L62,172L76,192"/>
+  <circle cx="77" cy="194" r="5.5" fill="#f4b58e"/>
+  <!-- Torso -->
+  <path fill="#ffc107" d="M66,142C66,132,76,127,91,127C106,127,116,132,116,142L116,198L66,198Z"/>
+  <path fill="#ffb300" d="M102,130C112,133,116,138,116,146L116,198L100,198Z"/>
+  <!-- Head from behind -->
+  <path fill="#d9946c" d="M84,122h14v10c-4,3-10,3-14,0Z"/>
+  <ellipse cx="91" cy="110" rx="14" ry="16" fill="#1f2a44"/>
+  <ellipse cx="78" cy="113" rx="3.4" ry="5" fill="#f4b58e"/>
+  <!-- Raised pointing arm -->
+  <path fill="none" stroke="#ffc107" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" d="M108,140L150,116"/>
+  <circle cx="155" cy="113" r="6.5" fill="#f4b58e"/>
+  <path fill="none" stroke="#f4b58e" stroke-width="4" stroke-linecap="round" d="M158,110L166,104"/>
+  </g>
+  <!-- Dart -->
+  <g id="dart">
+    <path fill="none" stroke="#eceff1" stroke-width="5" stroke-linecap="round" d="M58,66L160,92"/>
+    <path fill="#0d47a1" d="M155,89.6L166,92.4L155,95Z"/>
+    <path fill="#1565c0" d="M30,46L54,54L62,68L44,72Z"/>
+    <path fill="#1e88e5" d="M26,84L46,76L60,70L40,90Z"/>
+    <circle cx="58" cy="67" r="4" fill="#0d47a1"/>
+  </g>
+  <!-- Sparkles -->
+  <path fill="#ffd23f" d="M34 140l3 8 8 3-8 3-3 8-3-8-8-3 8-3ZM226 126l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>
+</svg>

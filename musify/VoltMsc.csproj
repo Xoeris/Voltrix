@@ -1,0 +1,86 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);MVVMTK0045;CS0618;AVLN5001</NoWarn>
+    <!-- Musify's resource addresses are avares://Musify/..., so the assembly keeps Musify's name; the published launcher is
+         renamed to VoltMsc (see RenameAppHost). The product, and everything shown to the user as the app, is VoltMsc. -->
+    <AssemblyName>Musify</AssemblyName>
+    <RootNamespace>Musify</RootNamespace>
+    <Product>VoltMsc</Product>
+    <Version>1.0.1</Version>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+
+  <!--
+    VoltMsc is Musify's desktop app on Voltrix. Everything except Program.cs and this file is a copy of Musify/desktop, kept
+    current by sync-musify.py (Build.sh runs it before every build), so every Musify fix, update and change is in the next
+    VoltMsc build. Do not edit the copied files here: edit them in Musify, and the next sync brings the change over.
+    This project file mirrors Musify's own Musify.csproj (the Linux-relevant parts); the sync warns when that file changes.
+  -->
+  <!-- cli/ is the Musify command-line tool (its own project, cli/VoltMsc.Cli.csproj), not part of the app. -->
+  <ItemGroup>
+    <Compile Remove="cli/**" />
+    <EmbeddedResource Remove="cli/**" />
+    <None Remove="cli/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="resources\svg\**" />
+    <EmbeddedResource Include="Languages\*.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../shared/AccentTheme.cs" Link="Shared/AccentTheme.cs" />
+    <Compile Include="../shared/TitlebarMenu.cs" Link="Shared/TitlebarMenu.cs" />
+    <Compile Include="../shared/SettingsMorph.cs" Link="Shared/SettingsMorph.cs" />
+    <Compile Include="../shared/VoltrixCursorTheme.cs" Link="Shared/VoltrixCursorTheme.cs" />
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+  </ItemGroup>
+
+  <!-- The XIME libraries Musify plays and stores music with. -->
+  <ItemGroup>
+    <ProjectReference Include="..\libraries\XIME\windows\XIME\XIME.Core\XIME.Core.csproj" />
+    <ProjectReference Include="..\libraries\XIME\windows\XIME\XIME.Media\XIME.Media.csproj" />
+  </ItemGroup>
+
+  <!-- Linux uses the system libvlc (the vlc package); Windows' bundled VLC folders are not shipped. -->
+  <Target Name="SkipWindowsVlc" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').StartsWith('libvlc\'))" />
+    </ItemGroup>
+  </Target>
+
+  <!-- The assembly is named Musify, so publish names the launcher Musify; it is renamed to VoltMsc. The launcher starts the
+       Musify.dll next to it by that name, so it runs fine under another file name. -->
+  <Target Name="RenameAppHost" AfterTargets="Publish">
+    <PropertyGroup>
+      <_OldHost>$(PublishDir)$(AssemblyName)</_OldHost>
+      <_NewHost>$(PublishDir)VoltMsc</_NewHost>
+    </PropertyGroup>
+    <Delete Files="$(_NewHost)" Condition="Exists('$(_OldHost)')" />
+    <Move SourceFiles="$(_OldHost)" DestinationFiles="$(_NewHost)" Condition="Exists('$(_OldHost)')" />
+  </Target>
+
+  <!-- SkiaSharp / HarfBuzz ship ~100 MB of native debug symbols nobody needs. -->
+  <Target Name="DropNativeSymbols" AfterTargets="Publish">
+    <ItemGroup>
+      <_NativePdb Include="$(PublishDir)lib*.pdb" />
+    </ItemGroup>
+    <Delete Files="@(_NativePdb)" />
+  </Target>
+</Project>

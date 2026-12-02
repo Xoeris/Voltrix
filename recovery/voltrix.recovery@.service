@@ -1,0 +1,24 @@
+[Unit]
+Description=Voltrix authenticated recovery console on %I
+After=systemd-user-sessions.service voltrix.service getty@%i.service
+Conflicts=voltrix.service getty@%i.service
+
+[Service]
+Type=exec
+Environment=TERM=linux
+Environment=VOLTRIX_RECOVERY_TTY=%I
+ExecCondition=/usr/local/libexec/voltrix-recovery-condition
+ExecStartPre=/usr/local/libexec/voltrix-recovery-switch-vt
+ExecStart=/usr/bin/login --shell /usr/local/libexec/voltrix-recovery-console
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/%I
+TTYReset=yes
+TTYVHangup=no
+TTYVTDisallocate=no
+UtmpIdentifier=%I
+KillMode=process
+Restart=no
+
+# Deliberately static: emergency instances start only after the Super-key gesture.

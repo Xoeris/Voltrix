@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply saved Voltrix radio settings
+After=NetworkManager.service bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vlt.radio apply
+
+[Install]
+WantedBy=multi-user.target

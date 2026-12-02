@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg fill="#fff" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 256 256">
+  <defs>
+    <style>
+      .st0 {
+        fill: none;
+        stroke: #fff;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 14px;
+      }
+    </style>
+  </defs>
+  <polyline class="st0" points="148 40 216 40 216 108"/>
+  <line class="st0" x1="216" y1="40" x2="140" y2="116"/>
+  <polyline class="st0" points="108 216 40 216 40 148"/>
+  <line class="st0" x1="40" y1="216" x2="116" y2="140"/>
+</svg>

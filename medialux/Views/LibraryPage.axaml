@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Medialux.Views.LibraryPage"
+             Background="Transparent">
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.filterPill">
+      <Setter Property="Background" Value="#121218"/>
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+      <Setter Property="BorderBrush" Value="#202028"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="Padding" Value="16,0"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ToggleButton.filterPill:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource AccentYellowBrush}"/>
+      <Setter Property="Foreground" Value="#0A0A0F"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid Margin="30,24,30,24" RowDefinitions="Auto,Auto,*">
+    <DockPanel Grid.Row="0" Margin="0,0,0,24">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <ToggleButton Name="AllFilter" Classes="filterPill" Content="ALL SONGS" IsChecked="True" Click="AllFilter_Click"/>
+        <ToggleButton Name="LikedFilter" Classes="filterPill" Content="LIKED" Click="LikedFilter_Click"/>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Text="Library" Foreground="#F0F0F5" FontSize="34" FontWeight="Bold"/>
+        <TextBlock Text="{Binding Summary}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/>
+      </StackPanel>
+    </DockPanel>
+
+    <ContentControl Grid.Row="1" Name="Header"/>
+
+    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+      <ItemsControl Name="TracksList" ItemsSource="{Binding Tracks}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

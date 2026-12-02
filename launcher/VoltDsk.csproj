@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <AssemblyName>VoltDsk</AssemblyName>
+    <RootNamespace>VoltDsk</RootNamespace>
+    <Product>Voltrix Desktop</Product>
+    <Version>0.1.0</Version>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
+    <ConserveMemory>9</ConserveMemory>
+  </PropertyGroup>
+  <ItemGroup Condition="false">
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The same lyrics parser Musify (Android and VoltMsc) uses: LRC time tags, word tags, plain text, metadata lines. -->
+    <ProjectReference Include="../libraries/XIME/windows/XIME/XIME.Media/XIME.Media.csproj" />
+    <ProjectReference Include="../libraries/XIME/linux/XIME/XIME.Animation/XIME.Animation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../shared/DesktopAppRegistry.cs" Link="Shared/DesktopAppRegistry.cs" />
+    <Compile Include="../shared/MarqueeTextBlock.cs" Link="Shared/MarqueeTextBlock.cs" />
+    <Compile Include="../shared/VoltrixVolume.cs" Link="Shared/VoltrixVolume.cs" />
+    <Compile Include="../shared/AccentTheme.cs" Link="Shared/AccentTheme.cs" />
+    <Compile Include="../shared/VoltrixCursorTheme.cs" Link="Shared/VoltrixCursorTheme.cs" />
+    <Compile Include="../shared/AriasphereControl.cs" Link="Shared/AriasphereControl.cs" />
+    <Compile Include="../shared/SystemTime.cs" Link="Shared/SystemTime.cs" />
+    <Compile Include="../locker/PamPasswordAuthenticator.cs" Link="Shared/PamPasswordAuthenticator.cs" />
+    <AvaloniaResource Include="Assets/**" />
+    <AvaloniaResource Include="../filewave/resources/svg/xoeris_battery_*.svg" Link="Assets/quick-settings/%(Filename)%(Extension)" />
+    <!-- The wifi bar icons (xoeris_wifi_0..4_bar.svg) are already in Assets/quick-settings, which Assets/** includes: linking them again from VoltFlw
+         registered every name twice and Avalonia crashed at startup ("An item with the same key has already been added"), leaving a black desktop. -->
+    <AvaloniaResource Include="../filewave/resources/svg/xoeris_globe.svg" Link="Assets/category-icons/xoeris_globe.svg" />
+    <AvaloniaResource Include="../filewave/resources/svg/xoeris_code.svg" Link="Assets/category-icons/xoeris_code.svg" />
+    <AvaloniaResource Include="../filewave/resources/svg/xoeris_music_note.svg" Link="Assets/category-icons/xoeris_music_note.svg" />
+    <AvaloniaResource Include="../filewave/resources/svg/xoeris_dualarity.svg" Link="Assets/category-icons/xoeris_dualarity.svg" />
+    <AvaloniaResource Include="../filewave/resources/svg/xoeris_settings.svg" Link="Assets/category-icons/xoeris_settings.svg" />
+    <AvaloniaResource Include="../filewave/resources/svg/xoeris_files.svg" Link="Assets/category-icons/xoeris_files.svg" />
+    <AvaloniaResource Include="../filewave/resources/svg/xoeris_device.svg" Link="Assets/category-icons/xoeris_device.svg" />
+    <Compile Include="../shared/ManualDpiSettings.cs" Link="Shared/ManualDpiSettings.cs" />
+    <Compile Include="../shared/ProfileArtworkPlayer.cs" Link="Shared/ProfileArtworkPlayer.cs" />
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+  </ItemGroup>
+</Project>

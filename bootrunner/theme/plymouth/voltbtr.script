@@ -1,0 +1,67 @@
+# VoltBtr boot splash: centred Voltrix logo that breathes slowly, Segments progress bar (XIMEProgressBar style 2) underneath.
+Window.SetBackgroundTopColor(0.02, 0.016, 0.012);
+Window.SetBackgroundBottomColor(0.02, 0.016, 0.012);
+
+logo.image = Image("logo.png");
+scale = Window.GetHeight() * 0.28 / logo.image.GetHeight();
+logo.image = logo.image.Scale(logo.image.GetWidth() * scale, logo.image.GetHeight() * scale);
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
+logo.sprite.SetY(Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - Window.GetHeight() * 0.04);
+
+# Progress bar: XIMEProgressBar style 2 (Segments). A row of thin segments, filled ones in the Voltrix yellow, the rest dark;
+# the segment at the head stands three times taller. 3 px wide with 3 px gaps at 1080p, scaled with the screen height.
+ui.scale = Window.GetHeight() / 1080;
+if (ui.scale < 1) ui.scale = 1;
+seg.w = Math.Int(3 * ui.scale);
+seg.gap = Math.Int(3 * ui.scale);
+seg.h = Math.Int(6 * ui.scale);
+seg.head_h = Math.Int(18 * ui.scale);
+seg.count = Math.Int((Window.GetWidth() * 0.24 + seg.gap) / (seg.w + seg.gap));
+seg.total = seg.count * (seg.w + seg.gap) - seg.gap;
+seg.x0 = Window.GetWidth() / 2 - seg.total / 2;
+seg.cy = Window.GetHeight() * 0.74;
+
+seg.on = Image("seg_on.png").Scale(seg.w, seg.h);
+seg.off = Image("seg_off.png").Scale(seg.w, seg.h);
+seg.head = Image("seg_head.png").Scale(seg.w, seg.head_h);
+for (i = 0; i < seg.count; i++) {
+    seg.sprite[i] = Sprite(seg.off);
+    seg.sprite[i].SetPosition(seg.x0 + i * (seg.w + seg.gap), seg.cy - seg.h / 2, 2);
+}
+seg.last = -1;
+
+fun set_head(head) {
+    if (head == seg.last) return;
+    if (seg.last >= 0 && seg.last < seg.count) {
+        seg.sprite[seg.last].SetImage(seg.on);
+        seg.sprite[seg.last].SetY(seg.cy - seg.h / 2);
+    }
+    # every segment before the head is filled, the head is tall, the rest stay dark
+    for (i = 0; i < head; i++) {
+        seg.sprite[i].SetImage(seg.on);
+        seg.sprite[i].SetY(seg.cy - seg.h / 2);
+    }
+    seg.sprite[head].SetImage(seg.head);
+    seg.sprite[head].SetY(seg.cy - seg.head_h / 2);
+    seg.last = head;
+}
+set_head(0);
+
+frame = 0;
+fun refresh() {
+    frame++;
+    logo.sprite.SetOpacity(0.78 + 0.22 * Math.Sin(frame / 18));
+}
+Plymouth.SetRefreshFunction(refresh);
+
+fun progress(duration, progress) {
+    head = Math.Int((seg.count - 1) * progress);
+    if (head < 0) head = 0;
+    if (head > seg.count - 1) head = seg.count - 1;
+    set_head(head);
+}
+Plymouth.SetBootProgressFunction(progress);
+
+fun quit() { logo.sprite.SetOpacity(1); }
+Plymouth.SetQuitFunction(quit);

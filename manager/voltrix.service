@@ -1,0 +1,40 @@
+[Unit]
+Description=Voltrix PAM session manager on tty1
+After=systemd-user-sessions.service systemd-logind.service getty@tty1.service
+Conflicts=getty@tty1.service
+StartLimitIntervalSec=90s
+StartLimitBurst=3
+OnFailure=voltrix.recovery.service
+
+[Service]
+Type=exec
+User=@VOLTRIX_SESSION_USER@
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SESSION_CLASS=user
+Environment=XDG_SEAT=seat0
+Environment=XDG_VTNR=1
+Environment=VOLTRIX_SESSION_USER=@VOLTRIX_SESSION_USER@
+WorkingDirectory=~
+ExecStartPre=+/usr/bin/chvt 1
+# A restart can start the new compositor while the old one still holds the display (DRM master), which leaves
+# every monitor black ("Unable to become drm master"). Wait for the old one to exit first.
+ExecStartPre=-/bin/sh -c 'i=0; while pgrep -f "[v]oltrix-compositor" >/dev/null 2>&1 && [ $i -lt 40 ]; do sleep 0.25; i=$((i+1)); done'
+ExecStartPre=-/bin/sh -c 'printf "\\033[?25l\\033[2J\\033[H" > /dev/tty1'
+ExecStartPre=/usr/local/libexec/voltrix-service-prepare direct
+ExecStart=/usr/local/bin/voltrix-session-start
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=3s
+
+[Install]
+WantedBy=graphical.target

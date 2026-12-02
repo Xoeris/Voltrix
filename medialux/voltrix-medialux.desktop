@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Medialux
+Comment=Photos and videos gallery
+Exec=/usr/lib/voltrix/medialux/Medialux %F
+Icon=voltrix-medialux
+Terminal=false
+Categories=Graphics;Photography;AudioVideo;Viewer;
+StartupWMClass=Medialux
+Keywords=medialux;photos;gallery;images;videos;collections;
+MimeType=image/jpeg;image/png;image/webp;image/bmp;image/gif;image/x-icon;image/vnd.microsoft.icon;image/tiff;video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/x-m4v;video/x-ms-wmv;video/x-flv;video/3gpp;video/mp2t;

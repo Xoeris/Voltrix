@@ -1,0 +1,3 @@
+Voltrix asks for the Mont font (Fontfabric) by name. Its files are not included here.
+Put your own licensed Mont-Light.otf, Mont-Regular.otf and Mont-Bold.otf in this folder before running Install.sh.
+Without them the apps fall back to another font.

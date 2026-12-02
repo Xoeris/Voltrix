@@ -1,0 +1,25 @@
+[Unit]
+Description=Voltrix authenticated terminal recovery session
+After=systemd-user-sessions.service
+# Recovery owns tty8 while running, but remains alive while the user switches
+# to another VT. Keep getty from racing for that same terminal.
+Conflicts=getty@tty8.service
+
+[Service]
+Type=exec
+Environment=TERM=linux
+ExecCondition=/usr/local/libexec/voltrix-recovery-condition
+ExecStartPre=/usr/bin/chvt 8
+ExecStart=/usr/bin/login --shell /usr/local/libexec/voltrix-recovery-console
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty8
+TTYReset=yes
+TTYVHangup=no
+TTYVTDisallocate=no
+UtmpIdentifier=tty8
+KillMode=process
+Restart=no
+
+# Deliberately static: no [Install], WantedBy, or graphical session entry.

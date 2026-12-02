@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <filter id="b12" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="b5" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+    <clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="58"/></clipPath>
+    <radialGradient id="vig" cx=".5" cy=".45" r=".75"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".78"/></radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1D1505"/><stop offset="1" stop-color="#050403"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE585"/><stop offset="1" stop-color="#FFB020"/></linearGradient>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="8" y="8" width="240" height="240" fill="url(#bg)"/>
+    <ellipse cx="108" cy="64" rx="122" ry="74" fill="#FFC94A" opacity=".28" filter="url(#b12)"/>
+    <ellipse cx="196" cy="192" rx="96" ry="64" fill="#FF8A00" opacity=".26" filter="url(#b12)"/>
+    <g fill="none" stroke="#FFD84A" stroke-width="1.6">
+      <circle cx="128" cy="128" r="56" stroke-opacity=".22"/>
+      <circle cx="128" cy="128" r="84" stroke-opacity=".14"/>
+      <circle cx="128" cy="128" r="112" stroke-opacity=".09"/>
+    </g>
+    <g filter="url(#b12)" opacity=".85">
+      <rect x="64" y="106" width="16" height="44" rx="8" fill="#FFB300"/>
+      <rect x="92" y="76" width="16" height="104" rx="8" fill="#FFB300"/>
+      <rect x="120" y="58" width="16" height="140" rx="8" fill="#FFC94A"/>
+      <rect x="148" y="84" width="16" height="88" rx="8" fill="#FFB300"/>
+      <rect x="176" y="100" width="16" height="56" rx="8" fill="#FFB300"/>
+    </g>
+    <rect x="64" y="106" width="16" height="44" rx="8" fill="url(#gold)"/>
+    <rect x="92" y="76" width="16" height="104" rx="8" fill="url(#gold)"/>
+    <rect x="120" y="58" width="16" height="140" rx="8" fill="url(#gold)"/>
+    <rect x="148" y="84" width="16" height="88" rx="8" fill="url(#gold)"/>
+    <rect x="176" y="100" width="16" height="56" rx="8" fill="url(#gold)"/>
+    <path d="M56 128 Q92 94 128 128 T200 128" fill="none" stroke="#FFF6D0" stroke-width="3.5" stroke-linecap="round" opacity=".82"/>
+    <rect x="8" y="8" width="240" height="240" fill="url(#vig)"/>
+  </g>
+  <rect x="9.5" y="9.5" width="237" height="237" rx="56.5" fill="none" stroke="#FFD84A" stroke-opacity=".32" stroke-width="2"/>
+</svg>

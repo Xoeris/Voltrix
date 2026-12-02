@@ -1,0 +1,62 @@
+# VoltBtr GRUB theme (Xoeris): near-black, Voltrix mark top-left, "Powered by XIME" over a wide XOERIS title, and the
+# boot entries as two pill buttons. The selected entry is the filled one. Nothing else is drawn.
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#050403"
+terminal-font: "Unifont Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ image {
+    left = 5%
+    top = 6%
+    width = 112
+    height = 112
+    file = "logo.png"
+}
+
++ image {
+    left = 50%-236
+    top = 29%
+    width = 471
+    height = 59
+    file = "powered.png"
+}
+
++ image {
+    left = 50%-423
+    top = 36%
+    width = 845
+    height = 121
+    file = "title.png"
+}
+
+# Two rows are visible: Linux and Windows. Any further entries (advanced options, firmware settings) stay reachable by
+# scrolling down but are not shown.
+#
+# How GRUB lays an entry out (gfxmenu/gui_list.c): the pill is item_height + the top and bottom slice heights tall
+# (30 + 15 + 15 = 60 px) and as wide as the menu minus 2 x item_padding. Rows are item_height + item_spacing apart
+# (30 + 48 = 78 px, i.e. an 18 px gap between pills). The label starts at the left slice width (30) + icon_width +
+# item_icon_space (20), i.e. 50 px in. item_padding stays 0 so the pill fills the menu width.
++ boot_menu {
+    left = 50%-150
+    top = 62%
+    width = 300
+    height = 140
+    item_font = "Xoeris Bold Bold 26"
+    selected_item_font = "Xoeris Bold Bold 26"
+    item_color = "#F2EFE6"
+    selected_item_color = "#0B0A06"
+    item_height = 30
+    item_padding = 0
+    item_spacing = 48
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 20
+    item_pixmap_style = "item_*.png"
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = false
+}

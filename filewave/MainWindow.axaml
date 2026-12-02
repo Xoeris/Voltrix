@@ -1,0 +1,321 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vi="using:VoltrixIcons"
+        xmlns:shared="using:Voltrix.Shared"
+        x:Class="Voltrix.Filewave.MainWindow"
+        Icon="avares://Filewave/Assets/app-icon.png" Title="Filewave" Width="1080" Height="700" MinWidth="640" MinHeight="420"
+        Background="{StaticResource WindowBrush}" Foreground="{StaticResource TextBrush}"
+        WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <ItemsPanelTemplate x:Key="GridPanel"><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+    <ItemsPanelTemplate x:Key="DetailsPanel"><StackPanel Orientation="Vertical" /></ItemsPanelTemplate>
+
+    <DataTemplate x:Key="GridItem">
+      <Border Width="{Binding $parent[Window].GridTileWidth}" Height="{Binding $parent[Window].GridTileHeight}" Margin="2" Opacity="{Binding ItemOpacity}" Background="Transparent">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="7" Margin="4,0">
+          <Grid Width="{Binding $parent[Window].GridThumbWidth}" Height="{Binding $parent[Window].GridThumbHeight}" HorizontalAlignment="Center">
+            <vi:SvgIcon Source="{Binding IconSource}" Foreground="{Binding IconBrush}" Width="{Binding $parent[Window].GridIconSize}" Height="{Binding $parent[Window].GridIconSize}" IsVisible="{Binding NoThumbnail}" />
+            <Border IsVisible="{Binding HasThumbnail}" CornerRadius="8" ClipToBounds="True" Background="{Binding ThumbnailBackground}" BorderBrush="#33333F" BorderThickness="1">
+              <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+            </Border>
+          </Grid>
+          <shared:MarqueeTextBlock Tag="name" Text="{Binding DisplayName}" FontSize="12" TextAlignment="Center" HorizontalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="{Binding $parent[Window].GridLabelMaxWidth}" />
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DetailsItem">
+      <Grid Height="34" Margin="10,0" Opacity="{Binding ItemOpacity}" Background="Transparent">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" MinWidth="120" />
+          <ColumnDefinition Width="{Binding $parent[Window].ModifiedColumnWidth}" />
+          <ColumnDefinition Width="{Binding $parent[Window].SizeColumnWidth}" />
+          <ColumnDefinition Width="{Binding $parent[Window].TypeColumnWidth}" />
+        </Grid.ColumnDefinitions>
+        <Grid Grid.Column="0" ColumnDefinitions="26,*" ColumnSpacing="10" Margin="0,0,10,0" VerticalAlignment="Center" ClipToBounds="True">
+          <Grid Grid.Column="0" Width="26" Height="22">
+            <vi:SvgIcon Source="{Binding IconSource}" Foreground="{Binding IconBrush}" Width="18" Height="18" IsVisible="{Binding NoThumbnail}" />
+            <Border IsVisible="{Binding HasThumbnail}" CornerRadius="4" ClipToBounds="True" Background="{Binding ThumbnailBackground}"><Image Source="{Binding Thumbnail}" Stretch="UniformToFill" /></Border>
+          </Grid>
+          <shared:MarqueeTextBlock Grid.Column="1" Tag="name" Text="{Binding DisplayName}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        </Grid>
+        <TextBlock Grid.Column="1" Text="{Binding ModifiedText}" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+        <TextBlock Grid.Column="3" Text="{Binding TypeText}" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid RowDefinitions="40,Auto,*,Auto,Auto">
+    <!-- Tabs (extended into Windows 11-style titlebar; right 142px reserved for OS caption buttons) -->
+    <Border Name="TabBar" Grid.Row="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" PointerPressed="TabBar_PointerPressed" DoubleTapped="TabBar_DoubleTapped">
+      <Grid ColumnDefinitions="*,Auto">
+        <Grid Grid.Column="0">
+          <ScrollViewer Name="TabScrollViewer" Margin="8,6,0,0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+            <StackPanel Name="TabStrip" Orientation="Horizontal" Spacing="2" VerticalAlignment="Bottom" />
+          </ScrollViewer>
+          <TextBlock Name="SettingsHeaderLabel" Text="Settings" FontSize="13" FontWeight="SemiBold"
+                     Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="16,0,0,0"
+                     IsVisible="False" Opacity="0" />
+        </Grid>
+        <StackPanel Name="TabBarRightStack" Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="6,0,142,0">
+          <Button Name="NewTabBtn" Classes="tool" Width="28" Height="28" Padding="0" CornerRadius="6" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Click="NewTab_Click" ToolTip.Tip="New tab (Ctrl+T)" Content="+" FontSize="16" />
+          <Button Name="ThemeToggleBtn" Classes="tool" Width="28" Height="28" Padding="0" CornerRadius="6" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+            <vi:SvgIcon Name="ThemeToggleIcon" Width="14" Height="14" />
+          </Button>
+          <Button Name="SettingsBtn" Classes="tool" Width="28" Height="28" Padding="0" CornerRadius="6" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Settings (Ctrl+,)">
+            <vi:SvgIcon Source="Assets/icons/xoeris_settings.svg" Foreground="{Binding $parent[Button].Foreground}" Width="14" Height="14" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Toolbar -->
+    <Border Name="ToolbarBorder" Grid.Row="1" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,8">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,12,*,12,Auto,Auto,Auto,12,230" ColumnSpacing="2">
+        <Button Name="BackButton" Grid.Column="0" Classes="tool" Click="Back_Click" ToolTip.Tip="Back (Alt+Left)">
+          <vi:SvgIcon Source="Assets/icons/xoeris_arrow_left.svg" Foreground="{Binding $parent[Button].Foreground}" Width="16" Height="16" /></Button>
+        <Button Name="ForwardButton" Grid.Column="1" Classes="tool" Click="Forward_Click" ToolTip.Tip="Forward (Alt+Right)">
+          <vi:SvgIcon Source="Assets/icons/xoeris_arrow_right.svg" Foreground="{Binding $parent[Button].Foreground}" Width="16" Height="16" /></Button>
+        <Button Name="UpButton" Grid.Column="2" Classes="tool" Click="Up_Click" ToolTip.Tip="Parent folder (Alt+Up)">
+          <vi:SvgIcon Source="Assets/icons/xoeris_arrow_up.svg" Foreground="{Binding $parent[Button].Foreground}" Width="16" Height="16" /></Button>
+        <Button Grid.Column="3" Classes="tool" Click="Refresh_Click" ToolTip.Tip="Refresh (F5)">
+          <vi:SvgIcon Source="Assets/icons/xoeris_refresh.svg" Foreground="{Binding $parent[Button].Foreground}" Width="16" Height="16" /></Button>
+
+        <Border Grid.Column="5" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Height="34">
+          <TextBox Name="PathBox" Background="Transparent" BorderThickness="0" Padding="12,0" VerticalContentAlignment="Center"
+                   FontSize="13" KeyDown="PathBox_KeyDown" GotFocus="PathBox_GotFocus" />
+        </Border>
+
+        <Button Name="NewFolderButton" Grid.Column="7" Classes="tool" Click="NewFolder_Click" ToolTip.Tip="New folder (Ctrl+Shift+N)">
+          <vi:SvgIcon Name="NewFolderIcon" Source="Assets/icons/xoeris_folder_add.svg" Foreground="{Binding $parent[Button].Foreground}" Width="17" Height="17" /></Button>
+        <Button Name="SortButton" Grid.Column="8" Classes="tool" ToolTip.Tip="Sort">
+          <vi:SvgIcon Source="Assets/icons/xoeris_sort.svg" Foreground="{Binding $parent[Button].Foreground}" Width="17" Height="17" />
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight">
+              <MenuItem Name="SortByNameItem" Header="Name" Tag="Name" ToggleType="Radio" GroupName="SortKey" Click="SortMenu_Click" />
+              <MenuItem Name="SortByModifiedItem" Header="Date modified" Tag="Modified" ToggleType="Radio" GroupName="SortKey" Click="SortMenu_Click" />
+              <MenuItem Name="SortByCreatedItem" Header="Date created" Tag="Created" ToggleType="Radio" GroupName="SortKey" Click="SortMenu_Click" />
+              <MenuItem Name="SortByAccessedItem" Header="Date accessed" Tag="Accessed" ToggleType="Radio" GroupName="SortKey" Click="SortMenu_Click" />
+              <MenuItem Name="SortBySizeItem" Header="Size" Tag="Size" ToggleType="Radio" GroupName="SortKey" Click="SortMenu_Click" />
+              <MenuItem Name="SortByTypeItem" Header="Type" Tag="Type" ToggleType="Radio" GroupName="SortKey" Click="SortMenu_Click" />
+              <MenuItem Name="SortByExtensionItem" Header="Extension" Tag="Extension" ToggleType="Radio" GroupName="SortKey" Click="SortMenu_Click" />
+              <MenuItem Name="SortByNameLengthItem" Header="Name length" Tag="NameLength" ToggleType="Radio" GroupName="SortKey" Click="SortMenu_Click" />
+              <Separator />
+              <MenuItem Name="SortDescendingItem" Header="Descending" ToggleType="CheckBox" Click="SortDescending_Click" />
+              <MenuItem Name="FoldersFirstItem" Header="Folders first" ToggleType="CheckBox" IsChecked="True" Click="FoldersFirst_Click" />
+              <Separator />
+              <MenuItem Name="SortThisFolderOnlyItem" Header="Apply in this folder only" ToggleType="CheckBox" Click="SortThisFolderOnly_Click" />
+              <MenuItem Name="ShowExtensionsItem" Header="Show file extensions" ToggleType="CheckBox" IsChecked="True" Click="ShowExtensions_Click" />
+            </MenuFlyout>
+          </Button.Flyout>
+        </Button>
+        <ToggleButton Name="ViewToggle" Grid.Column="9" Classes="tool" IsCheckedChanged="ViewToggle_Changed" ToolTip.Tip="Details view / icon view">
+          <vi:SvgIcon Name="ViewToggleIcon" Source="Assets/icons/xoeris_list.svg" Foreground="{Binding $parent[ToggleButton].Foreground}" Width="17" Height="17" /></ToggleButton>
+
+        <Border Name="SearchBorder" Classes="search" Grid.Column="11" Background="{StaticResource SurfaceBrush}" BorderThickness="1" CornerRadius="8" Height="34">
+          <Grid ColumnDefinitions="Auto,*">
+            <vi:SvgIcon Source="Assets/icons/xoeris_search.svg" Foreground="{StaticResource MutedBrush}" Width="14" Height="14" Margin="11,0,0,0" />
+            <TextBox Name="SearchBox" Grid.Column="1" PlaceholderText="Search this folder" Background="Transparent" BorderThickness="0"
+                     Padding="8,0" VerticalContentAlignment="Center" FontSize="13" TextChanged="Search_Changed" KeyDown="SearchBox_KeyDown" GotFocus="SearchBox_GotFocus" LostFocus="SearchBox_LostFocus" />
+          </Grid>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- Body -->
+    <Grid Name="MainContentGrid" Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="216" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Border Grid.Column="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+          <ScrollViewer.ContextMenu>
+            <ContextMenu>
+              <MenuItem Name="HideWindowsDisksItem" Header="Hide Windows disks" ToggleType="CheckBox" Click="HideWindowsDisks_Click" />
+            </ContextMenu>
+          </ScrollViewer.ContextMenu>
+          <StackPanel Name="SidebarPanel" Margin="10,12" Spacing="2" />
+        </ScrollViewer>
+      </Border>
+
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
+        <Border Name="TrashBar" Grid.Row="0" IsVisible="False" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,7">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <TextBlock Name="TrashBarText" Text="Trash — Restore deleted items back to their original folder" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <Button Name="RestoreSelectedBtn" Classes="dialog" Padding="12,5" FontSize="12" Content="Restore selected" IsEnabled="False" Click="RestoreSelected_Click" />
+              <Button Name="RestoreAllBtn" Classes="dialog primary" Padding="12,5" FontSize="12" Content="Restore all" IsEnabled="False" Click="RestoreAll_Click" />
+              <Button Name="EmptyTrashBtn" Classes="dialog" Padding="12,5" FontSize="12" Content="Empty Trash" IsEnabled="False" Click="EmptyTrashBtn_Click" />
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Border Name="DetailsHeader" Grid.Row="1" IsVisible="False" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="12,0,12,0" Height="32">
+          <Grid Name="DetailsHeaderGrid" Margin="10,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" MinWidth="120" />
+              <ColumnDefinition Width="{Binding $parent[Window].ModifiedColumnWidth}" />
+              <ColumnDefinition Width="{Binding $parent[Window].SizeColumnWidth}" />
+              <ColumnDefinition Width="{Binding $parent[Window].TypeColumnWidth}" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Tag="Name" Click="HeaderSort_Click" Classes="place" Padding="0" Margin="0,0,8,0" Content="Name" FontSize="12" Foreground="{StaticResource MutedBrush}" Background="Transparent" />
+            <Button Grid.Column="1" Tag="Modified" Click="HeaderSort_Click" Classes="place" Padding="0" Margin="6,0,8,0" Content="Modified" FontSize="12" Foreground="{StaticResource MutedBrush}" Background="Transparent" />
+            <Button Grid.Column="2" Tag="Size" Click="HeaderSort_Click" Classes="place" Padding="0" Margin="6,0,8,0" Content="Size" FontSize="12" Foreground="{StaticResource MutedBrush}" Background="Transparent" />
+            <Button Grid.Column="3" Tag="Type" Click="HeaderSort_Click" Classes="place" Padding="0" Margin="6,0,0,0" Content="Type" FontSize="12" Foreground="{StaticResource MutedBrush}" Background="Transparent" />
+
+            <Border Grid.Column="1" Tag="Modified" Width="9" HorizontalAlignment="Left" Margin="-4,0,0,0" Background="Transparent" Cursor="SizeWestEast"
+                    PointerPressed="DetailsColGrip_PointerPressed" PointerMoved="DetailsColGrip_PointerMoved" PointerReleased="DetailsColGrip_PointerReleased" DoubleTapped="DetailsColGrip_DoubleTapped"
+                    ToolTip.Tip="Drag to resize column (double-click to reset)">
+              <Border Width="1" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource BorderBrush}" IsHitTestVisible="False" />
+            </Border>
+            <Border Grid.Column="2" Tag="Size" Width="9" HorizontalAlignment="Left" Margin="-4,0,0,0" Background="Transparent" Cursor="SizeWestEast"
+                    PointerPressed="DetailsColGrip_PointerPressed" PointerMoved="DetailsColGrip_PointerMoved" PointerReleased="DetailsColGrip_PointerReleased" DoubleTapped="DetailsColGrip_DoubleTapped"
+                    ToolTip.Tip="Drag to resize column (double-click to reset)">
+              <Border Width="1" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource BorderBrush}" IsHitTestVisible="False" />
+            </Border>
+            <Border Grid.Column="3" Tag="Type" Width="9" HorizontalAlignment="Left" Margin="-4,0,0,0" Background="Transparent" Cursor="SizeWestEast"
+                    PointerPressed="DetailsColGrip_PointerPressed" PointerMoved="DetailsColGrip_PointerMoved" PointerReleased="DetailsColGrip_PointerReleased" DoubleTapped="DetailsColGrip_DoubleTapped"
+                    ToolTip.Tip="Drag to resize column (double-click to reset)">
+              <Border Width="1" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource BorderBrush}" IsHitTestVisible="False" />
+            </Border>
+          </Grid>
+        </Border>
+        <Grid Grid.Row="2">
+          <ListBox Name="FilesList" Background="Transparent" BorderThickness="0" Padding="12" SelectionMode="Multiple"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   DoubleTapped="FilesList_DoubleTapped" SelectionChanged="FilesList_SelectionChanged" />
+          <Canvas IsHitTestVisible="False">
+            <Border Name="SelectionRect" IsVisible="False" IsHitTestVisible="False"
+                    BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" CornerRadius="3"
+                    Background="{DynamicResource AccentA0D}" />
+          </Canvas>
+          <Border Name="ListDropOutline" IsVisible="False" IsHitTestVisible="False" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="10" Margin="4" Background="{DynamicResource AccentA0D}" />
+          <StackPanel Name="EmptyState" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" IsHitTestVisible="False">
+            <vi:SvgIcon Source="Assets/icons/xoeris_folder.svg" Foreground="{StaticResource BorderBrush}" Width="56" Height="56" HorizontalAlignment="Center" />
+            <TextBlock Name="EmptyText" Text="This folder is empty" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <!-- Morphing Settings Shell Screen (matches Horizone IDEWindow.Settings) -->
+    <Grid Name="SettingsShellHost" Grid.Row="1" Grid.RowSpan="2" RowDefinitions="Auto,*"
+          IsVisible="False" Opacity="0" Background="{StaticResource WindowBrush}" ZIndex="30"
+          RenderTransformOrigin="50%,50%">
+      <Grid.RenderTransform>
+        <TransformGroup>
+          <ScaleTransform ScaleX="0.97" ScaleY="0.97" />
+          <TranslateTransform Y="24" />
+        </TransformGroup>
+      </Grid.RenderTransform>
+      <Border Grid.Row="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,9">
+        <Button Name="ShellBackBtn" Classes="tool" Width="NaN" Height="30" Padding="10,0">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <vi:SvgIcon Source="Assets/icons/xoeris_arrow_left.svg" Width="12" Height="12" VerticalAlignment="Center" />
+            <TextBlock Text="Back to Filewave" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Border>
+      <Border Name="SettingsShellBody" Grid.Row="1" />
+    </Grid>
+
+    <!-- Status bar -->
+    <Border Grid.Row="3" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,0" Height="28">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="18">
+        <TextBlock Name="StatusText" Text="Ready" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock Name="SelectionText" Grid.Column="1" FontSize="12" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+        <TextBlock Name="FreeText" Grid.Column="2" FontSize="12" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <!-- Picker mode: choose a file or folder for another app -->
+    <Border Name="PickerBar" Grid.Row="4" IsVisible="False" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,10">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <StackPanel VerticalAlignment="Center" Spacing="2">
+          <shared:MarqueeTextBlock Name="PickerSelection" Text="Nothing selected" FontSize="13" TextTrimming="CharacterEllipsis" />
+          <TextBox Name="PickerName" IsVisible="False" Watermark="File name" TextChanged="PickerName_Changed" KeyDown="PickerName_KeyDown" />
+          <TextBlock Name="PickerFilterText" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+          <ComboBox Name="PickerFilterBox" IsVisible="False" HorizontalAlignment="Left" MinHeight="0" Padding="8,3" FontSize="12" SelectionChanged="PickerFilter_Changed" />
+        </StackPanel>
+        <Button Grid.Column="1" Name="PickerCancel" Classes="dialog" Content="Cancel" Click="PickerCancel_Click" />
+        <Button Grid.Column="2" Name="PickerAccept" Classes="dialog primary" Content="Open" Click="PickerAccept_Click" IsEnabled="False" />
+      </Grid>
+    </Border>
+
+    <!-- Dialog overlay used for rename, new item, confirm and properties -->
+    <Grid Name="DialogLayer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="50">
+      <Border Width="440" MaxWidth="560" Padding="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
+        <StackPanel Spacing="14">
+          <TextBlock Name="DialogTitle" FontSize="18" FontWeight="SemiBold" />
+          <TextBlock Name="DialogMessage" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" IsVisible="False" />
+          <TextBox Name="DialogInput" IsVisible="False" KeyDown="DialogInput_KeyDown" />
+          <StackPanel Name="DialogDetails" Spacing="8" IsVisible="False" />
+          <CheckBox Name="DialogApplyAll" Content="Do this for all remaining conflicts" IsVisible="False" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,4,0,0">
+            <Button Name="DialogExtra" Classes="dialog" Content="Keep both" IsVisible="False" Click="DialogExtra_Click" />
+            <Button Name="DialogCancel" Classes="dialog" Content="Cancel" Click="DialogCancel_Click" />
+            <Button Name="DialogOk" Classes="dialog primary" Content="OK" Click="DialogOk_Click" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <!-- Package installer dialog (.pkg.tar.zst, .deb, .rpm) with metadata, progress bar and live log -->
+    <Grid Name="PackageInstallLayer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="55">
+      <Border Width="540" MaxWidth="640" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Border Name="PkgFormatBadge" Padding="9,4" CornerRadius="6" VerticalAlignment="Center"
+                    Background="{DynamicResource AccentA24}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+              <TextBlock Name="PkgFormatText" Text="PACKAGE" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Name="PkgTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="PkgSubtitle" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+
+          <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,10">
+            <StackPanel Name="PkgDetails" Spacing="6" />
+          </Border>
+
+          <StackPanel Name="PkgProgressPanel" Spacing="6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Name="PkgStageText" Text="Ready to install" FontSize="12.5" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="PkgPercentText" Grid.Column="1" Text="" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+            </Grid>
+            <ProgressBar Name="PkgProgressBar" Minimum="0" Maximum="100" Value="0" Height="8" />
+          </StackPanel>
+
+          <Border Name="PkgLogBorder" IsVisible="False" Background="#121216" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" MaxHeight="170">
+            <ScrollViewer Name="PkgLogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+              <SelectableTextBlock Name="PkgLogText" FontFamily="JetBrains Mono, Consolas, monospace" FontSize="11.5" Foreground="#D4D4DC" TextWrapping="Wrap" />
+            </ScrollViewer>
+          </Border>
+
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,2,0,0">
+            <Button Name="PkgCopyLogBtn" Classes="dialog" Content="Copy log" IsVisible="False" Click="PkgCopyLog_Click" />
+            <Button Grid.Column="2" Name="PkgCancelBtn" Classes="dialog" Content="Cancel" Click="PkgCancel_Click" />
+            <Button Grid.Column="3" Name="PkgInstallBtn" Classes="dialog primary" Content="Install" Click="PkgInstall_Click" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <!-- Progress card for copy, move, paste, drag and drop, trash and delete. Non-modal: it sits bottom-right and lets you keep working. -->
+    <Border Name="ProgressLayer" Grid.RowSpan="5" IsVisible="False" Width="460" Padding="22" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24" ZIndex="40"
+            Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
+      <StackPanel Spacing="10">
+        <TextBlock Name="ProgressTitle" FontSize="16" FontWeight="SemiBold" />
+        <TextBlock Name="ProgressCurrent" FontSize="13" TextTrimming="CharacterEllipsis" />
+        <ProgressBar Name="ProgressBarOp" Minimum="0" Maximum="100" Height="8" />
+        <TextBlock Name="ProgressDetail" FontSize="12" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Name="ProgressCancel" Classes="dialog" Content="Cancel" Click="ProgressCancel_Click" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

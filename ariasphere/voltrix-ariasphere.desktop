@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ariasphere
+GenericName=Audio Enhancer
+Comment=Real-time system-wide audio enhancement & graphic equalizer
+Exec=/usr/lib/voltrix/afx/VoltAfx
+Icon=voltrix-ariasphere
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=VoltAfx
+Keywords=ariasphere;fxsound;audio;eq;equalizer;bass;clarity;dsp;

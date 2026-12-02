@@ -1,0 +1,1858 @@
+#!/usr/bin/env python3
+"""Voltrix cursor manager & Xoeris cursor format toolchain (.xcur / .xcurs).
+
+Commands (invoked via `vlt`):
+  vlt set cursor <name> "/path/to/cursor_file"
+  vlt set cursor theme "/path/to/cursor.xcurs"
+  vlt set cursor status
+  vlt set cursor reset
+  vlt convert zip-to-xcurs "/path/to/zip" "/path/to/xcurs"
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+import zlib
+
+try:
+    import numpy as np
+except ImportError:  # pragma: no cover - fallback when numpy is absent
+    np = None
+
+# ---------------------------------------------------------------------------
+# Constants & Xoeris Binary Format Specifications
+# ---------------------------------------------------------------------------
+
+THEME_NAME = "voltrix-custom"
+DEFAULT_CURSOR_SIZE = 24
+GENERATED_SIZES = (24, 32, 36, 48)
+MAX_ANIMATION_FRAMES = 120
+
+SUPPORTED_CURSOR_EXTS = (".cur", ".ani", ".png", ".jpg", ".jpeg", ".gif", ".xcur")
+
+# Xoeris Custom Cursor Extension (.xcur) binary header:
+#   magic[4] = b"XCUR", version:u16=1, flags:u16 (bit0=animated, bit1=zlib_rgba),
+#   nominal_size:u16, frame_count:u16, default_hotx:u16, default_hoty:u16, meta_len:u32
+XCUR_MAGIC = b"XCUR"
+XCUR_VERSION = 1
+XCUR_HEADER_FMT = "<4sHHHHHHI"
+XCUR_HEADER_SIZE = struct.calcsize(XCUR_HEADER_FMT)  # 20 bytes
+XCUR_FRAME_FMT = "<HHHHII"
+XCUR_FRAME_SIZE = struct.calcsize(XCUR_FRAME_FMT)  # 16 bytes
+XCUR_FLAG_ANIMATED = 1 << 0
+XCUR_FLAG_ZLIB_RGBA = 1 << 1
+
+# Standard X11 / Freedesktop XCursor binary header:
+X11_XCUR_MAGIC = b"Xcur"
+X11_XCUR_IMAGE_TYPE = 0xFFFD0002
+
+# Xoeris Custom Cursor Style Extension (.xcurs) binary header:
+#   magic[6] = b"XCURS\x00", version:u16=1, flags:u16, header_size:u16=64,
+#   meta_len:u32, payload_offset:u64, payload_size:u64, payload_sha256[32]
+XCURS_MAGIC = b"XCURS\x00"
+XCURS_VERSION = 1
+XCURS_HEADER_FMT = "<6sHHHIQQ32s"
+XCURS_HEADER_SIZE = struct.calcsize(XCURS_HEADER_FMT)  # 64 bytes
+XCURS_FLAG_ZIP_DEFLATED = 1 << 0
+
+
+@dataclass(frozen=True)
+class CursorSlotSpec:
+    name: str
+    primary: str
+    aliases: tuple[str, ...]
+    default_hotspot: tuple[float, float]
+
+
+# Exact 15 cursor slot names mapped to Wayland/X11/CSS/GTK/Qt/Avalonia cursor names.
+CURSOR_SLOTS: dict[str, CursorSlotSpec] = {
+    "normal_select": CursorSlotSpec(
+        name="normal_select",
+        primary="default",
+        aliases=("left_ptr", "arrow", "top_left_arrow", "X_cursor"),
+        default_hotspot=(0.0, 0.0),
+    ),
+    "help_select": CursorSlotSpec(
+        name="help_select",
+        primary="help",
+        aliases=("question_arrow", "whats_this", "left_ptr_help", "d9ce0ab605698f320427677b458ad60b"),
+        default_hotspot=(0.0, 0.0),
+    ),
+    "working_in_background": CursorSlotSpec(
+        name="working_in_background",
+        primary="progress",
+        aliases=(
+            "left_ptr_watch",
+            "half-busy",
+            "08e8e1c95fe2fc01f976f1e063a24ccd",
+            "3ecb610c1bf2410f44200f48c40d3599",
+        ),
+        default_hotspot=(0.0, 0.0),
+    ),
+    "busy": CursorSlotSpec(
+        name="busy",
+        primary="wait",
+        aliases=("watch",),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "precision_select": CursorSlotSpec(
+        name="precision_select",
+        primary="crosshair",
+        aliases=("cross", "tcross", "cross_reverse", "diamond_cross", "plus", "cell"),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "text_select": CursorSlotSpec(
+        name="text_select",
+        primary="text",
+        aliases=("xterm", "ibeam", "vertical-text"),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "handwriting": CursorSlotSpec(
+        name="handwriting",
+        primary="pencil",
+        aliases=("draft_large", "draft_small", "handwriting"),
+        default_hotspot=(0.0, 1.0),
+    ),
+    "unavailable": CursorSlotSpec(
+        name="unavailable",
+        primary="not-allowed",
+        aliases=("no-drop", "forbidden", "crossed_circle", "pirate", "circle", "03b6e0fcb3499374a867c041f52298f0"),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "vertical_resize": CursorSlotSpec(
+        name="vertical_resize",
+        primary="ns-resize",
+        aliases=(
+            "n-resize",
+            "s-resize",
+            "row-resize",
+            "sb_v_double_arrow",
+            "top_side",
+            "bottom_side",
+            "v_double_arrow",
+            "size_ver",
+            "split_v",
+            "00008160000006810000408080010102",
+        ),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "horizontal_resize": CursorSlotSpec(
+        name="horizontal_resize",
+        primary="ew-resize",
+        aliases=(
+            "e-resize",
+            "w-resize",
+            "col-resize",
+            "sb_h_double_arrow",
+            "left_side",
+            "right_side",
+            "h_double_arrow",
+            "size_hor",
+            "split_h",
+            "028006030e0e7ebffc7f7070c0600140",
+        ),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "diagonal_resize_1": CursorSlotSpec(
+        name="diagonal_resize_1",
+        primary="nwse-resize",
+        aliases=(
+            "nw-resize",
+            "se-resize",
+            "top_left_corner",
+            "bottom_right_corner",
+            "bd_double_arrow",
+            "size_fdiag",
+            "c7088f0f3e6c8088236ef8e1e3e70000",
+        ),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "diagonal_resize_2": CursorSlotSpec(
+        name="diagonal_resize_2",
+        primary="nesw-resize",
+        aliases=(
+            "ne-resize",
+            "sw-resize",
+            "top_right_corner",
+            "bottom_left_corner",
+            "fd_double_arrow",
+            "size_bdiag",
+            "fcf1c3c7cd4491d801f1e1c78f100000",
+        ),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "move": CursorSlotSpec(
+        name="move",
+        primary="move",
+        aliases=(
+            "all-scroll",
+            "all-resize",
+            "fleur",
+            "size_all",
+            "grab",
+            "grabbing",
+            "hand1",
+            "dnd-move",
+            "4498f0e0c1937ffe01fd06f973665830",
+        ),
+        default_hotspot=(0.5, 0.5),
+    ),
+    "alternate_select": CursorSlotSpec(
+        name="alternate_select",
+        primary="up-arrow",
+        aliases=(
+            "up_arrow",
+            "sb_up_arrow",
+            "center_ptr",
+            "right_ptr",
+            "context-menu",
+            "alias",
+            "copy",
+            "dnd-copy",
+            "dnd-link",
+            "alternate_select",
+        ),
+        default_hotspot=(0.5, 0.0),
+    ),
+    "link_select": CursorSlotSpec(
+        name="link_select",
+        primary="pointer",
+        aliases=(
+            "hand2",
+            "hand",
+            "pointing_hand",
+            "9d800788f1b08800ae810202380a0822",
+            "e29285e634086352946a0e7090d73106",
+        ),
+        default_hotspot=(0.35, 0.05),
+    ),
+}
+
+SLOT_ORDER = tuple(CURSOR_SLOTS.keys())
+
+# Fallback aliases when converting Windows / third-party cursor .zip packs into .xcurs.
+ZIP_STEM_ALIASES: dict[str, str] = {
+    "normal": "normal_select",
+    "arrow": "normal_select",
+    "default": "normal_select",
+    "pointer": "normal_select",
+    "left_ptr": "normal_select",
+    "help": "help_select",
+    "helpsel": "help_select",
+    "question": "help_select",
+    "work": "working_in_background",
+    "working": "working_in_background",
+    "appstarting": "working_in_background",
+    "background": "working_in_background",
+    "progress": "working_in_background",
+    "wait": "busy",
+    "hourglass": "busy",
+    "watch": "busy",
+    "precision": "precision_select",
+    "cross": "precision_select",
+    "crosshair": "precision_select",
+    "text": "text_select",
+    "beam": "text_select",
+    "ibeam": "text_select",
+    "pen": "handwriting",
+    "nwpen": "handwriting",
+    "pencil": "handwriting",
+    "no": "unavailable",
+    "unavailiable": "unavailable",  # classic Windows Install.inf spelling
+    "not_allowed": "unavailable",
+    "forbidden": "unavailable",
+    "vert": "vertical_resize",
+    "vertical": "vertical_resize",
+    "ns": "vertical_resize",
+    "ns_resize": "vertical_resize",
+    "sizens": "vertical_resize",
+    "horz": "horizontal_resize",
+    "horizontal": "horizontal_resize",
+    "ew": "horizontal_resize",
+    "ew_resize": "horizontal_resize",
+    "sizewe": "horizontal_resize",
+    "dgn1": "diagonal_resize_1",
+    "diag1": "diagonal_resize_1",
+    "diagonal1": "diagonal_resize_1",
+    "nwse": "diagonal_resize_1",
+    "nwse_resize": "diagonal_resize_1",
+    "sizenwse": "diagonal_resize_1",
+    "dgn2": "diagonal_resize_2",
+    "diag2": "diagonal_resize_2",
+    "diagonal2": "diagonal_resize_2",
+    "nesw": "diagonal_resize_2",
+    "nesw_resize": "diagonal_resize_2",
+    "sizenesw": "diagonal_resize_2",
+    "sizeall": "move",
+    "all_scroll": "move",
+    "fleur": "move",
+    "alternate": "alternate_select",
+    "alt": "alternate_select",
+    "up": "alternate_select",
+    "up_arrow": "alternate_select",
+    "uparrow": "alternate_select",
+    "link": "link_select",
+    "hand": "link_select",
+    "pointing_hand": "link_select",
+}
+
+# Standard Windows cursor Install.inf [Strings] keys -> Voltrix canonical slot names.
+INF_KEY_MAP: dict[str, str] = {
+    "pointer": "normal_select",
+    "normal": "normal_select",
+    "help": "help_select",
+    "work": "working_in_background",
+    "working": "working_in_background",
+    "busy": "busy",
+    "cross": "precision_select",
+    "precision": "precision_select",
+    "text": "text_select",
+    "hand": "handwriting",
+    "handwriting": "handwriting",
+    "unavailiable": "unavailable",
+    "unavailable": "unavailable",
+    "vert": "vertical_resize",
+    "horz": "horizontal_resize",
+    "dgn1": "diagonal_resize_1",
+    "dgn2": "diagonal_resize_2",
+    "move": "move",
+    "alternate": "alternate_select",
+    "alt": "alternate_select",
+    "link": "link_select",
+}
+
+
+@dataclass
+class CursorFrame:
+    width: int
+    height: int
+    xhot: int
+    yhot: int
+    delay_ms: int
+    rgba: bytes  # Straight 8-bit RGBA, len == width * height * 4
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python PNG Codec (used as fallback & fast .xcur frame codec)
+# ---------------------------------------------------------------------------
+
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
+
+
+def _png_chunk(chunk_type: bytes, data: bytes) -> bytes:
+    crc = zlib.crc32(chunk_type + data) & 0xFFFFFFFF
+    return struct.pack(">I", len(data)) + chunk_type + data + struct.pack(">I", crc)
+
+
+def encode_png_rgba(width: int, height: int, rgba: bytes) -> bytes:
+    """Encode straight 8-bit RGBA bytes into a valid PNG image using stdlib only."""
+    if len(rgba) != width * height * 4:
+        raise ValueError("RGBA buffer length does not match dimensions")
+    stride = width * 4
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)  # Filter type 0 (None)
+        raw.extend(rgba[y * stride : (y + 1) * stride])
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return (
+        PNG_SIG
+        + _png_chunk(b"IHDR", ihdr)
+        + _png_chunk(b"IDAT", zlib.compress(bytes(raw), level=6))
+        + _png_chunk(b"IEND", b"")
+    )
+
+
+def _paeth(a: int, b: int, c: int) -> int:
+    p = a + b - c
+    pa = abs(p - a)
+    pb = abs(p - b)
+    pc = abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    if pb <= pc:
+        return b
+    return c
+
+
+def decode_png_pure(data: bytes) -> tuple[int, int, bytes] | None:
+    """Pure-Python decoder for standard non-interlaced 8-bit PNGs (RGB/RGBA/Gray/Indexed)."""
+    if len(data) < 24 or data[:8] != PNG_SIG:
+        return None
+    pos = 8
+    width = height = bit_depth = color_type = interlace = 0
+    idat = bytearray()
+    plte = b""
+    trns = b""
+    while pos + 8 <= len(data):
+        length = struct.unpack_from(">I", data, pos)[0]
+        ctype = data[pos + 4 : pos + 8]
+        chunk_start = pos + 8
+        chunk_end = chunk_start + length
+        if chunk_end + 4 > len(data):
+            return None
+        chunk = data[chunk_start:chunk_end]
+        pos = chunk_end + 4
+        if ctype == b"IHDR" and length == 13:
+            width, height, bit_depth, color_type, comp, flt, interlace = struct.unpack(">IIBBBBB", chunk)
+            if comp != 0 or flt != 0 or interlace != 0 or bit_depth != 8:
+                return None
+        elif ctype == b"PLTE":
+            plte = chunk
+        elif ctype == b"tRNS":
+            trns = chunk
+        elif ctype == b"IDAT":
+            idat.extend(chunk)
+        elif ctype == b"IEND":
+            break
+    if width <= 0 or height <= 0 or not idat:
+        return None
+    bpp_map = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+    bpp = bpp_map.get(color_type)
+    if bpp is None:
+        return None
+    try:
+        raw = zlib.decompress(bytes(idat))
+    except zlib.error:
+        return None
+    stride = width * bpp
+    if len(raw) < height * (stride + 1):
+        return None
+
+    unfiltered = bytearray(height * stride)
+    prev = bytes(stride)
+    for y in range(height):
+        ftype = raw[y * (stride + 1)]
+        row_in = raw[y * (stride + 1) + 1 : (y + 1) * (stride + 1)]
+        row_out = bytearray(stride)
+        if ftype == 0:
+            row_out[:] = row_in
+        elif ftype == 1:
+            for i in range(stride):
+                left = row_out[i - bpp] if i >= bpp else 0
+                row_out[i] = (row_in[i] + left) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                row_out[i] = (row_in[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                left = row_out[i - bpp] if i >= bpp else 0
+                row_out[i] = (row_in[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                left = row_out[i - bpp] if i >= bpp else 0
+                up = prev[i]
+                up_left = prev[i - bpp] if i >= bpp else 0
+                row_out[i] = (row_in[i] + _paeth(left, up, up_left)) & 0xFF
+        else:
+            return None
+        unfiltered[y * stride : (y + 1) * stride] = row_out
+        prev = bytes(row_out)
+
+    if color_type == 6:
+        return width, height, bytes(unfiltered)
+    out = bytearray(width * height * 4)
+    if color_type == 2:
+        for i in range(width * height):
+            out[i * 4 : i * 4 + 3] = unfiltered[i * 3 : i * 3 + 3]
+            out[i * 4 + 3] = 255
+    elif color_type == 0:
+        for i, v in enumerate(unfiltered):
+            out[i * 4 : i * 4 + 4] = bytes((v, v, v, 255))
+    elif color_type == 4:
+        for i in range(width * height):
+            v = unfiltered[i * 2]
+            a = unfiltered[i * 2 + 1]
+            out[i * 4 : i * 4 + 4] = bytes((v, v, v, a))
+    elif color_type == 3:
+        if not plte:
+            return None
+        for i, idx in enumerate(unfiltered):
+            if idx * 3 + 3 > len(plte):
+                return None
+            r, g, b = plte[idx * 3 : idx * 3 + 3]
+            a = trns[idx] if idx < len(trns) else 255
+            out[i * 4 : i * 4 + 4] = bytes((r, g, b, a))
+    return width, height, bytes(out)
+
+
+# ---------------------------------------------------------------------------
+# ImageMagick Helper (.png / .jpg / .gif / fallback PNG inside .cur)
+# ---------------------------------------------------------------------------
+
+def _magick_bin() -> str | None:
+    return shutil.which("magick") or shutil.which("convert")
+
+
+def _decode_raster_bytes_magick(data: bytes, ext_hint: str, *, max_dim: int = 128) -> list[tuple[int, int, int, bytes]]:
+    """Decode PNG/JPG/GIF bytes to [(width, height, delay_ms, rgba_bytes), ...] via ImageMagick."""
+    magick = _magick_bin()
+    if not magick:
+        raise RuntimeError("ImageMagick (`magick`) is required to decode raster/GIF images.")
+    suffix = ext_hint if ext_hint.startswith(".") else f".{ext_hint}"
+    is_gif = suffix.lower() == ".gif"
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tf:
+        tf.write(data)
+        tmp_path = Path(tf.name)
+    try:
+        src = str(tmp_path) if is_gif else f"{tmp_path}[0]"
+        resize_cap = 64 if is_gif else max_dim
+        base_args = [magick, src]
+        if is_gif:
+            base_args.append("-coalesce")
+        else:
+            base_args.append("-auto-orient")
+        base_args.extend(["-resize", f"{resize_cap}x{resize_cap}>"])
+
+        meta_cmd = [*base_args, "-format", "%w %h %T\n", "info:"]
+        meta = subprocess.run(meta_cmd, check=False, capture_output=True, text=True, timeout=20)
+        if meta.returncode != 0 or not meta.stdout.strip():
+            err = (meta.stderr or meta.stdout).strip() or f"exit {meta.returncode}"
+            raise ValueError(f"Failed to inspect image ({suffix}): {err}")
+
+        frame_meta: list[tuple[int, int, int]] = []
+        for line in meta.stdout.strip().splitlines():
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            w, h = int(parts[0]), int(parts[1])
+            ticks = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 0
+            delay_ms = (max(20, ticks * 10) if ticks > 0 else 100) if is_gif else 50
+            frame_meta.append((w, h, delay_ms))
+        if not frame_meta:
+            raise ValueError(f"No readable frames in {suffix} image.")
+        frame_meta = frame_meta[:MAX_ANIMATION_FRAMES]
+
+        # Extract all frames in one invocation; slice [0..N-1] if capped.
+        extract_src = f"{tmp_path}[0-{len(frame_meta) - 1}]" if is_gif else f"{tmp_path}[0]"
+        extract_cmd = [magick, extract_src]
+        if is_gif:
+            extract_cmd.append("-coalesce")
+        else:
+            extract_cmd.append("-auto-orient")
+        extract_cmd.extend(["-resize", f"{resize_cap}x{resize_cap}>", "-alpha", "on", "-depth", "8", "rgba:-"])
+        pix = subprocess.run(extract_cmd, check=False, capture_output=True, timeout=30)
+        if pix.returncode != 0:
+            err = pix.stderr.decode("utf-8", errors="replace").strip() or f"exit {pix.returncode}"
+            raise ValueError(f"Failed to decode image ({suffix}): {err}")
+
+        raw = pix.stdout
+        offset = 0
+        out: list[tuple[int, int, int, bytes]] = []
+        for w, h, delay_ms in frame_meta:
+            nbytes = w * h * 4
+            if offset + nbytes > len(raw):
+                raise ValueError(f"Decoded RGBA stream truncated for {suffix} ({len(raw)} < {offset + nbytes}).")
+            out.append((w, h, delay_ms, raw[offset : offset + nbytes]))
+            offset += nbytes
+        return out
+    finally:
+        try:
+            tmp_path.unlink()
+        except OSError:
+            pass
+
+
+def _decode_png_bytes(data: bytes) -> tuple[int, int, bytes]:
+    pure = decode_png_pure(data)
+    if pure is not None:
+        return pure
+    frames = _decode_raster_bytes_magick(data, ".png")
+    w, h, _, rgba = frames[0]
+    return w, h, rgba
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python Decoders: .cur, .ani, .xcur (Xoeris & X11 XCursor)
+# ---------------------------------------------------------------------------
+
+def _decode_dib_to_rgba(dib: bytes, expected_w: int, expected_h: int) -> tuple[int, int, bytes]:
+    """Decode Windows DIB (BITMAPINFOHEADER + XOR + AND mask) from a .cur/.ico entry."""
+    if len(dib) < 40:
+        raise ValueError("Truncated DIB header in .cur entry.")
+    bi_size, bi_w, bi_h, _planes, bpp, compression, _img_size, _xppm, _yppm, clr_used, _clr_imp = struct.unpack_from(
+        "<IiiHHIIiiII", dib, 0
+    )
+    if bi_size < 40 or bi_size > len(dib):
+        raise ValueError(f"Invalid DIB header size: {bi_size}")
+    if compression not in (0, 3):
+        raise ValueError(f"Unsupported DIB compression in .cur: {compression}")
+
+    width = bi_w if bi_w > 0 else expected_w
+    top_down = bi_h < 0
+    # In ICO/CUR resources, biHeight includes both XOR and AND bitmaps (2 * height).
+    raw_h = abs(bi_h)
+    height = raw_h // 2 if raw_h == expected_h * 2 or (expected_h == 0 and raw_h >= 2 and raw_h % 2 == 0) else raw_h
+    if width <= 0 or height <= 0:
+        raise ValueError(f"Invalid .cur DIB dimensions: {width}x{height}")
+
+    palette_offset = bi_size + (12 if compression == 3 and bi_size == 40 else 0)
+    palette: list[tuple[int, int, int]] = []
+    if bpp <= 8:
+        ncolors = clr_used if clr_used > 0 else (1 << bpp)
+        for i in range(ncolors):
+            off = palette_offset + i * 4
+            if off + 4 > len(dib):
+                break
+            b, g, r, _ = dib[off : off + 4]
+            palette.append((r, g, b))
+        xor_offset = palette_offset + ncolors * 4
+    else:
+        xor_offset = palette_offset
+
+    xor_row_bytes = ((width * bpp + 31) // 32) * 4
+    and_row_bytes = ((width + 31) // 32) * 4
+    and_offset = xor_offset + xor_row_bytes * height
+    has_and = and_offset + and_row_bytes * height <= len(dib)
+
+    if xor_offset + xor_row_bytes * height > len(dib):
+        raise ValueError("Truncated pixel data in .cur DIB.")
+
+    rgba = bytearray(width * height * 4)
+    any_alpha_nonzero = False
+
+    for row in range(height):
+        src_y = row if top_down else (height - 1 - row)
+        row_start = xor_offset + src_y * xor_row_bytes
+        and_start = and_offset + src_y * and_row_bytes
+        for x in range(width):
+            dst = (row * width + x) * 4
+            if bpp == 32:
+                b, g, r, a = dib[row_start + x * 4 : row_start + x * 4 + 4]
+                if a:
+                    any_alpha_nonzero = True
+                rgba[dst : dst + 4] = bytes((r, g, b, a))
+            elif bpp == 24:
+                b, g, r = dib[row_start + x * 3 : row_start + x * 3 + 3]
+                rgba[dst : dst + 4] = bytes((r, g, b, 255))
+            elif bpp == 8:
+                idx = dib[row_start + x]
+                r, g, b = palette[idx] if idx < len(palette) else (0, 0, 0)
+                rgba[dst : dst + 4] = bytes((r, g, b, 255))
+            elif bpp == 4:
+                byte = dib[row_start + (x // 2)]
+                idx = (byte >> 4) if (x % 2 == 0) else (byte & 0x0F)
+                r, g, b = palette[idx] if idx < len(palette) else (0, 0, 0)
+                rgba[dst : dst + 4] = bytes((r, g, b, 255))
+            elif bpp == 1:
+                bit = (dib[row_start + (x // 8)] >> (7 - (x % 8))) & 1
+                r, g, b = palette[bit] if bit < len(palette) else ((255, 255, 255) if bit else (0, 0, 0))
+                rgba[dst : dst + 4] = bytes((r, g, b, 255))
+            else:
+                raise ValueError(f"Unsupported .cur bit depth: {bpp}")
+
+            if has_and and bpp != 32:
+                mask_bit = (dib[and_start + (x // 8)] >> (7 - (x % 8))) & 1
+                rgba[dst + 3] = 0 if mask_bit else 255
+
+    # Legacy 32-bit .cur files sometimes leave alpha zeroed and rely on the 1-bit AND mask.
+    if bpp == 32 and not any_alpha_nonzero and has_and:
+        for row in range(height):
+            src_y = row if top_down else (height - 1 - row)
+            and_start = and_offset + src_y * and_row_bytes
+            for x in range(width):
+                mask_bit = (dib[and_start + (x // 8)] >> (7 - (x % 8))) & 1
+                rgba[(row * width + x) * 4 + 3] = 0 if mask_bit else 255
+
+    return width, height, bytes(rgba)
+
+
+def decode_cur_bytes(data: bytes, default_hotspot: tuple[float, float] = (0.0, 0.0)) -> CursorFrame:
+    """Decode a Windows .cur (or .ico) cursor binary, preserving its exact hotspot."""
+    if len(data) < 6:
+        raise ValueError("File is too small to be a valid .cur cursor.")
+    reserved, res_type, count = struct.unpack_from("<HHH", data, 0)
+    if reserved != 0 or res_type not in (1, 2) or count == 0:
+        raise ValueError(f"Invalid .cur header (reserved={reserved}, type={res_type}, count={count}).")
+    if len(data) < 6 + count * 16:
+        raise ValueError("Truncated .cur directory table.")
+
+    entries: list[tuple[int, int, int, int, int, int, int]] = []
+    for i in range(count):
+        w_raw, h_raw, _colors, _res, hot_x, hot_y, size, offset = struct.unpack_from("<BBBBHHII", data, 6 + i * 16)
+        w = 256 if w_raw == 0 else w_raw
+        h = 256 if h_raw == 0 else h_raw
+        if offset + size > len(data) or size == 0:
+            continue
+        entries.append((w, h, hot_x, hot_y, size, offset, res_type))
+    if not entries:
+        raise ValueError("No valid image entries found in .cur file.")
+
+    # Prefer the largest entry (and larger payload size on tie, typically 32-bit RGBA).
+    w_hint, h_hint, hot_x, hot_y, size, offset, rtype = max(entries, key=lambda e: (max(e[0], e[1]), e[4]))
+    payload = data[offset : offset + size]
+    if payload.startswith(PNG_SIG):
+        width, height, rgba = _decode_png_bytes(payload)
+    else:
+        width, height, rgba = _decode_dib_to_rgba(payload, w_hint, h_hint)
+
+    if rtype == 1:  # .ico has planes/bpp in hot_x/hot_y slots instead of hotspot
+        xhot, yhot = _default_hotspot_px(width, height, default_hotspot)
+    else:
+        xhot = max(0, min(width - 1, hot_x))
+        yhot = max(0, min(height - 1, hot_y))
+    return CursorFrame(width=width, height=height, xhot=xhot, yhot=yhot, delay_ms=50, rgba=rgba)
+
+
+def decode_ani_bytes(data: bytes, default_hotspot: tuple[float, float] = (0.0, 0.0)) -> list[CursorFrame]:
+    """Decode a Windows .ani animated cursor (RIFF ACON container)."""
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"ACON":
+        raise ValueError("Invalid .ani file: missing RIFF/ACON signature.")
+
+    pos = 12
+    n_steps = 0
+    disp_rate = 6  # jiffies (1/60s = ~100 ms)
+    rates: list[int] = []
+    seq: list[int] = []
+    icon_blobs: list[bytes] = []
+
+    end = min(len(data), 8 + struct.unpack_from("<I", data, 4)[0])
+    while pos + 8 <= end:
+        chunk_id = data[pos : pos + 4]
+        chunk_size = struct.unpack_from("<I", data, pos + 4)[0]
+        c_start = pos + 8
+        c_end = min(end, c_start + chunk_size)
+        chunk = data[c_start:c_end]
+        pos = c_start + chunk_size + (chunk_size & 1)
+
+        if chunk_id == b"anih" and len(chunk) >= 36:
+            _cb, _nframes, n_steps, _iw, _ih, _ibpp, _nplanes, disp_rate, _attrs = struct.unpack_from("<9I", chunk, 0)
+        elif chunk_id == b"rate":
+            count = len(chunk) // 4
+            rates = list(struct.unpack_from(f"<{count}I", chunk, 0))
+        elif chunk_id == b"seq ":
+            count = len(chunk) // 4
+            seq = list(struct.unpack_from(f"<{count}I", chunk, 0))
+        elif chunk_id == b"LIST" and len(chunk) >= 4 and chunk[:4] == b"fram":
+            sub_pos = 4
+            while sub_pos + 8 <= len(chunk):
+                sub_id = chunk[sub_pos : sub_pos + 4]
+                sub_size = struct.unpack_from("<I", chunk, sub_pos + 4)[0]
+                s_start = sub_pos + 8
+                s_end = min(len(chunk), s_start + sub_size)
+                if sub_id == b"icon" and s_end > s_start:
+                    icon_blobs.append(chunk[s_start:s_end])
+                sub_pos = s_start + sub_size + (sub_size & 1)
+
+    if not icon_blobs:
+        raise ValueError("No icon frames found in .ani file.")
+
+    decoded_icons = [decode_cur_bytes(blob, default_hotspot=default_hotspot) for blob in icon_blobs]
+    total_steps = n_steps if n_steps > 0 else (len(seq) if seq else len(decoded_icons))
+    total_steps = min(total_steps, MAX_ANIMATION_FRAMES)
+    frames: list[CursorFrame] = []
+    for step in range(total_steps):
+        idx = seq[step] if step < len(seq) else (step % len(decoded_icons))
+        if idx >= len(decoded_icons):
+            idx = idx % len(decoded_icons)
+        base = decoded_icons[idx]
+        jiffies = rates[step] if step < len(rates) else (disp_rate or 6)
+        delay_ms = max(10, int(round(jiffies * 1000.0 / 60.0)))
+        frames.append(
+            CursorFrame(
+                width=base.width,
+                height=base.height,
+                xhot=base.xhot,
+                yhot=base.yhot,
+                delay_ms=delay_ms,
+                rgba=base.rgba,
+            )
+        )
+    return frames
+
+
+def encode_xcur(
+    frames: list[CursorFrame],
+    *,
+    nominal_size: int = 0,
+    metadata: dict | None = None,
+    use_png_frames: bool = True,
+) -> bytes:
+    """Encode one or more CursorFrame objects into the Xoeris .xcur binary format."""
+    if not frames:
+        raise ValueError("Cannot encode .xcur with zero frames.")
+    meta_dict = {"format": "xoeris-xcur-v1"}
+    if metadata:
+        meta_dict.update(metadata)
+    meta_bytes = json.dumps(meta_dict, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    flags = 0
+    if len(frames) > 1:
+        flags |= XCUR_FLAG_ANIMATED
+    if not use_png_frames:
+        flags |= XCUR_FLAG_ZLIB_RGBA
+    nom = nominal_size if nominal_size > 0 else max(frames[0].width, frames[0].height)
+    out = bytearray(
+        struct.pack(
+            XCUR_HEADER_FMT,
+            XCUR_MAGIC,
+            XCUR_VERSION,
+            flags,
+            nom,
+            len(frames),
+            frames[0].xhot,
+            frames[0].yhot,
+            len(meta_bytes),
+        )
+    )
+    out.extend(meta_bytes)
+    for frame in frames:
+        payload = (
+            encode_png_rgba(frame.width, frame.height, frame.rgba)
+            if use_png_frames
+            else zlib.compress(frame.rgba, level=6)
+        )
+        out.extend(
+            struct.pack(
+                XCUR_FRAME_FMT,
+                frame.width,
+                frame.height,
+                frame.xhot,
+                frame.yhot,
+                max(0, frame.delay_ms),
+                len(payload),
+            )
+        )
+        out.extend(payload)
+    return bytes(out)
+
+
+def _decode_x11_xcursor_bytes(data: bytes) -> list[CursorFrame]:
+    """Decode a standard X11/Freedesktop XCursor (`Xcur`) file back into CursorFrames."""
+    if len(data) < 16 or data[:4] != X11_XCUR_MAGIC:
+        raise ValueError("Invalid X11 XCursor header.")
+    _magic, header_len, _ver, ntoc = struct.unpack_from("<4sIII", data, 0)
+    if header_len < 16 or header_len + ntoc * 12 > len(data):
+        raise ValueError("Truncated X11 XCursor TOC.")
+
+    chunks_by_size: dict[int, list[CursorFrame]] = {}
+    for i in range(ntoc):
+        ctype, subtype, pos = struct.unpack_from("<III", data, header_len + i * 12)
+        if ctype != X11_XCUR_IMAGE_TYPE or pos + 36 > len(data):
+            continue
+        chdr, _ct, _csub, _cver, w, h, xhot, yhot, delay = struct.unpack_from("<9I", data, pos)
+        pix_start = pos + chdr
+        pix_end = pix_start + w * h * 4
+        if w == 0 or h == 0 or pix_end > len(data):
+            continue
+        bgra = data[pix_start:pix_end]
+        rgba = bytearray(len(bgra))
+        for p in range(0, len(bgra), 4):
+            b, g, r, a = bgra[p : p + 4]
+            if a == 0:
+                rgba[p : p + 4] = b"\x00\x00\x00\x00"
+            elif a == 255:
+                rgba[p : p + 4] = bytes((r, g, b, 255))
+            else:
+                rgba[p] = min(255, (r * 255 + a // 2) // a)
+                rgba[p + 1] = min(255, (g * 255 + a // 2) // a)
+                rgba[p + 2] = min(255, (b * 255 + a // 2) // a)
+                rgba[p + 3] = a
+        chunks_by_size.setdefault(subtype, []).append(
+            CursorFrame(
+                width=w,
+                height=h,
+                xhot=min(xhot, w - 1),
+                yhot=min(yhot, h - 1),
+                delay_ms=delay or 50,
+                rgba=bytes(rgba),
+            )
+        )
+    if not chunks_by_size:
+        raise ValueError("No image chunks found in X11 XCursor file.")
+    best_size = max(chunks_by_size.keys())
+    return chunks_by_size[best_size][:MAX_ANIMATION_FRAMES]
+
+
+def decode_xcur_bytes(data: bytes) -> list[CursorFrame]:
+    """Decode a Xoeris .xcur file (or a renamed X11 XCursor binary)."""
+    if data[:4] == X11_XCUR_MAGIC:
+        return _decode_x11_xcursor_bytes(data)
+    if len(data) < XCUR_HEADER_SIZE or data[:4] != XCUR_MAGIC:
+        raise ValueError("Invalid .xcur file: missing XCUR magic header.")
+    _magic, version, flags, _nom, frame_count, _def_hx, _def_hy, meta_len = struct.unpack_from(
+        XCUR_HEADER_FMT, data, 0
+    )
+    if version != XCUR_VERSION:
+        raise ValueError(f"Unsupported .xcur version: {version}")
+    if frame_count == 0:
+        raise ValueError(".xcur file contains zero frames.")
+    pos = XCUR_HEADER_SIZE + meta_len
+    if pos > len(data):
+        raise ValueError("Truncated .xcur metadata.")
+    is_zlib_rgba = bool(flags & XCUR_FLAG_ZLIB_RGBA)
+
+    frames: list[CursorFrame] = []
+    for _ in range(min(frame_count, MAX_ANIMATION_FRAMES)):
+        if pos + XCUR_FRAME_SIZE > len(data):
+            raise ValueError("Truncated .xcur frame header.")
+        w, h, xhot, yhot, delay_ms, payload_len = struct.unpack_from(XCUR_FRAME_FMT, data, pos)
+        pos += XCUR_FRAME_SIZE
+        if pos + payload_len > len(data):
+            raise ValueError("Truncated .xcur frame payload.")
+        payload = data[pos : pos + payload_len]
+        pos += payload_len
+        if is_zlib_rgba:
+            rgba = zlib.decompress(payload)
+            if len(rgba) != w * h * 4:
+                raise ValueError("Invalid decompressed RGBA size in .xcur frame.")
+        else:
+            pw, ph, rgba = _decode_png_bytes(payload)
+            w, h = pw, ph
+        frames.append(
+            CursorFrame(
+                width=w,
+                height=h,
+                xhot=max(0, min(w - 1, xhot)),
+                yhot=max(0, min(h - 1, yhot)),
+                delay_ms=delay_ms or 50,
+                rgba=rgba,
+            )
+        )
+    return frames
+
+
+def _default_hotspot_px(width: int, height: int, frac: tuple[float, float]) -> tuple[int, int]:
+    hx = int(round(frac[0] * (width - 1))) if frac[0] in (0.0, 1.0) else int(round(frac[0] * width))
+    hy = int(round(frac[1] * (height - 1))) if frac[1] in (0.0, 1.0) else int(round(frac[1] * height))
+    return max(0, min(width - 1, hx)), max(0, min(height - 1, hy))
+
+
+def decode_cursor_file(path: Path, slot_name: str, *, data: bytes | None = None) -> list[CursorFrame]:
+    """Decode any supported cursor file (.cur, .ani, .png, .jpg/.jpeg, .gif, .xcur) into frames."""
+    ext = path.suffix.lower()
+    if ext not in SUPPORTED_CURSOR_EXTS:
+        raise ValueError(
+            f"Unsupported cursor format {ext!r}. Supported: {', '.join(SUPPORTED_CURSOR_EXTS)}"
+        )
+    raw = data if data is not None else path.read_bytes()
+    if not raw:
+        raise ValueError(f"Cursor file is empty: {path}")
+    default_hot = CURSOR_SLOTS[slot_name].default_hotspot
+
+    if ext == ".cur":
+        return [decode_cur_bytes(raw, default_hotspot=default_hot)]
+    if ext == ".ani":
+        return decode_ani_bytes(raw, default_hotspot=default_hot)
+    if ext == ".xcur":
+        return decode_xcur_bytes(raw)
+    if ext == ".png":
+        pure = decode_png_pure(raw)
+        if pure is not None:
+            w, h, rgba = pure
+            hx, hy = _default_hotspot_px(w, h, default_hot)
+            return [CursorFrame(width=w, height=h, xhot=hx, yhot=hy, delay_ms=50, rgba=rgba)]
+        decoded = _decode_raster_bytes_magick(raw, ".png")
+        w, h, delay_ms, rgba = decoded[0]
+        hx, hy = _default_hotspot_px(w, h, default_hot)
+        return [CursorFrame(width=w, height=h, xhot=hx, yhot=hy, delay_ms=delay_ms, rgba=rgba)]
+    if ext in (".jpg", ".jpeg"):
+        decoded = _decode_raster_bytes_magick(raw, ext)
+        w, h, delay_ms, rgba = decoded[0]
+        hx, hy = _default_hotspot_px(w, h, default_hot)
+        return [CursorFrame(width=w, height=h, xhot=hx, yhot=hy, delay_ms=delay_ms, rgba=rgba)]
+    if ext == ".gif":
+        decoded = _decode_raster_bytes_magick(raw, ".gif")
+        frames: list[CursorFrame] = []
+        for w, h, delay_ms, rgba in decoded:
+            hx, hy = _default_hotspot_px(w, h, default_hot)
+            frames.append(CursorFrame(width=w, height=h, xhot=hx, yhot=hy, delay_ms=delay_ms, rgba=rgba))
+        return frames
+    raise ValueError(f"Unsupported cursor extension: {ext}")
+
+
+# ---------------------------------------------------------------------------
+# Premultiplied-Alpha Resizing & Standard XCursor (`Xcur`) Binary Encoder
+# ---------------------------------------------------------------------------
+
+def _rgba_to_premul_bgra(rgba: bytes) -> bytes:
+    """Convert straight RGBA bytes to XCursor premultiplied BGRA (0xAARRGGBB LE)."""
+    if np is not None:
+        arr = np.frombuffer(rgba, dtype=np.uint8).reshape(-1, 4).astype(np.uint16)
+        a = arr[:, 3:4]
+        rgb_p = (arr[:, :3] * a + 127) // 255
+        out = np.empty_like(arr, dtype=np.uint8)
+        out[:, 0] = rgb_p[:, 2]  # B
+        out[:, 1] = rgb_p[:, 1]  # G
+        out[:, 2] = rgb_p[:, 0]  # R
+        out[:, 3] = arr[:, 3]    # A
+        return out.tobytes()
+    out = bytearray(len(rgba))
+    for i in range(0, len(rgba), 4):
+        r, g, b, a = rgba[i : i + 4]
+        out[i] = (b * a + 127) // 255
+        out[i + 1] = (g * a + 127) // 255
+        out[i + 2] = (r * a + 127) // 255
+        out[i + 3] = a
+    return bytes(out)
+
+
+def _resize_rgba_to_premul_bgra(frame: CursorFrame, target: int) -> tuple[int, int, int, int, bytes]:
+    """Scale a CursorFrame cleanly to fit square `target x target`, returning (w, h, xhot, yhot, premul_bgra)."""
+    src_w, src_h = frame.width, frame.height
+    if src_w == target and src_h == target:
+        return target, target, min(frame.xhot, target - 1), min(frame.yhot, target - 1), _rgba_to_premul_bgra(frame.rgba)
+
+    scale = min(target / src_w, target / src_h)
+    new_w = max(1, min(target, int(round(src_w * scale))))
+    new_h = max(1, min(target, int(round(src_h * scale))))
+    pad_x = 0 if frame.xhot == 0 else (target - new_w) // 2
+    pad_y = 0 if frame.yhot == 0 else (target - new_h) // 2
+    new_xhot = max(0, min(target - 1, int(round(frame.xhot * scale)) + pad_x))
+    new_yhot = max(0, min(target - 1, int(round(frame.yhot * scale)) + pad_y))
+
+    if np is not None:
+        arr = np.frombuffer(frame.rgba, dtype=np.uint8).reshape(src_h, src_w, 4).astype(np.float32)
+        # Convert to premultiplied RGBA before resampling to avoid dark halos around transparent edges.
+        alpha = arr[:, :, 3:4] / 255.0
+        arr[:, :, :3] *= alpha
+
+        # Box-filter halve while >2x larger than target so thin cursor outlines never alias away.
+        cur_h, cur_w = src_h, src_w
+        while cur_w >= new_w * 2 and cur_h >= new_h * 2:
+            arr = arr[: (cur_h // 2) * 2, : (cur_w // 2) * 2]
+            arr = arr.reshape(cur_h // 2, 2, cur_w // 2, 2, 4).mean(axis=(1, 3))
+            cur_h, cur_w = arr.shape[:2]
+
+        # Bilinear resampling on pixel centers.
+        y_coords = (np.arange(new_h, dtype=np.float32) + 0.5) * (cur_h / new_h) - 0.5
+        x_coords = (np.arange(new_w, dtype=np.float32) + 0.5) * (cur_w / new_w) - 0.5
+        y_coords = np.clip(y_coords, 0.0, cur_h - 1.0)
+        x_coords = np.clip(x_coords, 0.0, cur_w - 1.0)
+
+        y0 = np.floor(y_coords).astype(np.int32)
+        x0 = np.floor(x_coords).astype(np.int32)
+        y1 = np.minimum(y0 + 1, cur_h - 1)
+        x1 = np.minimum(x0 + 1, cur_w - 1)
+        wy = (y_coords - y0)[:, None, None]
+        wx = (x_coords - x0)[None, :, None]
+
+        top = arr[y0[:, None], x0[None, :]] * (1.0 - wx) + arr[y0[:, None], x1[None, :]] * wx
+        bot = arr[y1[:, None], x0[None, :]] * (1.0 - wx) + arr[y1[:, None], x1[None, :]] * wx
+        resized = np.clip(np.rint(top * (1.0 - wy) + bot * wy), 0.0, 255.0).astype(np.uint8)
+
+        canvas = np.zeros((target, target, 4), dtype=np.uint8)
+        # Swap RGBA -> BGRA (already premultiplied).
+        canvas[pad_y : pad_y + new_h, pad_x : pad_x + new_w, 0] = resized[:, :, 2]
+        canvas[pad_y : pad_y + new_h, pad_x : pad_x + new_w, 1] = resized[:, :, 1]
+        canvas[pad_y : pad_y + new_h, pad_x : pad_x + new_w, 2] = resized[:, :, 0]
+        canvas[pad_y : pad_y + new_h, pad_x : pad_x + new_w, 3] = resized[:, :, 3]
+        return target, target, new_xhot, new_yhot, canvas.tobytes()
+
+    # Pure-Python nearest/bilinear fallback when numpy is unavailable.
+    canvas_bytes = bytearray(target * target * 4)
+    for dy in range(new_h):
+        sy = min(src_h - 1, int((dy + 0.5) * src_h / new_h))
+        for dx in range(new_w):
+            sx = min(src_w - 1, int((dx + 0.5) * src_w / new_w))
+            s_idx = (sy * src_w + sx) * 4
+            r, g, b, a = frame.rgba[s_idx : s_idx + 4]
+            d_idx = ((dy + pad_y) * target + (dx + pad_x)) * 4
+            canvas_bytes[d_idx] = (b * a + 127) // 255
+            canvas_bytes[d_idx + 1] = (g * a + 127) // 255
+            canvas_bytes[d_idx + 2] = (r * a + 127) // 255
+            canvas_bytes[d_idx + 3] = a
+    return target, target, new_xhot, new_yhot, bytes(canvas_bytes)
+
+
+def encode_xcursor(frames: list[CursorFrame], sizes: tuple[int, ...] = GENERATED_SIZES) -> bytes:
+    """Encode CursorFrames into a standard multi-size X11/Wayland XCursor (`Xcur`) binary."""
+    if not frames:
+        raise ValueError("Cannot build XCursor from zero frames.")
+    chunks: list[tuple[int, bytes]] = []
+    for nominal in sizes:
+        for frame in frames:
+            w, h, xhot, yhot, bgra = _resize_rgba_to_premul_bgra(frame, nominal)
+            chunk_hdr = struct.pack(
+                "<9I",
+                36,                   # chunk header size
+                X11_XCUR_IMAGE_TYPE,  # image type
+                nominal,              # subtype == nominal size
+                1,                    # image chunk version
+                w,
+                h,
+                xhot,
+                yhot,
+                max(0, frame.delay_ms),
+            )
+            chunks.append((nominal, chunk_hdr + bgra))
+
+    header_len = 16
+    ntoc = len(chunks)
+    pos = header_len + ntoc * 12
+    toc = bytearray()
+    body = bytearray()
+    for nominal, blob in chunks:
+        toc.extend(struct.pack("<III", X11_XCUR_IMAGE_TYPE, nominal, pos))
+        body.extend(blob)
+        pos += len(blob)
+
+    file_hdr = struct.pack("<4sIII", X11_XCUR_MAGIC, header_len, 0x00010000, ntoc)
+    return bytes(file_hdr + toc + body)
+
+
+# ---------------------------------------------------------------------------
+# Xoeris Custom Cursor Style (.xcurs) Archive Builder & Reader
+# ---------------------------------------------------------------------------
+
+def _normalize_stem(stem: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9]+", "_", stem.strip().lower()).strip("_")
+    return cleaned
+
+
+def _parse_windows_inf(text: str) -> dict[str, str]:
+    """Extract {filename_lower: canonical_slot} hints from a Windows cursor Install.inf."""
+    in_strings = False
+    mapping: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.split(";", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            in_strings = line[1:-1].strip().lower() == "strings"
+            continue
+        if not in_strings or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        slot = INF_KEY_MAP.get(_normalize_stem(key))
+        if not slot:
+            continue
+        filename = val.strip().strip('"').strip("'").replace("\\", "/").split("/")[-1].lower()
+        if filename:
+            mapping[filename] = slot
+    return mapping
+
+
+def _safe_zip_members(zf: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
+    """Validate zip entries against path traversal and skip macOS/directory artifacts."""
+    members: list[zipfile.ZipInfo] = []
+    for info in zf.infolist():
+        if info.is_dir():
+            continue
+        posix = info.filename.replace("\\", "/")
+        parts = [p for p in posix.split("/") if p]
+        if not parts or posix.startswith("/") or ".." in parts:
+            raise ValueError(f"Unsafe archive entry path: {info.filename!r}")
+        if "__MACOSX" in parts or parts[-1].startswith("._"):
+            continue
+        members.append(info)
+    return members
+
+
+def _resolve_zip_slots(zf: zipfile.ZipFile) -> tuple[dict[str, tuple[str, bytes]], list[str]]:
+    """Map entries in a ZIP archive to canonical Voltrix cursor slots.
+
+    Returns ({slot_name: (ext, raw_bytes)}, skipped_entries).
+    """
+    members = _safe_zip_members(zf)
+    inf_map: dict[str, str] = {}
+    for info in members:
+        if info.filename.lower().endswith(".inf"):
+            try:
+                inf_map.update(_parse_windows_inf(zf.read(info).decode("utf-8", errors="replace")))
+            except Exception:
+                pass
+
+    exact: dict[str, tuple[str, bytes]] = {}
+    aliased: dict[str, tuple[str, bytes]] = {}
+    inf_matched: dict[str, tuple[str, bytes]] = {}
+    skipped: list[str] = []
+
+    for info in members:
+        name = Path(info.filename.replace("\\", "/")).name
+        ext = Path(name).suffix.lower()
+        if ext not in SUPPORTED_CURSOR_EXTS:
+            if ext not in (".inf", ".txt", ".md", ".json"):
+                skipped.append(info.filename)
+            continue
+        stem = _normalize_stem(Path(name).stem)
+        raw = zf.read(info)
+        if stem in CURSOR_SLOTS:
+            exact.setdefault(stem, (ext, raw))
+        elif stem in ZIP_STEM_ALIASES:
+            aliased.setdefault(ZIP_STEM_ALIASES[stem], (ext, raw))
+        elif name.lower() in inf_map:
+            inf_matched.setdefault(inf_map[name.lower()], (ext, raw))
+        else:
+            skipped.append(info.filename)
+
+    resolved: dict[str, tuple[str, bytes]] = {}
+    for slot in SLOT_ORDER:
+        if slot in exact:
+            resolved[slot] = exact[slot]
+        elif slot in aliased:
+            resolved[slot] = aliased[slot]
+        elif slot in inf_matched:
+            resolved[slot] = inf_matched[slot]
+    return resolved, skipped
+
+
+def build_xcurs_bytes(
+    slots: dict[str, tuple[str, bytes]],
+    *,
+    archive_root: str = "Cursor.xcurs",
+    theme_name: str = "Custom",
+) -> bytes:
+    """Pack {slot_name: (ext, raw_bytes)} into a Xoeris .xcurs binary archive."""
+    if not slots:
+        raise ValueError("Cannot create .xcurs archive with zero cursor slots.")
+    root = archive_root.strip("/\\") or "Cursor.xcurs"
+    slot_manifest: dict[str, str] = {}
+
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        for slot in SLOT_ORDER:
+            if slot not in slots:
+                continue
+            ext, raw = slots[slot]
+            ext_norm = ext.lower() if ext.startswith(".") else f".{ext.lower()}"
+            if ext_norm not in SUPPORTED_CURSOR_EXTS:
+                raise ValueError(f"Unsupported cursor format {ext_norm!r} for slot {slot}")
+            # Verify each slot decodes cleanly before writing it into the archive.
+            decode_cursor_file(Path(f"{slot}{ext_norm}"), slot, data=raw)
+            member_path = f"{root}/{slot}{ext_norm}"
+            zf.writestr(member_path, raw)
+            slot_manifest[slot] = member_path
+
+    payload = zip_buf.getvalue()
+    digest = hashlib.sha256(payload).digest()
+    meta = {
+        "format": "xoeris-xcurs-v1",
+        "name": theme_name,
+        "root": root,
+        "slots": slot_manifest,
+    }
+    meta_bytes = json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    payload_offset = XCURS_HEADER_SIZE + len(meta_bytes)
+    header = struct.pack(
+        XCURS_HEADER_FMT,
+        XCURS_MAGIC,
+        XCURS_VERSION,
+        XCURS_FLAG_ZIP_DEFLATED,
+        XCURS_HEADER_SIZE,
+        len(meta_bytes),
+        payload_offset,
+        len(payload),
+        digest,
+    )
+    return header + meta_bytes + payload
+
+
+def convert_zip_to_xcurs(zip_path: Path, xcurs_path: Path) -> tuple[Path, dict[str, str], list[str]]:
+    """Convert a cursor .zip archive into a Xoeris .xcurs custom cursor style archive."""
+    src = zip_path.expanduser().resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Source zip not found: {src}")
+    if not zipfile.is_zipfile(src):
+        raise ValueError(f"Not a valid .zip archive: {src}")
+
+    dst = xcurs_path.expanduser()
+    if dst.is_dir():
+        dst = dst / f"{src.stem}.xcurs"
+    dst = dst.resolve()
+    dst.parent.mkdir(parents=True, exist_ok=True)
+
+    with zipfile.ZipFile(src, "r") as zf:
+        slots, skipped = _resolve_zip_slots(zf)
+    if not slots:
+        raise ValueError(
+            "No recognized cursor files found in zip. Expected filenames matching: "
+            + ", ".join(SLOT_ORDER)
+        )
+
+    archive_root = dst.name if dst.name.lower().endswith(".xcurs") else f"{dst.stem}.xcurs"
+    theme_label = dst.stem
+    blob = build_xcurs_bytes(slots, archive_root=archive_root, theme_name=theme_label)
+
+    tmp = dst.with_name(dst.name + ".tmp")
+    tmp.write_bytes(blob)
+    tmp.replace(dst)
+
+    slot_map = {slot: f"{archive_root}/{slot}{slots[slot][0]}" for slot in SLOT_ORDER if slot in slots}
+    return dst, slot_map, skipped
+
+
+def read_xcurs(xcurs_path: Path) -> tuple[dict, dict[str, tuple[str, bytes]]]:
+    """Validate and unpack a Xoeris .xcurs custom archive, returning (metadata, {slot: (ext, bytes)})."""
+    src = xcurs_path.expanduser().resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Cursor theme archive not found: {src}")
+    raw = src.read_bytes()
+    if len(raw) < XCURS_HEADER_SIZE or raw[:6] != XCURS_MAGIC:
+        if raw[:4] == b"PK\x03\x04":
+            raise ValueError(
+                f"{src.name} is a plain .zip archive, not a .xcurs file. "
+                f'Convert it first with: vlt convert zip-to-xcurs "{src}" "{src.with_suffix(".xcurs")}"'
+            )
+        raise ValueError(f"Invalid .xcurs file (missing XCURS header): {src}")
+
+    magic, version, _flags, header_size, meta_len, payload_offset, payload_size, expected_sha = struct.unpack_from(
+        XCURS_HEADER_FMT, raw, 0
+    )
+    if magic != XCURS_MAGIC or version != XCURS_VERSION:
+        raise ValueError(f"Unsupported .xcurs version: {version}")
+    if header_size < XCURS_HEADER_SIZE or header_size + meta_len > payload_offset:
+        raise ValueError("Corrupt .xcurs header layout.")
+    if payload_offset + payload_size > len(raw):
+        raise ValueError("Truncated .xcurs archive payload.")
+
+    meta_raw = raw[header_size : header_size + meta_len]
+    try:
+        metadata = json.loads(meta_raw.decode("utf-8")) if meta_raw else {}
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Corrupt .xcurs metadata JSON: {exc}") from exc
+
+    payload = raw[payload_offset : payload_offset + payload_size]
+    actual_sha = hashlib.sha256(payload).digest()
+    if actual_sha != expected_sha:
+        raise ValueError("Corrupt .xcurs archive: SHA-256 payload checksum mismatch.")
+
+    with zipfile.ZipFile(io.BytesIO(payload), "r") as zf:
+        slots, _ = _resolve_zip_slots(zf)
+    if not slots:
+        raise ValueError("No valid cursor files found inside .xcurs archive.")
+    return metadata, slots
+
+
+# ---------------------------------------------------------------------------
+# User XCursor Theme Installation, GTK/Default Sync & Compositor Live Reload
+# ---------------------------------------------------------------------------
+
+def _paths(home: Path | None = None, config_home: Path | None = None) -> dict[str, Path]:
+    home_dir = home if home is not None else Path.home()
+    cfg_dir = (
+        config_home
+        if config_home is not None
+        else Path(os.environ.get("XDG_CONFIG_HOME", str(home_dir / ".config")))
+    )
+    data_icons = home_dir / ".local/share/icons"
+    legacy_icons = home_dir / ".icons"
+    return {
+        "home": home_dir,
+        "config": cfg_dir,
+        "state_file": cfg_dir / "voltrix/cursor-state.json",
+        "theme_dir": data_icons / THEME_NAME,
+        "cursors_dir": data_icons / THEME_NAME / "cursors",
+        "legacy_theme_link": legacy_icons / THEME_NAME,
+        "default_data_index": data_icons / "default/index.theme",
+        "default_legacy_index": legacy_icons / "default/index.theme",
+        "gtk3_ini": cfg_dir / "gtk-3.0/settings.ini",
+        "gtk4_ini": cfg_dir / "gtk-4.0/settings.ini",
+    }
+
+
+def _detect_fallback_themes() -> list[str]:
+    candidates = ("breeze_cursors", "Adwaita", "Bibata-Modern-Classic", "default")
+    found: list[str] = []
+    for name in candidates:
+        if (Path("/usr/share/icons") / name / "cursors").is_dir():
+            found.append(name)
+    if "hicolor" not in found:
+        found.append("hicolor")
+    return found
+
+
+def _write_theme_index(theme_dir: Path, fallback_themes: list[str]) -> None:
+    theme_dir.mkdir(parents=True, exist_ok=True)
+    inherits = ",".join(fallback_themes) if fallback_themes else "Adwaita,hicolor"
+    content = (
+        "[Icon Theme]\n"
+        "Name=Voltrix Custom\n"
+        "Comment=Custom cursor theme managed by Voltrix (vlt set cursor)\n"
+        f"Inherits={inherits}\n"
+    )
+    (theme_dir / "index.theme").write_text(content, encoding="utf-8")
+
+
+def _write_default_index(path: Path, inherits_theme: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"[Icon Theme]\nInherits={inherits_theme}\n", encoding="utf-8")
+
+
+def _update_gtk_ini(path: Path, theme_name: str, size: int = DEFAULT_CURSOR_SIZE) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else ["[Settings]"]
+    if not any(line.strip() == "[Settings]" for line in lines):
+        lines.insert(0, "[Settings]")
+
+    found_name = False
+    found_size = False
+    out: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("gtk-cursor-theme-name="):
+            out.append(f"gtk-cursor-theme-name={theme_name}")
+            found_name = True
+        elif stripped.startswith("gtk-cursor-theme-size="):
+            out.append(line)
+            found_size = True
+        else:
+            out.append(line)
+    if not found_name:
+        out.append(f"gtk-cursor-theme-name={theme_name}")
+    if not found_size:
+        out.append(f"gtk-cursor-theme-size={size}")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def _ensure_symlink(link_path: Path, target: str | Path) -> None:
+    link_path.parent.mkdir(parents=True, exist_ok=True)
+    if link_path.is_symlink() or link_path.exists():
+        if link_path.is_symlink() and os.readlink(link_path) == str(target):
+            return
+        if link_path.is_dir() and not link_path.is_symlink():
+            shutil.rmtree(link_path)
+        else:
+            link_path.unlink()
+    os.symlink(str(target), link_path)
+
+
+def _install_slot_xcursor(cursors_dir: Path, slot_name: str, xcursor_bytes: bytes) -> None:
+    spec = CURSOR_SLOTS[slot_name]
+    cursors_dir.mkdir(parents=True, exist_ok=True)
+    primary_path = cursors_dir / spec.primary
+    tmp = primary_path.with_name(primary_path.name + ".tmp")
+    tmp.write_bytes(xcursor_bytes)
+    tmp.replace(primary_path)
+    for alias in spec.aliases:
+        alias_path = cursors_dir / alias
+        if alias_path.is_symlink() or alias_path.exists():
+            alias_path.unlink()
+        os.symlink(spec.primary, alias_path)
+
+
+def _load_state(state_file: Path) -> dict:
+    if state_file.is_file():
+        try:
+            doc = json.loads(state_file.read_text(encoding="utf-8"))
+            if isinstance(doc, dict):
+                return doc
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {
+        "format": "voltrix-cursor-v1",
+        "theme_name": THEME_NAME,
+        "active_theme_source": None,
+        "size": DEFAULT_CURSOR_SIZE,
+        "slots": {},
+    }
+
+
+def _save_state(state_file: Path, state: dict) -> None:
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = state_file.with_name(state_file.name + ".tmp")
+    tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(state_file)
+
+
+def _discover_lock_socket() -> Path | None:
+    """Return the active Voltrix compositor control socket, auto-discovering if VOLTRIX_LOCK_SOCKET is unset."""
+    env_sock = os.environ.get("VOLTRIX_LOCK_SOCKET")
+    if env_sock:
+        candidate = Path(env_sock)
+        if candidate.is_socket():
+            return candidate
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    rt = Path(runtime_dir)
+    if not rt.is_dir():
+        return None
+    matches: list[tuple[float, Path]] = []
+    for sock in rt.glob("voltrix-lock-*.sock"):
+        if not sock.is_socket():
+            continue
+        pid_part = sock.stem.removeprefix("voltrix-lock-")
+        if pid_part.isdigit() and not Path(f"/proc/{pid_part}").exists():
+            continue
+        try:
+            matches.append((sock.stat().st_mtime, sock))
+        except OSError:
+            continue
+    if not matches:
+        return None
+    matches.sort(reverse=True)
+    return matches[0][1]
+
+
+def _notify_desktop(theme_name: str, *, size: int = DEFAULT_CURSOR_SIZE, notify_live: bool = True) -> bool:
+    """Notify GTK/X11/Wayland session env and Voltrix compositor (reload-cursor)."""
+    if not notify_live:
+        return False
+    gsettings = shutil.which("gsettings")
+    if gsettings:
+        for key, value in (("cursor-theme", theme_name), ("cursor-size", str(size))):
+            try:
+                subprocess.run(
+                    [gsettings, "set", "org.gnome.desktop.interface", key, value],
+                    check=False,
+                    capture_output=True,
+                    timeout=2,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+
+    systemctl = shutil.which("systemctl")
+    if systemctl:
+        try:
+            subprocess.run(
+                [systemctl, "--user", "set-environment", f"XCURSOR_THEME={theme_name}", f"XCURSOR_SIZE={size}"],
+                check=False,
+                capture_output=True,
+                timeout=2,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    dbus_update = shutil.which("dbus-update-activation-environment")
+    if dbus_update:
+        try:
+            env = dict(os.environ)
+            env["XCURSOR_THEME"] = theme_name
+            env["XCURSOR_SIZE"] = str(size)
+            subprocess.run(
+                [dbus_update, "--systemd", "XCURSOR_THEME", "XCURSOR_SIZE"],
+                env=env,
+                check=False,
+                capture_output=True,
+                timeout=2,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    xrdb = shutil.which("xrdb")
+    if xrdb and os.environ.get("DISPLAY"):
+        try:
+            subprocess.run(
+                [xrdb, "-merge"],
+                input=f"Xcursor.theme: {theme_name}\nXcursor.size: {size}\n",
+                text=True,
+                check=False,
+                capture_output=True,
+                timeout=2,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    endpoint = _discover_lock_socket()
+    if endpoint is None:
+        return False
+    try:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(2)
+            client.connect(str(endpoint))
+            client.sendall(b"reload-cursor")
+            return client.recv(1) == b"1"
+    except OSError:
+        return False
+
+
+def _activate_theme(p: dict[str, Path], size: int, *, notify_live: bool = True) -> bool:
+    fallbacks = _detect_fallback_themes()
+    _write_theme_index(p["theme_dir"], fallbacks)
+    _ensure_symlink(p["legacy_theme_link"], p["theme_dir"])
+    _write_default_index(p["default_data_index"], THEME_NAME)
+    _write_default_index(p["default_legacy_index"], THEME_NAME)
+    _update_gtk_ini(p["gtk3_ini"], THEME_NAME, size=size)
+    _update_gtk_ini(p["gtk4_ini"], THEME_NAME, size=size)
+    return _notify_desktop(THEME_NAME, size=size, notify_live=notify_live)
+
+
+def set_cursor_slot(
+    slot_name: str,
+    file_path: Path,
+    *,
+    home: Path | None = None,
+    config_home: Path | None = None,
+    notify_live: bool = True,
+) -> tuple[dict, bool]:
+    """Set a single cursor slot from .cur, .ani, .png, .jpg/.jpeg, .gif, or .xcur."""
+    if slot_name not in CURSOR_SLOTS:
+        raise ValueError(f"Unknown cursor slot {slot_name!r}. Valid slots: {', '.join(SLOT_ORDER)}")
+    src = file_path.expanduser().resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Cursor file not found: {src}")
+
+    frames = decode_cursor_file(src, slot_name)
+    p = _paths(home=home, config_home=config_home)
+    state = _load_state(p["state_file"])
+    target_size = int(state.get("size", DEFAULT_CURSOR_SIZE))
+    sizes = tuple(sorted(set(GENERATED_SIZES) | {target_size}))
+    xcursor_bytes = encode_xcursor(frames, sizes=sizes)
+
+    _install_slot_xcursor(p["cursors_dir"], slot_name, xcursor_bytes)
+
+    state["theme_name"] = THEME_NAME
+    state["size"] = target_size
+    state["updated_at"] = round(time.time(), 3)
+    state.setdefault("slots", {})[slot_name] = {
+        "source": str(src),
+        "format": src.suffix.lower(),
+        "frames": len(frames),
+        "hotspot": [frames[0].xhot, frames[0].yhot],
+        "size": [frames[0].width, frames[0].height],
+    }
+    _save_state(p["state_file"], state)
+    reloaded = _activate_theme(p, target_size, notify_live=notify_live)
+    return state["slots"][slot_name], reloaded
+
+
+def set_cursor_theme(
+    xcurs_path: Path,
+    *,
+    home: Path | None = None,
+    config_home: Path | None = None,
+    notify_live: bool = True,
+) -> tuple[dict, list[str], bool]:
+    """Apply a full Xoeris .xcurs cursor style archive."""
+    src = xcurs_path.expanduser().resolve()
+    metadata, slots = read_xcurs(src)
+
+    # Decode and encode every slot BEFORE modifying the live theme directory (atomic all-or-nothing validation).
+    compiled: dict[str, tuple[bytes, dict]] = {}
+    p = _paths(home=home, config_home=config_home)
+    prev_state = _load_state(p["state_file"])
+    target_size = int(prev_state.get("size", DEFAULT_CURSOR_SIZE))
+    sizes = tuple(sorted(set(GENERATED_SIZES) | {target_size}))
+
+    for slot_name in SLOT_ORDER:
+        if slot_name not in slots:
+            continue
+        ext, raw = slots[slot_name]
+        frames = decode_cursor_file(Path(f"{slot_name}{ext}"), slot_name, data=raw)
+        xcursor_bytes = encode_xcursor(frames, sizes=sizes)
+        compiled[slot_name] = (
+            xcursor_bytes,
+            {
+                "source": f"{src}!/{slot_name}{ext}",
+                "format": ext,
+                "frames": len(frames),
+                "hotspot": [frames[0].xhot, frames[0].yhot],
+                "size": [frames[0].width, frames[0].height],
+            },
+        )
+
+    if p["cursors_dir"].exists():
+        shutil.rmtree(p["cursors_dir"])
+    p["cursors_dir"].mkdir(parents=True, exist_ok=True)
+
+    slot_states: dict[str, dict] = {}
+    applied: list[str] = []
+    for slot_name, (xcursor_bytes, meta_entry) in compiled.items():
+        _install_slot_xcursor(p["cursors_dir"], slot_name, xcursor_bytes)
+        slot_states[slot_name] = meta_entry
+        applied.append(slot_name)
+
+    state = {
+        "format": "voltrix-cursor-v1",
+        "theme_name": THEME_NAME,
+        "active_theme_source": str(src),
+        "active_theme_label": metadata.get("name") or src.stem,
+        "size": target_size,
+        "updated_at": round(time.time(), 3),
+        "slots": slot_states,
+    }
+    _save_state(p["state_file"], state)
+    reloaded = _activate_theme(p, target_size, notify_live=notify_live)
+    return metadata, applied, reloaded
+
+
+def parse_cursor_size(raw: str) -> int:
+    """Parse a cursor scale factor (<= 8.0, e.g. '1.5' -> 36px) or pixel size (> 8, e.g. '36')."""
+    val = float(raw.strip())
+    if not (0.25 <= val <= 256.0):
+        raise ValueError(f"Cursor size {raw!r} out of range (use scale 0.25-8.0 or pixels 12-256).")
+    px = round(DEFAULT_CURSOR_SIZE * val) if val <= 8.0 else round(val)
+    return max(12, min(256, int(px)))
+
+
+def set_cursor_size(
+    raw_size: str,
+    *,
+    home: Path | None = None,
+    config_home: Path | None = None,
+    notify_live: bool = True,
+) -> tuple[int, bool]:
+    """Set the cursor size (scale factor like '1.5' or pixel size like '36') and apply it live."""
+    target_size = parse_cursor_size(raw_size)
+    p = _paths(home=home, config_home=config_home)
+    state = _load_state(p["state_file"])
+    state["format"] = state.get("format", "voltrix-cursor-v1")
+    state["size"] = target_size
+    state["updated_at"] = round(time.time(), 3)
+
+    src_theme = state.get("active_theme_source")
+    if src_theme and Path(src_theme).is_file():
+        _save_state(p["state_file"], state)
+        _, _, reloaded = set_cursor_theme(Path(src_theme), home=home, config_home=config_home, notify_live=notify_live)
+        return target_size, reloaded
+
+    _save_state(p["state_file"], state)
+    active_theme = state.get("theme_name")
+    if active_theme == THEME_NAME:
+        reloaded = _activate_theme(p, target_size, notify_live=notify_live)
+    else:
+        fallbacks = _detect_fallback_themes()
+        default_theme = fallbacks[0] if fallbacks else "Adwaita"
+        _update_gtk_ini(p["gtk3_ini"], default_theme, size=target_size)
+        _update_gtk_ini(p["gtk4_ini"], default_theme, size=target_size)
+        reloaded = _notify_desktop(default_theme, size=target_size, notify_live=notify_live)
+    return target_size, reloaded
+
+
+def reset_cursor(
+    *,
+    home: Path | None = None,
+    config_home: Path | None = None,
+    notify_live: bool = True,
+) -> tuple[str, bool]:
+    """Reset Voltrix back to the system default cursor theme."""
+    p = _paths(home=home, config_home=config_home)
+    fallbacks = _detect_fallback_themes()
+    default_theme = fallbacks[0] if fallbacks else "Adwaita"
+
+    if p["cursors_dir"].exists():
+        shutil.rmtree(p["cursors_dir"])
+    if p["theme_dir"].exists():
+        shutil.rmtree(p["theme_dir"])
+    if p["legacy_theme_link"].is_symlink() or p["legacy_theme_link"].exists():
+        if p["legacy_theme_link"].is_dir() and not p["legacy_theme_link"].is_symlink():
+            shutil.rmtree(p["legacy_theme_link"])
+        else:
+            p["legacy_theme_link"].unlink()
+    if p["state_file"].is_file():
+        p["state_file"].unlink()
+
+    _write_default_index(p["default_data_index"], default_theme)
+    _write_default_index(p["default_legacy_index"], default_theme)
+    _update_gtk_ini(p["gtk3_ini"], default_theme, size=DEFAULT_CURSOR_SIZE)
+    _update_gtk_ini(p["gtk4_ini"], default_theme, size=DEFAULT_CURSOR_SIZE)
+    reloaded = _notify_desktop(default_theme, notify_live=notify_live)
+    return default_theme, reloaded
+
+
+# ---------------------------------------------------------------------------
+# CLI Entrypoint
+# ---------------------------------------------------------------------------
+
+USAGE = """Usage:
+  vlt set cursor <name> "/path/to/cursor_file"
+  vlt set cursor theme "/path/to/cursor.xcurs"
+  vlt set cursor size <scale_or_px>          # e.g. 1.5 (36px) or 48
+  vlt set cursor status|reset
+  vlt convert zip-to-xcurs "/path/to/zip" "/path/to/xcurs"
+
+Cursor <name> values:
+  normal_select, help_select, working_in_background, busy, precision_select,
+  text_select, handwriting, unavailable, vertical_resize, horizontal_resize,
+  diagonal_resize_1, diagonal_resize_2, move, alternate_select, link_select
+
+Supported cursor file formats:
+  .cur, .ani, .png, .jpg, .gif, .xcur (Xoeris Custom Cursor Extension)
+"""
+
+
+def main(argv: list[str], *, home: Path | None = None, config_home: Path | None = None, notify_live: bool = True) -> int:
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(USAGE.rstrip())
+        return 0
+
+    if argv[0] == "convert":
+        if len(argv) != 4 or argv[1] != "zip-to-xcurs":
+            print('Usage: vlt convert zip-to-xcurs "/path/to/zip" "/path/to/xcurs"', file=sys.stderr)
+            return 2
+        try:
+            out_path, slot_map, skipped = convert_zip_to_xcurs(Path(argv[2]), Path(argv[3]))
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            print(f"voltrix: {exc}", file=sys.stderr)
+            return 1
+        print(f"Converted cursor archive to {out_path} ({len(slot_map)}/{len(SLOT_ORDER)} slots):")
+        for slot, member in slot_map.items():
+            print(f"  {slot}: {member}")
+        if skipped:
+            print(f"Skipped {len(skipped)} unrecognized file(s): {', '.join(skipped[:8])}")
+        return 0
+
+    if argv[0] == "status" and len(argv) == 1:
+        p = _paths(home=home, config_home=config_home)
+        if not p["state_file"].is_file():
+            print("Cursor theme: system default (no custom Voltrix cursors active).")
+            return 0
+        state = _load_state(p["state_file"])
+        src = state.get("active_theme_source")
+        print(f"Cursor theme: {state.get('theme_name', THEME_NAME)}" + (f" ({src})" if src else ""))
+        slots = state.get("slots", {})
+        for slot in SLOT_ORDER:
+            if slot in slots:
+                info = slots[slot]
+                anim = f", {info['frames']} frames" if info.get("frames", 1) > 1 else ""
+                print(f"  {slot}: {info.get('source', '')} ({info.get('format', '')}{anim})")
+        return 0
+
+    if argv[0] == "reset" and len(argv) == 1:
+        theme, reloaded = reset_cursor(home=home, config_home=config_home, notify_live=notify_live)
+        note = " (applied live)" if reloaded else ""
+        print(f"Cursor theme reset to {theme}{note}.")
+        return 0
+
+    if argv[0] == "size":
+        if len(argv) != 2:
+            print('Usage: vlt set cursor size "1.5"', file=sys.stderr)
+            return 2
+        try:
+            px, reloaded = set_cursor_size(argv[1], home=home, config_home=config_home, notify_live=notify_live)
+        except ValueError as exc:
+            print(f"voltrix: {exc}", file=sys.stderr)
+            return 2
+        note = " (applied live)" if reloaded else ""
+        print(f"Cursor size set to {px}px{note}.")
+        return 0
+
+    if argv[0] == "theme":
+        if len(argv) != 2:
+            print('Usage: vlt set cursor theme "/path/to/cursor.xcurs"', file=sys.stderr)
+            return 2
+        try:
+            metadata, applied, reloaded = set_cursor_theme(
+                Path(argv[1]), home=home, config_home=config_home, notify_live=notify_live
+            )
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            print(f"voltrix: {exc}", file=sys.stderr)
+            return 1
+        label = metadata.get("name") or Path(argv[1]).stem
+        note = " (applied live)" if reloaded else ""
+        print(f"Applied cursor theme '{label}' ({len(applied)}/{len(SLOT_ORDER)} slots){note}: {', '.join(applied)}")
+        return 0
+
+    if len(argv) == 2 and argv[0] in CURSOR_SLOTS:
+        slot = argv[0]
+        try:
+            info, reloaded = set_cursor_slot(
+                slot, Path(argv[1]), home=home, config_home=config_home, notify_live=notify_live
+            )
+        except (OSError, ValueError) as exc:
+            print(f"voltrix: {exc}", file=sys.stderr)
+            return 1
+        frames_note = f", {info['frames']} frames" if info["frames"] > 1 else ""
+        hot = info["hotspot"]
+        live_note = " (applied live)" if reloaded else ""
+        print(f"Cursor '{slot}' set to {info['source']} ({info['format']}{frames_note}, hotspot {hot[0]},{hot[1]}){live_note}.")
+        return 0
+
+    print(USAGE.rstrip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
