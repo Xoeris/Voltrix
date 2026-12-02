@@ -4538,6 +4538,22 @@ public partial class MainWindow : Window
             if (right <= 0 || bottom <= 0 || right - left < 2 || bottom - top < 2) continue;
             var isChamfered = panel.Chamfered && !GlassPanel.RoundedTheme;
             var radius = isChamfered ? 0 : (GlassPanel.RoundedTheme ? (panel.Name == "SidebarShell" ? 0 : 18) : panel.CornerRadius.TopLeft);
+            var blurTop = top;
+            var blurHeight = bottom - top;
+            if (GlassPanel.RoundedTheme && radius > 0)
+            {
+                if (panel.ChamferBottomCorners)
+                {
+                    // Upper popups (Dynamic Island, Notiland): square top corners (0,0), rounded bottom corners (18,18).
+                    blurTop -= radius;
+                    blurHeight += radius;
+                }
+                else if (panel.ChamferTopCorners || panel.Name is "DockPanel" or "MiniDock" or "FavDock" or "FavDockPanel" or "FavDockShell")
+                {
+                    // Lower popups (Dock, MiniDock, FavDock): rounded top corners (18,18), square bottom corners (0,0).
+                    blurHeight += radius;
+                }
+            }
             // Chamfered panels cut 48 units (at most half the shorter side) off two corners, like GlassPanel draws them:
             // top corners for the Dock, bottom corners for the notification panel, otherwise top-left and bottom-right.
             double cutTopLeft = 0, cutTopRight = 0, cutBottomRight = 0, cutBottomLeft = 0;
@@ -4548,7 +4564,7 @@ public partial class MainWindow : Window
                 else if (panel.ChamferBottomCorners) cutBottomLeft = cutBottomRight = cut;
                 else cutTopLeft = cutBottomRight = cut;
             }
-            lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {bottom - top:0.#} {radius:0.#} {cutTopLeft:0.#} {cutTopRight:0.#} {cutBottomRight:0.#} {cutBottomLeft:0.#}\n"));
+            lines.Append(FormattableString.Invariant($"{left:0.#} {blurTop:0.#} {right - left:0.#} {blurHeight:0.#} {radius:0.#} {cutTopLeft:0.#} {cutTopRight:0.#} {cutBottomRight:0.#} {cutBottomLeft:0.#}\n"));
             if (panel.Name == "SidebarShell" && GlassPanel.RoundedTheme)
             {
                 const int cornerR = 18;
