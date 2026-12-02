@@ -4,6 +4,18 @@ Voltrix is an experimental Wayland desktop session built around a custom Smithay
 
 > Voltrix is under active development. Hardware support, optional integrations, and some desktop behaviors may vary by Linux distribution and device. Back up important data before using it as your primary session.
 
+## Preview
+
+![Voltrix Desktop Preview](screenshots/Screenshot01.png)
+
+| | |
+| --- | --- |
+| ![Voltrix Preview 2](screenshots/Screenshot02.png) | ![Voltrix Preview 3](screenshots/Screenshot03.png) |
+| ![Voltrix Preview 4](screenshots/Screenshot04.png) | ![Voltrix Preview 5](screenshots/Screenshot05.png) |
+| ![Voltrix Preview 6](screenshots/Screenshot06.png) | ![Voltrix Preview 7](screenshots/Screenshot07.png) |
+| ![Voltrix Preview 8](screenshots/Screenshot08.png) | ![Voltrix Preview 9](screenshots/Screenshot09.png) |
+| ![Voltrix Preview 10](screenshots/Screenshot10.png) | |
+
 ## Features
 
 - A Wayland compositor with nested preview and direct login-session modes.
