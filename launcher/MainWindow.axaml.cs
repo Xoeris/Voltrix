@@ -3510,14 +3510,13 @@ public partial class MainWindow : Window
                     label = label.Length == 0 ? "Application" : char.ToUpperInvariant(label[0]) + label[1..];
                 }
                 var icon = DesktopIconResolver.LoadForAppId(window.AppId);
-                var cmd = "";
-                string[] cmdArgs = [];
+                var exec = "";
                 if (window.AppId.StartsWith("steam_app_", StringComparison.OrdinalIgnoreCase))
                 {
                     var steamId = window.AppId["steam_app_".Length..].Trim();
-                    if (!string.IsNullOrEmpty(steamId)) { cmd = "steam"; cmdArgs = [$"steam://rungameid/{steamId}"]; }
+                    if (!string.IsNullOrEmpty(steamId)) exec = $"steam steam://rungameid/{steamId}";
                 }
-                app = new DesktopApp(window.AppId, "", label, cmd, cmdArgs, "Application", "Open application", "✦", icon)
+                app = new DesktopApp(window.AppId, "", label, exec, [], "Application", "Open application", "✦", icon)
                 {
                     IsPinned = _pinnedAppIds.Contains(window.AppId, StringComparer.OrdinalIgnoreCase)
                 };
@@ -3599,7 +3598,7 @@ public partial class MainWindow : Window
         }
         label = string.IsNullOrWhiteSpace(label) ? $"Steam Game {steamId}" : label.Trim();
         var icon = DesktopIconResolver.LoadForAppId(id);
-        var app = new DesktopApp(id, "", label, "steam", [$"steam://rungameid/{steamId}"], "Game", "Launch Steam game", "✦", icon)
+        var app = new DesktopApp(id, "", label, $"steam steam://rungameid/{steamId}", [], "Game", "Launch Steam game", "✦", icon)
         {
             IsPinned = true
         };
@@ -8042,78 +8041,29 @@ public partial class MainWindow : Window
         }
     }
 
-    private CancellationTokenSource? _hardwareExpandCts;
-
     private void SetHardwareMoreExpanded(bool expanded)
     {
-        var changed = _hardwareMoreExpanded != expanded;
         _hardwareMoreExpanded = expanded;
         HardwareSystemVolumeColumn.IsVisible = expanded;
-        HardwarePopup.Width = expanded ? 151 : 78;
-        if (changed && HardwarePopup.IsVisible)
-            PlayHardwareBounceSqueeze(expanded);
+        var targetWidth = expanded ? 151.0 : 78.0;
+        var targetHeight = double.IsNaN(HardwarePopup.Height) ? HardwarePopup.Bounds.Height : HardwarePopup.Height;
+        if (HardwarePopup.IsVisible && targetHeight > 0)
+        {
+            MorphAnimator.MorphSize(HardwarePopup, targetWidth, targetHeight, onComplete: () =>
+            {
+                _overlayRegionSignature = "";
+                PublishOverlayRegions();
+                if (GlassPanel.RealtimeMode) PublishBlurRegions();
+            });
+        }
+        else
+        {
+            HardwarePopup.Width = targetWidth;
+        }
         if (expanded) _ = SyncHardwareSystemVolumeAsync();
         _overlayRegionSignature = "";
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode) PublishBlurRegions();
-    }
-
-    private async void PlayHardwareBounceSqueeze(bool expanding)
-    {
-        _hardwareExpandCts?.Cancel();
-        var cts = new CancellationTokenSource();
-        _hardwareExpandCts = cts;
-        var token = cts.Token;
-
-        HardwarePopup.RenderTransformOrigin = new RelativePoint(1.0, 0.5, RelativeUnit.Relative);
-        var group = HardwarePopup.RenderTransform as TransformGroup;
-        ScaleTransform? scale = group?.Children.OfType<ScaleTransform>().FirstOrDefault();
-        if (scale is null)
-        {
-            scale = new ScaleTransform(1, 1);
-            if (group is not null)
-                group.Children.Add(scale);
-            else
-            {
-                var next = new TransformGroup();
-                if (HardwarePopup.RenderTransform is Transform existing)
-                    next.Children.Add(existing);
-                next.Children.Add(scale);
-                HardwarePopup.RenderTransform = next;
-            }
-        }
-
-        // Bounce-squeeze keyframes: (progress, scaleX, scaleY)
-        (double T, double Sx, double Sy)[] keys = expanding
-            ? [(0.0, 0.82, 1.08), (0.45, 1.07, 0.94), (0.75, 0.98, 1.02), (1.0, 1.0, 1.0)]
-            : [(0.0, 1.12, 0.94), (0.45, 0.93, 1.05), (0.75, 1.02, 0.99), (1.0, 1.0, 1.0)];
-
-        var sw = Stopwatch.StartNew();
-        const double durationMs = 260.0;
-        while (!token.IsCancellationRequested)
-        {
-            var t = Math.Clamp(sw.Elapsed.TotalMilliseconds / durationMs, 0.0, 1.0);
-            int i = 0;
-            while (i + 1 < keys.Length - 1 && t > keys[i + 1].T) i++;
-            var k0 = keys[i];
-            var k1 = keys[i + 1];
-            var local = k1.T > k0.T ? (t - k0.T) / (k1.T - k0.T) : 1.0;
-            // Smoothstep easing between keyframes
-            local = local * local * (3.0 - 2.0 * local);
-            scale.ScaleX = k0.Sx + (k1.Sx - k0.Sx) * local;
-            scale.ScaleY = k0.Sy + (k1.Sy - k0.Sy) * local;
-            if (GlassPanel.RealtimeMode) PublishBlurRegions();
-            if (t >= 1.0) break;
-            try { await Task.Delay(12, token); }
-            catch (TaskCanceledException) { return; }
-        }
-        if (!token.IsCancellationRequested)
-        {
-            scale.ScaleX = 1.0;
-            scale.ScaleY = 1.0;
-            PublishOverlayRegions();
-            if (GlassPanel.RealtimeMode) PublishBlurRegions();
-        }
     }
 
     private async void HardwareMoreButton_Click(object? sender, RoutedEventArgs e)

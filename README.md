@@ -14,7 +14,7 @@ Voltrix is an experimental Wayland desktop session built around a custom Smithay
 | ![Voltrix Preview 4](screenshots/Screenshot04.png) | ![Voltrix Preview 5](screenshots/Screenshot05.png) |
 | ![Voltrix Preview 6](screenshots/Screenshot06.png) | ![Voltrix Preview 7](screenshots/Screenshot07.png) |
 | ![Voltrix Preview 8](screenshots/Screenshot08.png) | ![Voltrix Preview 9](screenshots/Screenshot09.png) |
-| ![Voltrix Preview 10](screenshots/Screenshot10.png) | |
+| ![Voltrix Preview 10](screenshots/Screenshot10.png) | ![Voltrix Preview 11](screenshots/Screenshot11.png) |
 
 ## Features
 
