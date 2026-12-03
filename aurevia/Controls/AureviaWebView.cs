@@ -556,6 +556,8 @@ public sealed class AureviaWebView : UserControl, IDisposable
         protected override CefResourceRequestHandler GetResourceRequestHandler(CefBrowser browser, CefFrame frame, CefRequest request,
             bool isNavigation, bool isDownload, string requestInitiator, ref bool disableDefaultHandling)
         {
+            if (Services.MediaTranscodeRequestHandler.ShouldTranscode(request, isDownload))
+                return Services.MediaTranscodeRequestHandler.Instance;
             bool shouldBlockAds = Services.Store.Data.AdBlock || Services.Downloads.HasActiveDownloads;
             if (!shouldBlockAds || request.ResourceType == CefResourceType.MainFrame || isDownload)
                 return null!;
