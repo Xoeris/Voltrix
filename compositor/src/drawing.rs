@@ -196,7 +196,11 @@ where
             // Always render `Default` for a named shape.
             CursorImageStatus::Named(_) => {
                 if let Some(buffer) = self.buffer.as_ref() {
-                    let sz = cached_cursor_logical_size();
+                    // XCURSOR_SIZE / cursor-state.json size is in physical pixels (e.g. 48px at 1.5x = 32 logical px).
+                    // Convert to logical pixels so Named cursors match client cursor surfaces 1:1 at every display scale.
+                    let phys_sz = cached_cursor_logical_size() as f64;
+                    let lw = (phys_sz / scale.x).round().max(12.0) as i32;
+                    let lh = (phys_sz / scale.y).round().max(12.0) as i32;
                     vec![
                         PointerRenderElement::<R>::from(
                             MemoryRenderBufferRenderElement::from_buffer(
@@ -205,7 +209,7 @@ where
                                 buffer,
                                 None,
                                 None,
-                                Some(smithay::utils::Size::<i32, Logical>::from((sz, sz))),
+                                Some(smithay::utils::Size::<i32, Logical>::from((lw, lh))),
                                 Kind::Cursor,
                             )
                             .expect("Lost system pointer buffer"),
@@ -216,20 +220,12 @@ where
                 }
             }
             CursorImageStatus::Surface(surface) => {
-                let target_sz = cached_cursor_logical_size() as f64;
-                let bbox_w = smithay::desktop::utils::bbox_from_surface_tree(surface, (0, 0)).size.w;
-                let effective_scale = if bbox_w > 0 && (bbox_w as f64 - target_sz).abs() > 1.0 {
-                    let ratio = (target_sz / bbox_w as f64).clamp(0.5, 3.0);
-                    Scale::from((scale.x * ratio, scale.y * ratio))
-                } else {
-                    scale
-                };
                 let elements: Vec<PointerRenderElement<R>> =
                     smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
                         renderer,
                         surface,
                         location,
-                        effective_scale,
+                        scale,
                         alpha,
                         Kind::Cursor,
                     );
