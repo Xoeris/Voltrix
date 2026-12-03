@@ -126,19 +126,37 @@ public sealed class AureviaWebView : UserControl, IDisposable
     private volatile string? _loading;
     public Uri? Source => Uri.TryCreate(_loading ?? _cef.Address ?? _address, UriKind.Absolute, out var u) ? u : null;
 
-    public AureviaWebView()
+    private static void ForceOverlayPopups(object? obj, int depth, HashSet<object>? visited = null)
     {
-        _cef = new AvaloniaCefBrowser();
-        // Force CefGlue's internal OSR popup (HTML <select> dropdowns) to render inside the
-        // main window's OverlayLayer instead of spawning a separate X11 window that renders black.
-        for (var t = _cef.GetType(); t is not null; t = t.BaseType)
+        if (obj is null || depth <= 0) return;
+        visited ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
+        if (!visited.Add(obj)) return;
+        if (obj is Avalonia.Controls.Primitives.Popup popup)
+        {
+            popup.ShouldUseOverlayLayer = true;
+            return;
+        }
+        var type = obj.GetType();
+        if (type.IsPrimitive || type == typeof(string) || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true) return;
+        for (var t = type; t is not null && t != typeof(object); t = t.BaseType)
         {
             foreach (var f in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
             {
-                if (f.GetValue(_cef) is Avalonia.Controls.Primitives.Popup popup)
-                    popup.ShouldUseOverlayLayer = true;
+                if (f.FieldType.IsValueType || f.FieldType == typeof(string)) continue;
+                object? val;
+                try { val = f.GetValue(obj); } catch { continue; }
+                if (val is null) continue;
+                if (val is Avalonia.Controls.Primitives.Popup p) p.ShouldUseOverlayLayer = true;
+                else if (val.GetType().FullName?.Contains("CefGlue", StringComparison.Ordinal) == true)
+                    ForceOverlayPopups(val, depth - 1, visited);
             }
         }
+    }
+
+    public AureviaWebView()
+    {
+        _cef = new AvaloniaCefBrowser();
+        ForceOverlayPopups(_cef, 3);
         // Off-screen Chromium draws 30 fps unless told otherwise, which makes scrolling choppy.
         // shortcut: fixed ceiling for the fastest panel in use; read the screen's refresh rate if others need less.
         _cef.Settings.WindowlessFrameRate = 165;
@@ -154,6 +172,7 @@ public sealed class AureviaWebView : UserControl, IDisposable
 
         _cef.BrowserInitialized += () =>
         {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => ForceOverlayPopups(_cef, 3));
             string? pending;
             lock (_navLock)
             {
