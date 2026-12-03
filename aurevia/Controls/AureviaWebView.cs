@@ -129,6 +129,16 @@ public sealed class AureviaWebView : UserControl, IDisposable
     public AureviaWebView()
     {
         _cef = new AvaloniaCefBrowser();
+        // Force CefGlue's internal OSR popup (HTML <select> dropdowns) to render inside the
+        // main window's OverlayLayer instead of spawning a separate X11 window that renders black.
+        for (var t = _cef.GetType(); t is not null; t = t.BaseType)
+        {
+            foreach (var f in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+            {
+                if (f.GetValue(_cef) is Avalonia.Controls.Primitives.Popup popup)
+                    popup.ShouldUseOverlayLayer = true;
+            }
+        }
         // Off-screen Chromium draws 30 fps unless told otherwise, which makes scrolling choppy.
         // shortcut: fixed ceiling for the fastest panel in use; read the screen's refresh rate if others need less.
         _cef.Settings.WindowlessFrameRate = 165;
