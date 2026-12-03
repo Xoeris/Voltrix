@@ -49,6 +49,9 @@ use smithay::output::Output;
 use tracing::{debug, error, info, warn};
 
 use crate::state::Backend;
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use std::cell::RefCell;
+use std::sync::OnceLock;
 #[cfg(feature = "udev")]
 use smithay::{
     backend::{
@@ -64,6 +67,27 @@ use smithay::{
         pointer_constraints::{PointerConstraint, with_pointer_constraint},
     },
 };
+
+const WHEEL_TICK_MS: u64 = 8;          // emission interval (~125 Hz)
+const WHEEL_EASE_SECS: f64 = 0.06;     // smaller = snappier, larger = floatier
+const WHEEL_MAX_PENDING: f64 = 600.0;  // axis units (15 per notch)
+
+#[derive(Default)]
+struct WheelGlide {
+    rem: [f64; 2], // pending axis units: [horizontal, vertical]
+    dir: [Option<smithay::backend::input::AxisRelativeDirection>; 2],
+    active: bool,
+    last: Option<Instant>,
+}
+
+thread_local! {
+    static WHEEL_GLIDE: RefCell<WheelGlide> = RefCell::new(WheelGlide::default());
+}
+
+fn smooth_wheel_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var("VOLTRIX_SMOOTH_SCROLL").map(|v| v != "0").unwrap_or(true))
+}
 
 impl<BackendData: Backend> AnvilState<BackendData> {
     fn hovered_or_active_app_window(&self) -> Option<crate::shell::WindowElement> {
@@ -1495,7 +1519,115 @@ impl<BackendData: Backend> AnvilState<BackendData> {
         under
     }
 
+    /// Smooth mouse-wheel scrolling for every client. Wheel notches are accumulated and re-emitted as small
+    /// continuous axis events on a short timer (exponential ease-out), so apps glide instead of jumping.
+    /// Returns true when the event was consumed. Disable with VOLTRIX_SMOOTH_SCROLL=0.
+    fn try_smooth_wheel<B: InputBackend>(&mut self, evt: &B::PointerAxisEvent) -> bool {
+        if evt.source() != AxisSource::Wheel || !smooth_wheel_enabled() {
+            return false;
+        }
+        // Ctrl/Alt/Super + wheel are zoom/shortcut gestures that need real notches: leave them untouched.
+        if self.seat.get_keyboard().is_some_and(|k| {
+            let m = k.modifier_state();
+            m.ctrl || m.alt || m.logo
+        }) {
+            return false;
+        }
+        let amount = |axis: Axis| {
+            evt.amount(axis)
+                .unwrap_or_else(|| evt.amount_v120(axis).unwrap_or(0.0) * 15.0 / 120.0)
+        };
+        let (h, v) = (amount(Axis::Horizontal), amount(Axis::Vertical));
+        if h == 0.0 && v == 0.0 {
+            return false;
+        }
+        let start = WHEEL_GLIDE.with(|g| {
+            let mut g = g.borrow_mut();
+            for (i, (value, axis)) in [(h, Axis::Horizontal), (v, Axis::Vertical)].into_iter().enumerate() {
+                if value == 0.0 {
+                    continue;
+                }
+                // Reversing direction drops what is left of the old glide so the page reacts at once.
+                if g.rem[i] != 0.0 && value.signum() != g.rem[i].signum() {
+                    g.rem[i] = 0.0;
+                }
+                g.rem[i] = (g.rem[i] + value).clamp(-WHEEL_MAX_PENDING, WHEEL_MAX_PENDING);
+                g.dir[i] = Some(evt.relative_direction(axis));
+            }
+            if g.active {
+                false
+            } else {
+                g.active = true;
+                g.last = None;
+                true
+            }
+        });
+        if start {
+            // First slice goes out immediately (no added latency); the timer carries the rest.
+            if self.wheel_glide_tick() {
+                let tick = Duration::from_millis(WHEEL_TICK_MS);
+                let _ = self.handle.insert_source(Timer::from_duration(tick), move |_, _, state| {
+                    if state.wheel_glide_tick() {
+                        TimeoutAction::ToDuration(tick)
+                    } else {
+                        TimeoutAction::Drop
+                    }
+                });
+            }
+        }
+        true
+    }
+
+    /// Emits one eased slice of the pending wheel distance. Returns true while more remains.
+    fn wheel_glide_tick(&mut self) -> bool {
+        let now = Instant::now();
+        let (d, dirs, more) = WHEEL_GLIDE.with(|g| {
+            let mut g = g.borrow_mut();
+            let dt = g
+                .last
+                .map(|l| now.duration_since(l).as_secs_f64())
+                .unwrap_or(WHEEL_TICK_MS as f64 / 1000.0)
+                .clamp(0.001, 0.05);
+            g.last = Some(now);
+            let k = 1.0 - (-dt / WHEEL_EASE_SECS).exp();
+            let mut out = [0.0f64; 2];
+            for i in 0..2 {
+                let r = g.rem[i];
+                // A sliver left over is sent whole so the glide ends exactly.
+                let step = if r.abs() < 0.3 { r } else { r * k };
+                g.rem[i] -= step;
+                out[i] = step;
+            }
+            let more = g.rem.iter().any(|r| r.abs() > 0.001);
+            if !more {
+                g.rem = [0.0; 2];
+                g.active = false;
+                g.last = None;
+            }
+            (out, g.dir, more)
+        });
+        if d[0] != 0.0 || d[1] != 0.0 {
+            let mut frame = AxisFrame::new(InputTime::now()).source(AxisSource::Continuous);
+            for (i, axis) in [Axis::Horizontal, Axis::Vertical].into_iter().enumerate() {
+                if d[i] == 0.0 {
+                    continue;
+                }
+                if let Some(dir) = dirs[i] {
+                    frame = frame.relative_direction(axis, dir);
+                }
+                frame = frame.value(axis, d[i]);
+            }
+            let pointer = self.pointer.clone();
+            pointer.axis(self, frame);
+            pointer.frame(self);
+        }
+        more
+    }
+
     fn on_pointer_axis<B: InputBackend>(&mut self, evt: B::PointerAxisEvent) {
+        if self.try_smooth_wheel::<B>(&evt) {
+            return;
+        }
         let horizontal_amount = evt
             .amount(input::Axis::Horizontal)
             .unwrap_or_else(|| evt.amount_v120(input::Axis::Horizontal).unwrap_or(0.0) * 15.0 / 120.);
