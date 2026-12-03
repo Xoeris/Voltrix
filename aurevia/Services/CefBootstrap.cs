@@ -79,6 +79,7 @@ public static class CefBootstrap
         new("enable-unsafe-swiftshader", ""),
         new("use-gl", "angle"),
         new("use-angle", "swiftshader-webgl"),
+        new("enable-smooth-scrolling", ""),
     ];
 
     /// <summary>The desktop's colour-scheme preference from the settings portal (1 = prefer dark, 2 = prefer light), falling back to GTK settings.</summary>
