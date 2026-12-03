@@ -26,5 +26,9 @@ internal static class Program
         return 0;
     }
 
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().With(new Avalonia.Media.FontManagerOptions { DefaultFamilyName = "Mont" }).LogToTrace();
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+        .UsePlatformDetect()
+        .With(new X11PlatformOptions { OverlayPopups = true })
+        .With(new Avalonia.Media.FontManagerOptions { DefaultFamilyName = "Mont" })
+        .LogToTrace();
 }
