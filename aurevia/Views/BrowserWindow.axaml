@@ -67,7 +67,7 @@
           <Button x:Name="BackBtn" Grid.Column="0" Classes="titleToggle" ToolTip.Tip="Back (Alt+Left)"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_arrow_left.svg" Width="16" Height="16"/></Button>
           <Button x:Name="ForwardBtn" Grid.Column="1" Classes="titleToggle" ToolTip.Tip="Forward (Alt+Right)"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_arrow_right.svg" Width="16" Height="16"/></Button>
           <Button x:Name="ReloadBtn" Grid.Column="2" Classes="titleToggle" ToolTip.Tip="Reload (F5)"><local:SvgIcon x:Name="ReloadIcon" Source="avares://Aurevia/Assets/icons/xoeris_refresh.svg" Width="16" Height="16"/></Button>
-          <Button x:Name="HomeBtn" Grid.Column="3" Classes="titleToggle" ToolTip.Tip="Toggle Dark Mode on website pages"><local:SvgIcon Source="avares://Aurevia/Assets/icons/xoeris_dark_mode.svg" Width="15" Height="15"/></Button>
+          <Button x:Name="HomeBtn" Grid.Column="3" Classes="titleToggle" ToolTip.Tip="Toggle Dark Mode on website pages"><local:SvgIcon x:Name="PageDarkModeIcon" Source="avares://Aurevia/Assets/icons/xoeris_dark_mode.svg" Width="15" Height="15"/></Button>
 
           <Border x:Name="AddressField" Grid.Column="4" Classes="field" Height="30" Margin="8,0">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">

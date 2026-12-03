@@ -93,6 +93,9 @@ public partial class BrowserWindow : Window
         {
             AureviaWebView.PageForceDark = !AureviaWebView.PageForceDark;
             HomeBtn.Classes.Set("active", AureviaWebView.PageForceDark);
+            PageDarkModeIcon.Source = AureviaWebView.PageForceDark
+                ? "avares://Aurevia/Assets/icons/xoeris_light_mode.svg"
+                : "avares://Aurevia/Assets/icons/xoeris_dark_mode.svg";
             foreach (var tab in _tabs)
                 tab.Web?.SetPageForceDark(AureviaWebView.PageForceDark);
         };
