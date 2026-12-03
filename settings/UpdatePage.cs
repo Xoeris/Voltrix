@@ -1078,6 +1078,9 @@ internal sealed class UpdatePage : SettingsPage
                     int pacIdx = Array.IndexOf(arguments, "pacman");
                     var sudoPrefix = arguments.Take(pacIdx).ToList();
                     var pacCmd = string.Join(" ", arguments.Skip(pacIdx).Select(ShellQuote));
+                    // Clear stale /var/lib/pacman/db.lck if no pacman process is currently running.
+                    if (Process.GetProcessesByName("pacman").Length == 0)
+                        pacCmd = "rm -f /var/lib/pacman/db.lck && " + pacCmd;
                     sudoPrefix.Add("script");
                     sudoPrefix.Add("-qefc");
                     sudoPrefix.Add(pacCmd);
