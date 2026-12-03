@@ -226,14 +226,14 @@ internal sealed class UpdatePage : SettingsPage
 
         var summaryCard = Ui.Card("System Updates", summaryGrid, _status);
 
-        // Installed sources card — each source has its own XIME/VoltrixProgressBar
+        // Package sources card — installed sources first, followed by all other supported sources
         var installedRows = new List<Control>();
-        var notInstalledNames = new List<string>();
+        var notInstalledSources = new List<UpdateSource>();
         foreach (var src in _sources)
         {
             if (!Shell.Exists(src.Binary))
             {
-                notInstalledNames.Add(src.Label);
+                notInstalledSources.Add(src);
                 continue;
             }
             var badge = Ui.Label("Not checked", 12, Ui.Muted, FontWeight.Medium);
@@ -268,11 +268,18 @@ internal sealed class UpdatePage : SettingsPage
             installedRows.Add(block);
         }
 
-        if (notInstalledNames.Count > 0)
+        foreach (var src in notInstalledSources)
         {
-            installedRows.Add(Ui.Label(
-                "Also supported when installed: " + string.Join(", ", notInstalledNames),
-                11.5, Ui.Muted));
+            var badge = Ui.Label("Not installed", 12, Ui.Muted, FontWeight.Medium);
+            badge.VerticalAlignment = VerticalAlignment.Center;
+            var btn = Ui.Action("Update", () => Task.CompletedTask);
+            btn.IsEnabled = false;
+            var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            trailing.Children.Add(badge);
+            trailing.Children.Add(btn);
+            var row = Ui.Row(src.Label, src.Description, trailing);
+            row.Opacity = 0.65;
+            installedRows.Add(row);
         }
 
         // Quick-add custom GitHub repository or vendor website URL for Smart-Auto release tracking
