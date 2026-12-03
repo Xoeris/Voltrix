@@ -454,8 +454,11 @@ public sealed class AureviaWebView : UserControl, IDisposable
         _cef.InvalidateVisual();
     }
 
+    private CefBrowser? _lastBrowser;
+
     private void ApplyPreferredColorScheme(CefBrowser browser)
     {
+        _lastBrowser = browser;
         try
         {
             var host = browser.GetHost();
@@ -479,6 +482,25 @@ public sealed class AureviaWebView : UserControl, IDisposable
             var bgParams = CefDictionaryValue.Create();
             bgParams.SetDictionary("color", bgColor);
             host.ExecuteDevToolsMethod(0, "Emulation.setDefaultBackgroundColorOverride", bgParams);
+
+            var autoDark = CefDictionaryValue.Create();
+            autoDark.SetBool("enabled", PageForceDark);
+            host.ExecuteDevToolsMethod(0, "Emulation.setAutoDarkModeOverride", autoDark);
+        }
+        catch { }
+    }
+
+    public static bool PageForceDark { get; set; }
+
+    public void SetPageForceDark(bool enabled)
+    {
+        try
+        {
+            var host = _lastBrowser?.GetHost();
+            if (host is null) return;
+            var autoDark = CefDictionaryValue.Create();
+            autoDark.SetBool("enabled", enabled);
+            host.ExecuteDevToolsMethod(0, "Emulation.setAutoDarkModeOverride", autoDark);
         }
         catch { }
     }

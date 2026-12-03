@@ -89,7 +89,13 @@ public partial class BrowserWindow : Window
         BackBtn.Click += (_, _) => GoBackTab(_active);
         ForwardBtn.Click += (_, _) => GoForwardTab(_active);
         ReloadBtn.Click += (_, _) => Reload();
-        HomeBtn.Click += (_, _) => ShowSpeedDial();
+        HomeBtn.Click += (_, _) =>
+        {
+            AureviaWebView.PageForceDark = !AureviaWebView.PageForceDark;
+            HomeBtn.Classes.Set("active", AureviaWebView.PageForceDark);
+            foreach (var tab in _tabs)
+                tab.Web?.SetPageForceDark(AureviaWebView.PageForceDark);
+        };
         BookmarkBtn.Click += (_, _) => ToggleBookmark();
         AdBlockBtn.Click += (_, _) => { Store.Data.AdBlock = !Store.Data.AdBlock; Store.Save(); UpdateChrome(); Status(Store.Data.AdBlock ? "Ad blocker on" : "Ad blocker off"); };
         AiBtn.Click += (_, _) => OpenPanel("ai");
