@@ -87,7 +87,7 @@ thread_local! {
 
 fn smooth_wheel_enabled() -> bool {
     static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var("VOLTRIX_SMOOTH_SCROLL").map(|v| v != "0").unwrap_or(true))
+    *ENABLED.get_or_init(|| std::env::var("VOLTRIX_SMOOTH_SCROLL").map(|v| v == "1").unwrap_or(false))
 }
 
 impl<BackendData: Backend> AnvilState<BackendData> {
