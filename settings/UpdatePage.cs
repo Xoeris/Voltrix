@@ -1066,34 +1066,16 @@ internal sealed class UpdatePage : SettingsPage
             // Wrap pacman/yay/paru/flatpak in a pseudo-TTY via `script` so they emit live download progress & speed (MiB/s, KiB/s, %).
             if (Shell.Exists("script"))
             {
-                if (executable == "sudo" && arguments.Contains("pacman") && stdinText is not null)
+                if (executable == "sudo" && arguments.Contains("pacman"))
                 {
-                    // Authenticate sudo timestamp first, then run pacman inside a PTY via sudo -n.
-                    var auth = new ProcessStartInfo("sudo")
-                    {
-                        UseShellExecute = false,
-                        RedirectStandardInput = true,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        CreateNoWindow = true,
-                    };
-                    auth.ArgumentList.Add("-S");
-                    auth.ArgumentList.Add("-v");
-                    using var authProc = Process.Start(auth);
-                    if (authProc is not null)
-                    {
-                        await authProc.StandardInput.WriteAsync(stdinText);
-                        authProc.StandardInput.Close();
-                        await authProc.WaitForExitAsync(_updateCts?.Token ?? CancellationToken.None);
-                        if (authProc.ExitCode == 0)
-                        {
-                            var cmdArgs = arguments.Where(a => a != "-S").ToList();
-                            var cmdStr = "sudo -n " + string.Join(" ", cmdArgs.Select(ShellQuote));
-                            executable = "script";
-                            arguments = ["-qefc", cmdStr, "/dev/null"];
-                            stdinText = null;
-                        }
-                    }
+                    int pacIdx = Array.IndexOf(arguments, "pacman");
+                    var sudoPrefix = arguments.Take(pacIdx).ToList();
+                    var pacCmd = string.Join(" ", arguments.Skip(pacIdx).Select(ShellQuote));
+                    sudoPrefix.Add("script");
+                    sudoPrefix.Add("-qefc");
+                    sudoPrefix.Add(pacCmd);
+                    sudoPrefix.Add("/dev/null");
+                    arguments = sudoPrefix.ToArray();
                 }
                 else if (stdinText is null && executable is "pacman" or "yay" or "paru" or "flatpak")
                 {
