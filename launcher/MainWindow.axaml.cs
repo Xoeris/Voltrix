@@ -696,9 +696,11 @@ public partial class MainWindow : Window
         MonitorsButton.Classes.Set("selected", kind == "monitors");
         AudioButton.Classes.Set("selected", kind == "audio");
         HardwareButton.Classes.Set("selected", kind == "hardware");
-        QuickPanelTitle.Text = kind switch { "wifi" => "Wireless", "bluetooth" => "Bluetooth", "monitors" => "Project", "audio" => "Audio", "hardware" => "Fans & cooling", _ => "Battery" };
+        SettingsButton.Classes.Set("selected", kind == "settings");
+        PowerButton.Classes.Set("selected", kind == "power");
+        QuickPanelTitle.Text = kind switch { "wifi" => "Wireless", "bluetooth" => "Bluetooth", "monitors" => "Project", "audio" => "Audio", "hardware" => "Fans & cooling", "settings" => "Quick Settings", "power" => "Power", _ => "Battery" };
         QuickPanelToggle.IsVisible = kind is "wifi" or "bluetooth";
-        QuickPanelFooter.IsVisible = kind != "audio";
+        QuickPanelFooter.IsVisible = kind is not ("audio" or "power");
         QuickPanelToggle.IsChecked = null;
         var (footerIcon, footerText) = kind switch
         {
@@ -706,7 +708,8 @@ public partial class MainWindow : Window
             "bluetooth" => ("Assets/icons/xoeris_search.svg", "Rescan devices"),
             "monitors" => ("Assets/icons/xoeris_refresh.svg", "Refresh displays"),
             "hardware" => ("Assets/icons/xoeris_refresh.svg", "Refresh hardware"),
-            "audio" => ("", ""),
+            "settings" => ("Assets/icons/xoeris_settings.svg", "Open Voltrix Settings"),
+            "audio" or "power" => ("", ""),
             _ => ("Assets/icons/xoeris_settings.svg", "Power settings")
         };
         if (string.IsNullOrEmpty(footerText))
@@ -743,12 +746,12 @@ public partial class MainWindow : Window
         QuickPanelScrollViewer.Offset = new Vector(0, 0);
         // Keep the flyout aligned to the rail with the shared panel gutter.
         SystemQuickPanel.Margin = new Thickness(76, 16, 0, 0);
-        SystemQuickPanel.VerticalAlignment = kind is "hardware" or "audio"
+        SystemQuickPanel.VerticalAlignment = kind is "hardware" or "audio" or "settings" or "power"
             ? Avalonia.Layout.VerticalAlignment.Bottom
             : Avalonia.Layout.VerticalAlignment.Top;
         SystemQuickPanel.Margin = kind == "hardware"
             ? new Thickness(76 + hardwarePanelWidth + 16, 0, 0, 16)
-            : kind == "audio"
+            : kind is "audio" or "settings" or "power"
                 ? new Thickness(76, 0, 0, 16)
             : new Thickness(76, 16, 0, 0);
         var quickAnchor = GetQuickPanelAnchor(kind);
@@ -788,6 +791,8 @@ public partial class MainWindow : Window
         "monitors" => MonitorsButton,
         "audio" => AudioButton,
         "hardware" => HardwareButton,
+        "settings" => SettingsButton,
+        "power" => PowerButton,
         _ => NetworkButton
     };
 
@@ -842,6 +847,40 @@ public partial class MainWindow : Window
         var generation = ++_quickPanelRefreshGeneration;
         bool IsCurrent() => generation == _quickPanelRefreshGeneration && _quickPanelKind == kind;
 
+        if (kind == "power")
+        {
+            QuickPanelState.Text = "System Power";
+            QuickPanelSummary.Text = "Choose an action";
+            QuickPanelItems.Children.Clear();
+            var shutdownBtn = new Button
+            {
+                Content = "Shutdown",
+                Classes = { "quick-panel-item" },
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Padding = new Thickness(14, 12),
+                Margin = new Thickness(0, 4),
+            };
+            shutdownBtn.Click += (_, _) => _ = RunCommandAsync("systemctl", "poweroff");
+            var restartBtn = new Button
+            {
+                Content = "Restart",
+                Classes = { "quick-panel-item" },
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Padding = new Thickness(14, 12),
+                Margin = new Thickness(0, 4),
+            };
+            restartBtn.Click += (_, _) => _ = RunCommandAsync("systemctl", "reboot");
+            QuickPanelItems.Children.Add(shutdownBtn);
+            QuickPanelItems.Children.Add(restartBtn);
+            return;
+        }
+        if (kind == "settings")
+        {
+            RenderQuickSettingsPanel();
+            return;
+        }
         if (kind == "wifi")
         {
             var radio = (await RunCommandAsync("nmcli", "radio", "wifi")).Trim();
@@ -2783,6 +2822,12 @@ public partial class MainWindow : Window
     private async void QuickPanelFooter_Click(object? sender, RoutedEventArgs e)
     {
         var kind = _quickPanelKind;
+        if (kind == "settings")
+        {
+            CloseQuickPanel();
+            SettingsButton_Click(sender, e);
+            return;
+        }
         if (kind == "wifi")
         {
             QuickPanelState.Text = "Scanning…";

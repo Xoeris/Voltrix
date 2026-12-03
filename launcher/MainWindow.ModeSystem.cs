@@ -415,13 +415,14 @@ public partial class MainWindow
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
                 Margin = new Thickness(76, 0, 0, 0),
-                Padding = new Thickness(16),
-                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(24),
+                CornerRadius = new CornerRadius(18),
+                GoldGradientBorder = true,
                 Background = new SolidColorBrush(Color.Parse("#3319181F")),
                 BackdropTintOpacity = 120,
                 Wallpaper = _backdropBitmap ?? _wallpaperBitmap,
                 BorderBrush = new SolidColorBrush(Color.Parse("#886B6577")),
-                BorderThickness = new Thickness(1.5),
+                BorderThickness = new Thickness(2),
                 ZIndex = 1000020,
                 IsVisible = false,
             };
@@ -471,14 +472,15 @@ public partial class MainWindow
         Avalonia.Controls.DockPanel.SetDock(closeBtn, Dock.Right);
         closeBtn.Click += (_, _) => HideModeConfigPanel();
         header.Children.Add(closeBtn);
-        header.Children.Add(new TextBlock
+        var titleText = new TextBlock
         {
             Text = $"Configure {currentMode.Label}",
-            FontSize = 14,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = Brushes.White,
+            FontSize = 20,
+            FontWeight = FontWeight.Bold,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-        });
+        };
+        titleText.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("AccentAFF"));
+        header.Children.Add(titleText);
         rootStack.Children.Add(header);
 
         // Rename
@@ -699,5 +701,105 @@ public partial class MainWindow
                 GetOrLoadCachedWallpaper(target);
         }
         catch { }
+    }
+
+    private static string QuickSettingsUsagePath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "voltrix", "quick-settings-usage.json");
+
+    private static Dictionary<string, int> LoadQuickSettingsUsage()
+    {
+        try
+        {
+            if (File.Exists(QuickSettingsUsagePath))
+                return JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(QuickSettingsUsagePath))
+                       ?? new Dictionary<string, int>();
+        }
+        catch { }
+        return new Dictionary<string, int>();
+    }
+
+    private static void RecordQuickSettingUse(string key)
+    {
+        try
+        {
+            var map = LoadQuickSettingsUsage();
+            map[key] = map.TryGetValue(key, out var c) ? c + 1 : 1;
+            Directory.CreateDirectory(Path.GetDirectoryName(QuickSettingsUsagePath)!);
+            File.WriteAllText(QuickSettingsUsagePath, JsonSerializer.Serialize(map));
+        }
+        catch { }
+    }
+
+    private void RenderQuickSettingsPanel()
+    {
+        QuickPanelState.Text = "Most-used adjustments";
+        QuickPanelSummary.Text = "Sorted by your usage";
+        QuickPanelItems.Children.Clear();
+
+        var appThemePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "voltrix", "app-theme.json");
+        bool isLight = false;
+        try
+        {
+            if (File.Exists(appThemePath))
+                isLight = File.ReadAllText(appThemePath).Contains("\"light\"", StringComparison.OrdinalIgnoreCase);
+        }
+        catch { }
+
+        bool isRounded = GlassPanel.RoundedTheme;
+        var usage = LoadQuickSettingsUsage();
+
+        var items = new (string Key, string Label, Action Run)[]
+        {
+            ("app_theme", isLight ? "App Theme: Light  →  Switch to Dark" : "App Theme: Dark  →  Switch to Light", () =>
+            {
+                RecordQuickSettingUse("app_theme");
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(appThemePath)!);
+                    File.WriteAllText(appThemePath, isLight ? "{\"theme\":\"dark\"}\n" : "{\"theme\":\"light\"}\n");
+                }
+                catch { }
+                RenderQuickSettingsPanel();
+            }),
+            ("window_style", isRounded ? "Window Style: Rounded  →  Switch to Sharp" : "Window Style: Sharp  →  Switch to Rounded", () =>
+            {
+                RecordQuickSettingUse("window_style");
+                var themePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "voltrix", "theme.json");
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(themePath)!);
+                    File.WriteAllText(themePath, isRounded ? "{\"theme\":\"sharp\"}\n" : "{\"theme\":\"rounded\"}\n");
+                }
+                catch { }
+                _ = RunCommandAsync("vlt", "reload");
+                RenderQuickSettingsPanel();
+            }),
+            ("reload_shell", "Reload Voltrix Shell (vlt reload)", () =>
+            {
+                RecordQuickSettingUse("reload_shell");
+                _ = RunCommandAsync("vlt", "reload");
+            }),
+            ("lock_screen", "Lock Screen", () =>
+            {
+                RecordQuickSettingUse("lock_screen");
+                _ = RunCommandAsync("vlt", "lock");
+            }),
+        };
+
+        foreach (var item in items.OrderByDescending(i => usage.TryGetValue(i.Key, out var n) ? n : 0))
+        {
+            var btn = new Button
+            {
+                Content = item.Label,
+                Classes = { "quick-panel-item" },
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Padding = new Thickness(14, 12),
+                Margin = new Thickness(0, 4),
+            };
+            var action = item.Run;
+            btn.Click += (_, _) => action();
+            QuickPanelItems.Children.Add(btn);
+        }
     }
 }

@@ -45,6 +45,7 @@ public static class CefBootstrap
         {
             new KeyValuePair<string, string>("enable-media-stream", "1"),
             new KeyValuePair<string, string>("autoplay-policy", "no-user-gesture-required"),
+            new KeyValuePair<string, string>("enable-smooth-scrolling", "1"),
             new KeyValuePair<string, string>("disable-blink-features", "AutomationControlled"),
         };
         if (OperatingSystem.IsLinux()) flags.AddRange(GpuFlags);

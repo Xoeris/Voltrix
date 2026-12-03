@@ -95,10 +95,10 @@
           <Button Name="AudioButton" Classes="sidebar-nav-button" ToolTip.Tip="Audio" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="audio">
             <local:SvgIcon Name="AudioIcon" Source="Assets/quick-settings/xoeris_audio.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
           </Button>
-          <Button Name="SettingsButton" Classes="sidebar-nav-button" ToolTip.Tip="Voltrix Settings" Click="SettingsButton_Click">
+          <Button Name="SettingsButton" Classes="sidebar-nav-button" ToolTip.Tip="Voltrix Settings" Click="SettingsButton_Click" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="settings">
             <local:SvgIcon Source="Assets/quick-settings/xoeris_settings.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.24" StretchMode="RawViewBox" />
           </Button>
-          <Button Name="PowerButton" Classes="sidebar-nav-button" Margin="12,0,12,8" ToolTip.Tip="Power" Click="PowerButton_Click">
+          <Button Name="PowerButton" Classes="sidebar-nav-button" Margin="12,0,12,8" ToolTip.Tip="Power" Click="PowerButton_Click" PointerEntered="SystemPanelButton_PointerEntered" PointerExited="QuickPanel_PointerExited" Tag="power">
             <local:SvgIcon Source="Assets/quick-settings/xoeris_power.svg" Width="26" Height="26" Foreground="{DynamicResource AccentAFF}" StrokeThicknessOverride="1.8" StretchMode="RawViewBox" />
           </Button>
         </StackPanel>
