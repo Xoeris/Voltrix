@@ -68,12 +68,17 @@ public static class CefBootstrap
 
     // CEF OSR on Linux renders via software/shared OnPaint bitmaps; forcing ANGLE gl-egl + zero-copy
     // fails EGL config selection on NVIDIA/XWayland ("No suitable EGL configs found") and causes blank
-    // pages on cross-origin/Login redirects. Disable GPU compositing so every OSR frame paints reliably.
+    // pages on cross-origin/Login redirects. Keep GPU compositing disabled for reliable OSR frames,
+    // and enable SwiftShader WebGL so WebGL 1.0 / 2.0 contexts initialize cleanly.
     private static readonly KeyValuePair<string, string>[] GpuFlags =
     [
         new("ozone-platform", "x11"),
         new("disable-gpu-compositing", ""),
         new("ignore-gpu-blocklist", ""),
+        new("enable-webgl", ""),
+        new("enable-unsafe-swiftshader", ""),
+        new("use-gl", "angle"),
+        new("use-angle", "swiftshader-webgl"),
     ];
 
     /// <summary>The desktop's colour-scheme preference from the settings portal (1 = prefer dark, 2 = prefer light), falling back to GTK settings.</summary>
