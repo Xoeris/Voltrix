@@ -8,7 +8,11 @@ namespace Aurevia;
 
 public partial class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        Avalonia.Controls.Primitives.Popup.ShouldUseOverlayLayerProperty.OverrideDefaultValue<Avalonia.Controls.Primitives.Popup>(true);
+        AvaloniaXamlLoader.Load(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
