@@ -181,6 +181,7 @@ public static class AccentTheme
         _isLight = false;
         Apply(raise: false);
         ApplyThemeMode(raise: false);
+        SmoothScroll.Register();
 
         Debounce.Tick += (_, _) => { Debounce.Stop(); Reload(); };
         try
@@ -291,5 +292,104 @@ public static class AccentTheme
                     if (fluent.Palettes.TryGetValue(variant, out var palette)) palette.Accent = _accent;
         }
         if (raise) Changed?.Invoke();
+    }
+}
+
+/// <summary>
+/// Global smooth-scroll handler for all Avalonia ScrollViewers across Voltrix apps.
+/// Interpolates discrete mouse-wheel impulses with frame-synced exponential damping.
+/// </summary>
+internal static class SmoothScroll
+{
+    private static bool _registered;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScrollViewer, State> States = new();
+
+    private sealed class State
+    {
+        public double TargetX;
+        public double TargetY;
+        public bool Animating;
+        public long LastTicks;
+    }
+
+    public static void Register()
+    {
+        if (_registered) return;
+        _registered = true;
+        Avalonia.Input.InputElement.PointerWheelChangedEvent.AddClassHandler<ScrollViewer>(OnWheel, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    private static void OnWheel(ScrollViewer sv, Avalonia.Input.PointerWheelEventArgs e)
+    {
+        if (e.Handled || e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control)) return;
+        var extent = sv.Extent;
+        var viewport = sv.Viewport;
+        double maxX = Math.Max(0, extent.Width - viewport.Width);
+        double maxY = Math.Max(0, extent.Height - viewport.Height);
+        if (maxX <= 0.5 && maxY <= 0.5) return;
+
+        var st = States.GetOrCreateValue(sv);
+        var current = sv.Offset;
+        if (!st.Animating)
+        {
+            st.TargetX = current.X;
+            st.TargetY = current.Y;
+        }
+
+        const double step = 72.0;
+        double dx = e.Delta.X;
+        double dy = e.Delta.Y;
+        if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) && Math.Abs(dx) < 0.001)
+        {
+            dx = dy;
+            dy = 0;
+        }
+
+        double nextX = Math.Clamp(st.TargetX - dx * step, 0, maxX);
+        double nextY = Math.Clamp(st.TargetY - dy * step, 0, maxY);
+        if (Math.Abs(nextX - current.X) < 0.1 && Math.Abs(nextY - current.Y) < 0.1) return;
+
+        st.TargetX = nextX;
+        st.TargetY = nextY;
+        e.Handled = true;
+
+        if (!st.Animating)
+        {
+            st.Animating = true;
+            st.LastTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            ScheduleFrame(sv, st);
+        }
+    }
+
+    private static void ScheduleFrame(ScrollViewer sv, State st)
+    {
+        var top = TopLevel.GetTopLevel(sv);
+        if (top == null)
+        {
+            sv.Offset = new Vector(st.TargetX, st.TargetY);
+            st.Animating = false;
+            return;
+        }
+        top.RequestAnimationFrame(_ =>
+        {
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            double dt = Math.Clamp((now - st.LastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.001, 0.05);
+            st.LastTicks = now;
+
+            var cur = sv.Offset;
+            double k = 1.0 - Math.Exp(-14.0 * dt);
+            double nx = cur.X + (st.TargetX - cur.X) * k;
+            double ny = cur.Y + (st.TargetY - cur.Y) * k;
+
+            if (Math.Abs(st.TargetX - nx) < 0.5 && Math.Abs(st.TargetY - ny) < 0.5)
+            {
+                sv.Offset = new Vector(st.TargetX, st.TargetY);
+                st.Animating = false;
+                return;
+            }
+
+            sv.Offset = new Vector(nx, ny);
+            ScheduleFrame(sv, st);
+        });
     }
 }

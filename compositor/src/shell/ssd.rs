@@ -240,7 +240,30 @@ const BUTTON_COLORS: [[f32; 4]; 4] = [
 const CONTROL_SIZE: i32 = 22;
 const CONTROL_GAP: i32 = 6;
 const CONTROL_MARK_COLOR: [f32; 4] = [0.94, 0.94, 0.96, 1.0];
+const CONTROL_MARK_COLOR_LIGHT: [f32; 4] = [0.10, 0.11, 0.14, 1.0];
 pub const OUTLINE_WIDTH: i32 = 2;
+
+fn is_light_app_theme() -> bool {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static CACHE: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    let now = Instant::now();
+    if let Ok(mut guard) = CACHE.lock() {
+        if let Some((at, val)) = *guard {
+            if now.duration_since(at) < Duration::from_millis(150) {
+                return val;
+            }
+        }
+        let val = std::env::var_os("HOME")
+            .map(|h| std::path::PathBuf::from(h).join(".config/voltrix/app-theme.json"))
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|s| s.to_ascii_lowercase().contains("\"light\""))
+            .unwrap_or(false);
+        *guard = Some((now, val));
+        return val;
+    }
+    false
+}
 
 fn control_mark_segments(index: usize) -> &'static [(i32, i32, i32, i32)] {
     const CLOSE: [(i32, i32, i32, i32); 12] = [
@@ -443,11 +466,23 @@ impl HeaderBar {
         for (buffer, color) in self.controls.iter_mut().zip(BUTTON_COLORS) {
             buffer.update((CONTROL_SIZE, CONTROL_SIZE), color);
         }
+        let close_hovered = self.pointer_loc.is_some_and(|loc| {
+            loc.y >= 0.0
+                && loc.y < HEADER_BAR_HEIGHT as f64
+                && loc.x >= (self.width as i32 - CONTROL_BUTTON_WIDTH) as f64
+                && loc.x < self.width as f64
+        });
+        let light = is_light_app_theme();
         for (index, marks) in self.control_marks.iter_mut().enumerate() {
+            let mark_color = if light && !(index == 0 && close_hovered) {
+                CONTROL_MARK_COLOR_LIGHT
+            } else {
+                CONTROL_MARK_COLOR
+            };
             for (buffer, (_, _, mark_width, mark_height)) in
                 marks.iter_mut().zip(control_mark_segments(index))
             {
-                buffer.update((*mark_width, *mark_height), CONTROL_MARK_COLOR);
+                buffer.update((*mark_width, *mark_height), mark_color);
             }
         }
     }

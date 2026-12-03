@@ -448,28 +448,61 @@ public partial class MainWindow : Window
     {
         if (LoginCard.IsVisible) { PasswordInput.Focus(); return; }
         UsernameInput.Text = Environment.UserName;
-        var motion = new Avalonia.Media.TranslateTransform(0, 18);
-        LoginCard.RenderTransform = motion;
-        motion.Transitions = new Transitions
-        {
-            new DoubleTransition { Property = Avalonia.Media.TranslateTransform.YProperty, Duration = TimeSpan.FromMilliseconds(240), Easing = new CubicEaseOut() }
-        };
+        var scale = new Avalonia.Media.ScaleTransform(0.92, 0.92);
+        var translate = new Avalonia.Media.TranslateTransform(0, 20);
+        var group = new Avalonia.Media.TransformGroup();
+        group.Children.Add(scale);
+        group.Children.Add(translate);
+        LoginCard.RenderTransformOrigin = RelativePoint.Center;
+        LoginCard.RenderTransform = group;
         LoginCard.Transitions = null;
         LoginCard.Opacity = 0;
         LoginCard.IsVisible = true;
         PasswordInput.Focus();
         await Task.Delay(16);
+        var dur = TimeSpan.FromMilliseconds(260);
+        var ease = new CubicEaseOut();
+        scale.Transitions = new Transitions
+        {
+            new DoubleTransition { Property = Avalonia.Media.ScaleTransform.ScaleXProperty, Duration = dur, Easing = ease },
+            new DoubleTransition { Property = Avalonia.Media.ScaleTransform.ScaleYProperty, Duration = dur, Easing = ease }
+        };
+        translate.Transitions = new Transitions
+        {
+            new DoubleTransition { Property = Avalonia.Media.TranslateTransform.YProperty, Duration = dur, Easing = ease }
+        };
         LoginCard.Transitions = new Transitions
         {
-            new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(240), Easing = new CubicEaseOut() }
+            new DoubleTransition { Property = OpacityProperty, Duration = dur, Easing = ease }
         };
-        motion.Y = 0;
+        scale.ScaleX = 1.0;
+        scale.ScaleY = 1.0;
+        translate.Y = 0;
         LoginCard.Opacity = 1;
     }
 
-    private void OtherUser_Click(object? sender, RoutedEventArgs e)
+    private async void OtherUser_Click(object? sender, RoutedEventArgs e)
     {
-        LoginCard.IsVisible = false;
+        if (LoginCard.IsVisible)
+        {
+            var dur = TimeSpan.FromMilliseconds(200);
+            var ease = new CubicEaseOut();
+            LoginCard.Transitions = new Transitions
+            {
+                new DoubleTransition { Property = OpacityProperty, Duration = dur, Easing = ease }
+            };
+            if (LoginCard.RenderTransform is Avalonia.Media.TransformGroup grp)
+            {
+                foreach (var child in grp.Children)
+                {
+                    if (child is Avalonia.Media.ScaleTransform s) { s.ScaleX = 0.94; s.ScaleY = 0.94; }
+                    else if (child is Avalonia.Media.TranslateTransform t) { t.Y = 14; }
+                }
+            }
+            LoginCard.Opacity = 0;
+            await Task.Delay(210);
+            LoginCard.IsVisible = false;
+        }
         StatusLabel.Text = "Choose a user or enter an account name. Current session: " + Environment.UserName + ".";
         UserPreviewCards.Focus();
     }

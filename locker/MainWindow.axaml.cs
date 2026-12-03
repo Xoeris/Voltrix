@@ -415,21 +415,37 @@ public partial class MainWindow : Window
     private async void RevealPassword_Click(object? sender, RoutedEventArgs e)
     {
         if (PasswordCard.IsVisible) return;
-        var motionTransitions = _cardMotion.Transitions;
-        _cardMotion.Transitions = null;
+        var scale = new Avalonia.Media.ScaleTransform(0.92, 0.92);
+        var translate = new Avalonia.Media.TranslateTransform(0, 20);
+        var group = new Avalonia.Media.TransformGroup();
+        group.Children.Add(scale);
+        group.Children.Add(translate);
+        PasswordCard.RenderTransformOrigin = RelativePoint.Center;
+        PasswordCard.RenderTransform = group;
         PasswordCard.Transitions = null;
-        _cardMotion.Y = 18;
         PasswordCard.Opacity = 0;
         RevealPasswordButton.IsVisible = false;
         PasswordCard.IsVisible = true;
         PasswordInput.Focus();
         await Task.Delay(16);
-        _cardMotion.Transitions = motionTransitions;
+        var dur = TimeSpan.FromMilliseconds(260);
+        var ease = new CubicEaseOut();
+        scale.Transitions = new Transitions
+        {
+            new DoubleTransition { Property = Avalonia.Media.ScaleTransform.ScaleXProperty, Duration = dur, Easing = ease },
+            new DoubleTransition { Property = Avalonia.Media.ScaleTransform.ScaleYProperty, Duration = dur, Easing = ease }
+        };
+        translate.Transitions = new Transitions
+        {
+            new DoubleTransition { Property = Avalonia.Media.TranslateTransform.YProperty, Duration = dur, Easing = ease }
+        };
         PasswordCard.Transitions = new Transitions
         {
-            new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(200), Easing = new CubicEaseOut() }
+            new DoubleTransition { Property = OpacityProperty, Duration = dur, Easing = ease }
         };
-        _cardMotion.Y = 0;
+        scale.ScaleX = 1.0;
+        scale.ScaleY = 1.0;
+        translate.Y = 0;
         PasswordCard.Opacity = 1;
     }
 
