@@ -53,8 +53,11 @@ internal sealed class UpdatePage : SettingsPage
     private readonly List<UpdateSource> _sources;
     private readonly Dictionary<string, TextBlock> _sourceBadges = [];
     private readonly Dictionary<string, Button> _sourceButtons = [];
+    private readonly Dictionary<string, Button> _sourcePauseButtons = [];
+    private readonly Dictionary<string, Button> _sourceCancelButtons = [];
     private readonly Dictionary<string, VoltrixProgressBar> _sourceBars = [];
     private readonly Dictionary<string, TextBlock> _sourceStageText = [];
+    private string? _activeSourceId;
     private readonly List<PackageUpdate> _allUpdates = [];
     private readonly List<GitHubReleaseUpdater.PendingGitHubUpdate> _pendingGitHubUpdates = [];
     private readonly List<WebReleaseUpdater.PendingWebUpdate> _pendingWebUpdates = [];
@@ -211,18 +214,26 @@ internal sealed class UpdatePage : SettingsPage
             badge.VerticalAlignment = VerticalAlignment.Center;
             var btn = Ui.Action("Update", () => UpdateSingleAsync(src));
             btn.IsEnabled = false;
+            var pauseBtn = Ui.Action("Pause", () => { TogglePauseUpdate(); return Task.CompletedTask; });
+            pauseBtn.IsVisible = false;
+            var cancelBtn = Ui.Action("Cancel", () => { CancelActiveUpdate(); return Task.CompletedTask; });
+            cancelBtn.IsVisible = false;
             var bar = CreateProgressBar(barHeight: 6);
             var stage = Ui.Label("", 11.5, Ui.Muted);
             stage.IsVisible = false;
 
             _sourceBadges[src.Id] = badge;
             _sourceButtons[src.Id] = btn;
+            _sourcePauseButtons[src.Id] = pauseBtn;
+            _sourceCancelButtons[src.Id] = cancelBtn;
             _sourceBars[src.Id] = bar;
             _sourceStageText[src.Id] = stage;
 
-            var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+            var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
             trailing.Children.Add(badge);
             trailing.Children.Add(btn);
+            trailing.Children.Add(pauseBtn);
+            trailing.Children.Add(cancelBtn);
 
             var block = new StackPanel { Spacing = 6 };
             block.Children.Add(Ui.Row(src.Label, src.Description, trailing));
@@ -526,7 +537,10 @@ internal sealed class UpdatePage : SettingsPage
     {
         if (!_busy) return;
         _updatePaused = !_updatePaused;
-        _pauseButton.Content = _updatePaused ? "Resume" : "Pause";
+        var label = _updatePaused ? "Resume" : "Pause";
+        _pauseButton.Content = label;
+        if (_activeSourceId is { } activeId && _sourcePauseButtons.TryGetValue(activeId, out var srcPause))
+            srcPause.Content = label;
         _status.Text = _updatePaused ? "Update paused." : "Resuming update…";
         Process? proc;
         lock (_procLock) proc = _activeChildProcess;
@@ -569,6 +583,7 @@ internal sealed class UpdatePage : SettingsPage
             .Select(r => r.Update.Name)
             .ToList();
 
+        _activeSourceId = src.Id;
         _updatePaused = false;
         _updateCts?.Dispose();
         _updateCts = new CancellationTokenSource();
@@ -577,6 +592,13 @@ internal sealed class UpdatePage : SettingsPage
             _pauseButton.Content = "Pause";
             _pauseButton.IsVisible = true;
             _cancelButton.IsVisible = true;
+            if (_sourcePauseButtons.TryGetValue(src.Id, out var sp))
+            {
+                sp.Content = "Pause";
+                sp.IsVisible = true;
+            }
+            if (_sourceCancelButtons.TryGetValue(src.Id, out var sc))
+                sc.IsVisible = true;
         });
 
         SetSourceProgress(src.Id, currentPct, $"Starting {src.Label} update…");
@@ -653,10 +675,13 @@ internal sealed class UpdatePage : SettingsPage
         finally
         {
             _updatePaused = false;
+            _activeSourceId = null;
             Dispatcher.UIThread.Post(() =>
             {
                 _pauseButton.IsVisible = false;
                 _cancelButton.IsVisible = false;
+                if (_sourcePauseButtons.TryGetValue(src.Id, out var sp)) sp.IsVisible = false;
+                if (_sourceCancelButtons.TryGetValue(src.Id, out var sc)) sc.IsVisible = false;
             });
         }
 
@@ -1037,6 +1062,47 @@ internal sealed class UpdatePage : SettingsPage
     {
         try
         {
+            static string ShellQuote(string s) => "'" + s.Replace("'", "'\\''") + "'";
+            // Wrap pacman/yay/paru/flatpak in a pseudo-TTY via `script` so they emit live download progress & speed (MiB/s, KiB/s, %).
+            if (Shell.Exists("script"))
+            {
+                if (executable == "sudo" && arguments.Contains("pacman") && stdinText is not null)
+                {
+                    // Authenticate sudo timestamp first, then run pacman inside a PTY via sudo -n.
+                    var auth = new ProcessStartInfo("sudo")
+                    {
+                        UseShellExecute = false,
+                        RedirectStandardInput = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        CreateNoWindow = true,
+                    };
+                    auth.ArgumentList.Add("-S");
+                    auth.ArgumentList.Add("-v");
+                    using var authProc = Process.Start(auth);
+                    if (authProc is not null)
+                    {
+                        await authProc.StandardInput.WriteAsync(stdinText);
+                        authProc.StandardInput.Close();
+                        await authProc.WaitForExitAsync(_updateCts?.Token ?? CancellationToken.None);
+                        if (authProc.ExitCode == 0)
+                        {
+                            var cmdArgs = arguments.Where(a => a != "-S").ToList();
+                            var cmdStr = "sudo -n " + string.Join(" ", cmdArgs.Select(ShellQuote));
+                            executable = "script";
+                            arguments = ["-qefc", cmdStr, "/dev/null"];
+                            stdinText = null;
+                        }
+                    }
+                }
+                else if (stdinText is null && executable is "pacman" or "yay" or "paru" or "flatpak")
+                {
+                    var cmdStr = ShellQuote(executable) + " " + string.Join(" ", arguments.Select(ShellQuote));
+                    executable = "script";
+                    arguments = ["-qefc", cmdStr, "/dev/null"];
+                }
+            }
+
             var psi = new ProcessStartInfo(executable)
             {
                 UseShellExecute = false,
@@ -1063,8 +1129,34 @@ internal sealed class UpdatePage : SettingsPage
 
                 async Task Pump(StreamReader reader)
                 {
-                    while (await reader.ReadLineAsync() is { } line)
-                        onLine(line);
+                    var buf = new char[512];
+                    var sb = new System.Text.StringBuilder();
+                    int n;
+                    while ((n = await reader.ReadAsync(buf, 0, buf.Length)) > 0)
+                    {
+                        for (int i = 0; i < n; i++)
+                        {
+                            char c = buf[i];
+                            if (c == '\r' || c == '\n')
+                            {
+                                if (sb.Length > 0)
+                                {
+                                    var clean = Regex.Replace(sb.ToString(), @"\x1B\[[0-9;?]*[A-Za-z]", "").Trim();
+                                    if (clean.Length > 0) onLine(clean);
+                                    sb.Clear();
+                                }
+                            }
+                            else
+                            {
+                                sb.Append(c);
+                            }
+                        }
+                    }
+                    if (sb.Length > 0)
+                    {
+                        var clean = Regex.Replace(sb.ToString(), @"\x1B\[[0-9;?]*[A-Za-z]", "").Trim();
+                        if (clean.Length > 0) onLine(clean);
+                    }
                 }
                 var tOut = Pump(proc.StandardOutput);
                 var tErr = Pump(proc.StandardError);
