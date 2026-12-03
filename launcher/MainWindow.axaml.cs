@@ -4446,7 +4446,15 @@ public partial class MainWindow : Window
         {
             foreach (var panel in GetGlassPanels()) panel.RefreshBackdropPosition();
         }
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
         if (Environment.TickCount64 < _backdropActiveUntilMs)
         {
             _backdropFrameScheduled = true;
@@ -4523,7 +4531,15 @@ public partial class MainWindow : Window
                     panel.InvalidateArrange();
                     panel.InvalidateVisual();
                 }
-                if (GlassPanel.RealtimeMode) PublishBlurRegions();
+                if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
             }
         }
         catch (IOException) { return; }
@@ -4630,21 +4646,57 @@ public partial class MainWindow : Window
         WakeBackdropFrameLoop(500);
     }
 
+    private sealed record BlurWritePayload(string Text, string BelowText);
+    private long _lastBlurFrameTicks;
+    private string? _lastBelowBlurRegions;
+    private BlurWritePayload? _pendingBlurWrite;
+    private int _blurWriteRunning;
+
     private void WriteBlurRegions(string text, string belowText = "")
     {
         var directory = Environment.GetEnvironmentVariable("VOLTRIX_FRAME_ASSET_DIR");
         if (string.IsNullOrWhiteSpace(directory)) return;
-        try
+        var displayIdx = DisplayIndex;
+        System.Threading.Volatile.Write(ref _pendingBlurWrite, new BlurWritePayload(text, belowText));
+        if (System.Threading.Interlocked.CompareExchange(ref _blurWriteRunning, 1, 0) != 0) return;
+
+        _ = Task.Run(() =>
         {
-            var path = Path.Combine(directory, $"blur-regions-{DisplayIndex}.tsv");
-            File.WriteAllText(path + ".tmp", text);
-            File.Move(path + ".tmp", path, true);
-            var belowPath = Path.Combine(directory, $"blur-below-regions-{DisplayIndex}.tsv");
-            File.WriteAllText(belowPath + ".tmp", belowText);
-            File.Move(belowPath + ".tmp", belowPath, true);
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+            try
+            {
+                while (true)
+                {
+                    var item = System.Threading.Interlocked.Exchange(ref _pendingBlurWrite, null);
+                    if (item is null)
+                    {
+                        System.Threading.Volatile.Write(ref _blurWriteRunning, 0);
+                        if (System.Threading.Volatile.Read(ref _pendingBlurWrite) is not null
+                            && System.Threading.Interlocked.CompareExchange(ref _blurWriteRunning, 1, 0) == 0)
+                            continue;
+                        break;
+                    }
+                    try
+                    {
+                        var path = Path.Combine(directory, $"blur-regions-{displayIdx}.tsv");
+                        File.WriteAllText(path + ".tmp", item.Text);
+                        File.Move(path + ".tmp", path, true);
+                        if (item.BelowText != _lastBelowBlurRegions)
+                        {
+                            _lastBelowBlurRegions = item.BelowText;
+                            var belowPath = Path.Combine(directory, $"blur-below-regions-{displayIdx}.tsv");
+                            File.WriteAllText(belowPath + ".tmp", item.BelowText);
+                            File.Move(belowPath + ".tmp", belowPath, true);
+                        }
+                    }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+            catch
+            {
+                System.Threading.Volatile.Write(ref _blurWriteRunning, 0);
+            }
+        });
     }
 
     /// <summary>The compositor's blurred capture of the desktop, or null when it is not being written (realtime GPU blur, Wallpaper and Off modes),
@@ -5777,12 +5829,28 @@ public partial class MainWindow : Window
             {
                 _overlayRegionSignature = "";
                 PublishOverlayRegions();
-                if (GlassPanel.RealtimeMode) PublishBlurRegions();
+                if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
             });
         }
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private void OpenNotificationPanel_Click(object? sender, RoutedEventArgs e) => SetNotificationPanelVisible(true);
@@ -5941,7 +6009,15 @@ public partial class MainWindow : Window
         {
             _overlayRegionSignature = "";
             PublishOverlayRegions();
-            if (GlassPanel.RealtimeMode) PublishBlurRegions();
+            if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
         });
         if (!expanded) ShowIslandMediaView("main");
         var islandInset = Math.Clamp(Math.Min(targetIslandWidth * 0.1, DesktopRoot.Bounds.Width * 0.03), 16, 34);
@@ -5956,7 +6032,15 @@ public partial class MainWindow : Window
         DynamicIslandNotificationContent.IsVisible = _activeIslandNotification is not null;
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private async Task RefreshMediaStatusAsync()
@@ -6311,7 +6395,15 @@ public partial class MainWindow : Window
         }
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private void MiniDock_PointerEntered(object? sender, PointerEventArgs e) => _miniDockLeaveTimer.Stop();
@@ -6660,7 +6752,15 @@ public partial class MainWindow : Window
         _miniDockLeaveTimer.Stop();
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private void DockTaskItem_Click(object? sender, RoutedEventArgs e)
@@ -6803,7 +6903,15 @@ public partial class MainWindow : Window
         MorphAnimator.MorphCloseToEdge(NotificationCompact, MorphEdge.Top, hideOnComplete: false);
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private void Desktop_KeyDown(object? sender, KeyEventArgs e)
@@ -7061,7 +7169,15 @@ public partial class MainWindow : Window
         if (!changed) return;
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private readonly Dictionary<Control, long> _overlayLeaveSince = new();
@@ -7919,7 +8035,15 @@ public partial class MainWindow : Window
         }
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private async Task FinishRecentAppsCloseAsync(int generation)
@@ -8114,7 +8238,15 @@ public partial class MainWindow : Window
             {
                 _overlayRegionSignature = "";
                 PublishOverlayRegions();
-                if (GlassPanel.RealtimeMode) PublishBlurRegions();
+                if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
             });
         }
         else
@@ -8124,7 +8256,15 @@ public partial class MainWindow : Window
         if (expanded) _ = SyncHardwareSystemVolumeAsync();
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private async void HardwareMoreButton_Click(object? sender, RoutedEventArgs e)
@@ -8472,7 +8612,15 @@ public partial class MainWindow : Window
         ScreenshotSelectionDim.IsVisible = false;
         _overlayRegionSignature = "";
         PublishOverlayRegions();
-        if (GlassPanel.RealtimeMode) PublishBlurRegions();
+        if (GlassPanel.RealtimeMode)
+        {
+            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
+            {
+                _lastBlurFrameTicks = nowTicks;
+                PublishBlurRegions();
+            }
+        }
     }
 
     private void UpdateScreenshotSelection(Point end)
