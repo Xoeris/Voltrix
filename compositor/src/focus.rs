@@ -181,7 +181,6 @@ impl<BackendData: Backend> PointerTarget<AnvilState<BackendData>> for PointerFoc
         data: &mut AnvilState<BackendData>,
         event: &MotionEvent,
     ) {
-        self.update_hovered_window(data, true);
         self.inner_pointer_target().motion(seat, data, event)
     }
     fn relative_motion(
