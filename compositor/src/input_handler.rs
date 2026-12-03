@@ -1505,6 +1505,72 @@ impl<BackendData: Backend> AnvilState<BackendData> {
         let horizontal_amount_discrete = evt.amount_v120(input::Axis::Horizontal);
         let vertical_amount_discrete = evt.amount_v120(input::Axis::Vertical);
 
+        let ctrl_held = self.seat.get_keyboard().is_some_and(|kb| kb.modifier_state().ctrl);
+        if evt.source() == AxisSource::Wheel && !ctrl_held && (horizontal_amount != 0.0 || vertical_amount != 0.0) {
+            use std::sync::Mutex;
+            use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+            static SMOOTH: Mutex<(f64, f64, bool, Option<InputTime>)> = Mutex::new((0.0, 0.0, false, None));
+            let need_timer = if let Ok(mut st) = SMOOTH.lock() {
+                st.0 += horizontal_amount;
+                st.1 += vertical_amount;
+                st.3 = Some(evt.time());
+                if !st.2 {
+                    st.2 = true;
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+            if need_timer {
+                let _ = self.handle.insert_source(
+                    Timer::from_duration(std::time::Duration::from_millis(8)),
+                    |_, _, state| {
+                        let (dx, dy, done, time_opt) = if let Ok(mut st) = SMOOTH.lock() {
+                            let step_x = st.0 * 0.24;
+                            let step_y = st.1 * 0.24;
+                            st.0 -= step_x;
+                            st.1 -= step_y;
+                            let finished = st.0.abs() < 0.12 && st.1.abs() < 0.12;
+                            if finished {
+                                let fx = step_x + st.0;
+                                let fy = step_y + st.1;
+                                st.0 = 0.0;
+                                st.1 = 0.0;
+                                st.2 = false;
+                                (fx, fy, true, st.3)
+                            } else {
+                                (step_x, step_y, false, st.3)
+                            }
+                        } else {
+                            (0.0, 0.0, true, None)
+                        };
+                        if let Some(t) = time_opt {
+                            if dx.abs() > 0.001 || dy.abs() > 0.001 {
+                                let mut frame = AxisFrame::new(t).source(AxisSource::Continuous);
+                                if dx.abs() > 0.001 {
+                                    frame = frame.value(Axis::Horizontal, dx);
+                                }
+                                if dy.abs() > 0.001 {
+                                    frame = frame.value(Axis::Vertical, dy);
+                                }
+                                let pointer = state.pointer.clone();
+                                pointer.axis(state, frame);
+                                pointer.frame(state);
+                            }
+                        }
+                        if done {
+                            TimeoutAction::Drop
+                        } else {
+                            TimeoutAction::ToDuration(std::time::Duration::from_millis(8))
+                        }
+                    },
+                );
+            }
+            return;
+        }
+
         {
             let mut frame = AxisFrame::new(evt.time()).source(evt.source());
             if horizontal_amount != 0.0 {

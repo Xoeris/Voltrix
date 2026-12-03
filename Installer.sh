@@ -30,13 +30,75 @@ have_rust_toolchain() {
     command -v cargo >/dev/null 2>&1 && command -v rustc >/dev/null 2>&1 && return 0
     [[ -x "${CARGO_HOME:-$HOME/.cargo}/bin/cargo" && -x "${CARGO_HOME:-$HOME/.cargo}/bin/rustc" ]]
 }
+detect_pkg_manager() {
+    if command -v pacman >/dev/null 2>&1; then echo pacman
+    elif command -v apt-get >/dev/null 2>&1; then echo apt
+    elif command -v dnf >/dev/null 2>&1; then echo dnf
+    elif command -v zypper >/dev/null 2>&1; then echo zypper
+    elif command -v xbps-install >/dev/null 2>&1; then echo xbps
+    elif command -v apk >/dev/null 2>&1; then echo apk
+    else echo unknown
+    fi
+}
+install_distro_dependencies() {
+    local pm="$1"
+    local -a privilege=()
+    if (( EUID != 0 )); then privilege=(sudo); fi
+    case "$pm" in
+        apt)
+            "${privilege[@]}" apt-get update
+            "${privilege[@]}" apt-get install -y \
+                build-essential pkg-config git curl ffmpeg \
+                libwayland-dev libxkbcommon-dev libinput-dev libgbm-dev libdrm-dev libudev-dev libseat-dev libpixman-1-dev \
+                pipewire wireplumber network-manager bluez xwayland
+            ;;
+        dnf)
+            "${privilege[@]}" dnf install -y \
+                gcc gcc-c++ pkgconf-pkg-config git curl ffmpeg \
+                wayland-devel libxkbcommon-devel libinput-devel mesa-libgbm-devel libdrm-devel systemd-devel libseat-devel pixman-devel \
+                pipewire wireplumber NetworkManager bluez xorg-x11-server-Xwayland
+            ;;
+        zypper)
+            "${privilege[@]}" zypper --non-interactive install \
+                gcc gcc-c++ pkg-config git curl ffmpeg \
+                wayland-devel libxkbcommon-devel libinput-devel Mesa-libGLESv2-devel libgbm-devel libdrm-devel libudev-devel libseat-devel pixman-devel \
+                pipewire wireplumber NetworkManager bluez xwayland
+            ;;
+        xbps)
+            "${privilege[@]}" xbps-install -Sy \
+                base-devel pkg-config git curl ffmpeg \
+                wayland-devel libxkbcommon-devel libinput-devel mesa-devel libdrm-devel eudev-libudev-devel seatd-devel pixman-devel \
+                pipewire wireplumber NetworkManager bluez xorg-server-xwayland
+            ;;
+        apk)
+            "${privilege[@]}" apk add --no-cache \
+                build-base pkgconf git curl ffmpeg \
+                wayland-dev libxkbcommon-dev libinput-dev mesa-dev libdrm-dev eudev-dev seatd-dev pixman-dev \
+                pipewire wireplumber networkmanager bluez xwayland
+            ;;
+        *)
+            printf 'Unsupported package manager. Install dependencies manually from README.md.\n' >&2
+            return 2
+            ;;
+    esac
+}
 check_dependencies() {
     MISSING_REQUIRED=()
     MISSING_OPTIONAL=()
-    if ! command -v pacman >/dev/null 2>&1; then
-        echo 'This installer supports Arch Linux/pacman for automatic dependency installation.'
-        echo 'Install the requirements in README.md using your distribution package manager.'
-        return 2
+    local pm; pm="$(detect_pkg_manager)"
+    if [[ "$pm" != pacman ]]; then
+        printf '\n=== Voltrix dependency detection (%s) ===\n' "$pm"
+        if ! have_rust_toolchain; then MISSING_REQUIRED+=(rust); fi
+        if ! have_dotnet_sdk 8; then MISSING_REQUIRED+=(dotnet-sdk-8.0); fi
+        if ! have_dotnet_sdk 10; then MISSING_REQUIRED+=(dotnet-sdk-10.0); fi
+        if ! command -v ffmpeg >/dev/null 2>&1; then MISSING_REQUIRED+=(ffmpeg); fi
+        if ((${#MISSING_REQUIRED[@]})); then
+            printf 'Missing build/runtime requirements:\n'
+            printf '  %s\n' "${MISSING_REQUIRED[@]}"
+        else
+            printf 'Core build/runtime toolchains detected for %s.\n' "$pm"
+        fi
+        return $((${#MISSING_REQUIRED[@]} > 0))
     fi
     local pkg
     for pkg in "${REQUIRED_PACKAGES[@]}"; do
@@ -65,11 +127,12 @@ check_dependencies() {
 }
 install_dependencies() {
     local include_optional="${1:-0}"
-    check_dependencies || true
-    if ! command -v pacman >/dev/null 2>&1; then
-        printf 'Automatic dependency installation requires Arch Linux pacman.\n' >&2
-        return 2
+    local pm; pm="$(detect_pkg_manager)"
+    if [[ "$pm" != pacman ]]; then
+        install_distro_dependencies "$pm"
+        return $?
     fi
+    check_dependencies || true
     local -a to_install=("${MISSING_REQUIRED[@]}")
     if [[ "$include_optional" == 1 ]]; then to_install+=("${MISSING_OPTIONAL[@]}"); fi
     if ((${#to_install[@]} == 0)); then echo 'No packages to install for the selected category.'; return 0; fi

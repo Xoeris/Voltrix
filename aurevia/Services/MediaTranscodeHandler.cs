@@ -37,9 +37,21 @@ internal sealed class MediaTranscodeRequestHandler : CefResourceRequestHandler
         if (uri.Scheme is not ("http" or "https")) return false;
 
         var path = uri.AbsolutePath;
+        bool alreadyNative =
+            path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".opus", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".webm", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".flac", StringComparison.OrdinalIgnoreCase);
+        if (alreadyNative) return false;
+
+        if (request.ResourceType == CefResourceType.Media)
+            return true;
+
         bool isProprietaryAudio =
             path.EndsWith(".aac", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith(".m4a", StringComparison.OrdinalIgnoreCase);
+            || path.EndsWith(".m4a", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase);
 
         if (!isProprietaryAudio) return false;
         return request.ResourceType is not (CefResourceType.MainFrame or CefResourceType.SubFrame);
@@ -63,6 +75,7 @@ internal sealed class FfmpegOggResourceHandler : CefResourceHandler
     private Process? _ffmpeg;
     private Stream? _oggStream;
     private CancellationTokenSource? _cts;
+    private string _mimeType = "audio/ogg";
     private volatile bool _failed;
 
     public FfmpegOggResourceHandler(CefRequest request)
@@ -92,6 +105,24 @@ internal sealed class FfmpegOggResourceHandler : CefResourceHandler
                 if (!resp.IsSuccessStatusCode)
                 {
                     _failed = true;
+                    callback.Continue();
+                    return;
+                }
+
+                var ctHeader = resp.Content.Headers.ContentType?.MediaType ?? "";
+                bool needsTranscode =
+                    ctHeader.Contains("aac", StringComparison.OrdinalIgnoreCase)
+                    || ctHeader.Contains("mp4", StringComparison.OrdinalIgnoreCase)
+                    || ctHeader.Contains("m4a", StringComparison.OrdinalIgnoreCase)
+                    || ctHeader.Contains("mpeg", StringComparison.OrdinalIgnoreCase)
+                    || ctHeader.Contains("mp3", StringComparison.OrdinalIgnoreCase)
+                    || ctHeader.Contains("octet-stream", StringComparison.OrdinalIgnoreCase)
+                    || string.IsNullOrEmpty(ctHeader);
+
+                if (!needsTranscode)
+                {
+                    _mimeType = string.IsNullOrEmpty(ctHeader) ? "application/octet-stream" : ctHeader;
+                    _oggStream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
                     callback.Continue();
                     return;
                 }
@@ -154,7 +185,7 @@ internal sealed class FfmpegOggResourceHandler : CefResourceHandler
         }
         response.Status = 200;
         response.StatusText = "OK";
-        response.MimeType = "audio/ogg";
+        response.MimeType = _mimeType;
         var headers = new NameValueCollection
         {
             ["Access-Control-Allow-Origin"] = "*",

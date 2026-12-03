@@ -15,7 +15,7 @@ internal sealed class UpdatePage : SettingsPage
 {
     public override string Key => "Update";
     public override string Title => "Update";
-    public override string Description => "Check and install updates across Pacman, yay, paru, Flatpak, Snap, GitHub Releases, Firmware, Rustup, npm, and more.";
+    public override string Description => "Check and install updates across Pacman, APT, DNF, Zypper, XBPS, APK, yay, paru, Flatpak, Snap, GitHub Releases, Firmware, Rustup, npm, and more.";
     public override string Icon => "Assets/icons/xoeris_refresh.svg";
 
     private sealed record PackageUpdate(string SourceId, string Source, string Name, string CurrentVersion, string NewVersion);
@@ -91,6 +91,31 @@ internal sealed class UpdatePage : SettingsPage
                 (log, pw) => RunElevatedStreamingAsync(log, pw, "pacman", "-Syu", "--noconfirm")),
 
             new UpdateSource(
+                "apt", "APT", "Debian / Ubuntu repositories", "apt-get", true,
+                CheckAptAsync,
+                (log, pw) => RunElevatedStreamingAsync(log, pw, "sh", "-c", "apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y")),
+
+            new UpdateSource(
+                "dnf", "DNF", "Fedora / RHEL repositories", "dnf", true,
+                CheckDnfAsync,
+                (log, pw) => RunElevatedStreamingAsync(log, pw, "dnf", "upgrade", "-y")),
+
+            new UpdateSource(
+                "zypper", "Zypper", "openSUSE repositories", "zypper", true,
+                CheckZypperAsync,
+                (log, pw) => RunElevatedStreamingAsync(log, pw, "zypper", "--non-interactive", "update")),
+
+            new UpdateSource(
+                "xbps", "XBPS", "Void Linux repositories", "xbps-install", true,
+                CheckXbpsAsync,
+                (log, pw) => RunElevatedStreamingAsync(log, pw, "xbps-install", "-Suy")),
+
+            new UpdateSource(
+                "apk", "APK", "Alpine Linux repositories", "apk", true,
+                CheckApkAsync,
+                (log, pw) => RunElevatedStreamingAsync(log, pw, "apk", "upgrade", "--update-cache")),
+
+            new UpdateSource(
                 "yay", "yay (AUR)", "Arch User Repository packages via yay", "yay", true,
                 () => CheckAurHelperAsync("yay", "yay (AUR)", "Arch User Repository packages via yay"),
                 (log, pw) => RunAurUpgradeStreamingAsync(log, pw, "yay", "-Sua", "--noconfirm")),
@@ -111,7 +136,7 @@ internal sealed class UpdatePage : SettingsPage
                 (log, pw) => RunElevatedStreamingAsync(log, pw, "snap", "refresh")),
 
             new UpdateSource(
-                "github", "GitHub Releases", "Smart-Auto release assets for installed GitHub applications", "pacman", true,
+                "github", "GitHub Releases", "Smart-Auto release assets for installed GitHub applications", "curl", true,
                 CheckGitHubAsync,
                 (log, pw) => RunGitHubUpgradeAsync(log, pw)),
 
@@ -172,7 +197,7 @@ internal sealed class UpdatePage : SettingsPage
         _updateRows.Clear();
 
         _headline = Ui.Label("Ready to check for updates", 16, Ui.Text, FontWeight.SemiBold);
-        _subline = Ui.Label("Checks Pacman, yay, paru, Flatpak, Snap, GitHub Releases (Smart-Auto), Firmware, Rustup, npm, pipx, and Cargo.", 12, Ui.Muted);
+        _subline = Ui.Label("Checks Pacman, APT, DNF, Zypper, XBPS, APK, yay, paru, Flatpak, Snap, GitHub Releases (Smart-Auto), Firmware, Rustup, npm, pipx, and Cargo.", 12, Ui.Muted);
         _status = Ui.Status();
 
         _checkButton = Ui.Action("Check for updates", CheckAllAsync, primary: true);
@@ -872,6 +897,88 @@ internal sealed class UpdatePage : SettingsPage
         if (!res.Ok && string.IsNullOrWhiteSpace(res.Output))
             return new SourceCheckResult(cmd, label, desc, true, false, ShortError(res.Message), []);
         return new SourceCheckResult(cmd, label, desc, true, true, null, ParseArrowUpdates(cmd, label, res.Output));
+    }
+
+    private static async Task<SourceCheckResult> CheckAptAsync()
+    {
+        var res = await Shell.RunAsync(TimeSpan.FromSeconds(45), "apt", "list", "--upgradable");
+        if (res.ExitCode != 0)
+            return new SourceCheckResult("apt", "APT", "Debian / Ubuntu repositories", true, false, ShortError(res.Message), []);
+        var list = new List<PackageUpdate>();
+        foreach (var line in res.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (line.StartsWith("Listing", StringComparison.OrdinalIgnoreCase)) continue;
+            var slash = line.IndexOf('/');
+            if (slash <= 0) continue;
+            var name = line[..slash].Trim();
+            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var ver = parts.Length > 1 ? parts[1] : "";
+            list.Add(new PackageUpdate("apt", "APT", name, "", ver));
+        }
+        return new SourceCheckResult("apt", "APT", "Debian / Ubuntu repositories", true, true, null, list);
+    }
+
+    private static async Task<SourceCheckResult> CheckDnfAsync()
+    {
+        var res = await Shell.RunAsync(TimeSpan.FromSeconds(45), "dnf", "check-update", "-q");
+        if (res.ExitCode != 0 && res.ExitCode != 100)
+            return new SourceCheckResult("dnf", "DNF", "Fedora / RHEL repositories", true, false, ShortError(res.Message), []);
+        var list = new List<PackageUpdate>();
+        foreach (var line in res.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var cols = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (cols.Length < 2 || cols[0].StartsWith("Last", StringComparison.OrdinalIgnoreCase) || cols[0].StartsWith("Obsoleting", StringComparison.OrdinalIgnoreCase))
+                continue;
+            list.Add(new PackageUpdate("dnf", "DNF", cols[0], "", cols[1]));
+        }
+        return new SourceCheckResult("dnf", "DNF", "Fedora / RHEL repositories", true, true, null, list);
+    }
+
+    private static async Task<SourceCheckResult> CheckZypperAsync()
+    {
+        var res = await Shell.RunAsync(TimeSpan.FromSeconds(45), "zypper", "--non-interactive", "list-updates");
+        if (res.ExitCode != 0)
+            return new SourceCheckResult("zypper", "Zypper", "openSUSE repositories", true, false, ShortError(res.Message), []);
+        var list = new List<PackageUpdate>();
+        foreach (var line in res.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!line.Contains('|') || line.StartsWith("S ", StringComparison.Ordinal) || line.StartsWith("--", StringComparison.Ordinal)) continue;
+            var cols = line.Split('|').Select(c => c.Trim()).ToArray();
+            if (cols.Length >= 5 && cols[0] == "v")
+                list.Add(new PackageUpdate("zypper", "Zypper", cols[2], cols[3], cols[4]));
+        }
+        return new SourceCheckResult("zypper", "Zypper", "openSUSE repositories", true, true, null, list);
+    }
+
+    private static async Task<SourceCheckResult> CheckXbpsAsync()
+    {
+        var res = await Shell.RunAsync(TimeSpan.FromSeconds(45), "xbps-install", "-Mun");
+        if (res.ExitCode != 0)
+            return new SourceCheckResult("xbps", "XBPS", "Void Linux repositories", true, false, ShortError(res.Message), []);
+        var list = new List<PackageUpdate>();
+        foreach (var line in res.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var cols = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (cols.Length >= 2)
+                list.Add(new PackageUpdate("xbps", "XBPS", cols[0], "", cols[1]));
+        }
+        return new SourceCheckResult("xbps", "XBPS", "Void Linux repositories", true, true, null, list);
+    }
+
+    private static async Task<SourceCheckResult> CheckApkAsync()
+    {
+        var res = await Shell.RunAsync(TimeSpan.FromSeconds(45), "apk", "version", "-l", "<");
+        if (res.ExitCode != 0)
+            return new SourceCheckResult("apk", "APK", "Alpine Linux repositories", true, false, ShortError(res.Message), []);
+        var list = new List<PackageUpdate>();
+        foreach (var line in res.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!line.Contains('<')) continue;
+            var cols = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (cols.Length >= 3)
+                list.Add(new PackageUpdate("apk", "APK", cols[0], "", cols[^1]));
+        }
+        return new SourceCheckResult("apk", "APK", "Alpine Linux repositories", true, true, null, list);
     }
 
     private static async Task<SourceCheckResult> CheckFlatpakAsync()
