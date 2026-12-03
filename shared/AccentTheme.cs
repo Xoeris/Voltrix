@@ -360,7 +360,7 @@ internal static class SmoothScroll
         {
             st.Animating = true;
             st.LastTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            sv.InvalidateVisual();
+            ((sv.Presenter as Visual) ?? sv).InvalidateVisual();
             ScheduleFrame(sv, st);
         }
     }
@@ -380,22 +380,22 @@ internal static class SmoothScroll
             double dt = Math.Clamp((now - st.LastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.001, 0.05);
             st.LastTicks = now;
 
-            double k = 1.0 - Math.Exp(-14.0 * dt);
+            double k = 1.0 - Math.Exp(-9.0 * dt);
             st.CurrentX += (st.TargetX - st.CurrentX) * k;
             st.CurrentY += (st.TargetY - st.CurrentY) * k;
 
-            if (Math.Abs(st.TargetX - st.CurrentX) < 0.5 && Math.Abs(st.TargetY - st.CurrentY) < 0.5)
+            if (Math.Abs(st.TargetX - st.CurrentX) < 0.15 && Math.Abs(st.TargetY - st.CurrentY) < 0.15)
             {
                 st.CurrentX = st.TargetX;
                 st.CurrentY = st.TargetY;
                 sv.Offset = new Vector(st.TargetX, st.TargetY);
-                sv.InvalidateVisual();
+                ((sv.Presenter as Visual) ?? sv).InvalidateVisual();
                 st.Animating = false;
                 return;
             }
 
             sv.Offset = new Vector(st.CurrentX, st.CurrentY);
-            sv.InvalidateVisual();
+            ((sv.Presenter as Visual) ?? sv).InvalidateVisual();
             ScheduleFrame(sv, st);
         });
     }
