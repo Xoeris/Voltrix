@@ -285,6 +285,9 @@ public sealed class AureviaWebView : UserControl, IDisposable
         {
             if (e.Key == Avalonia.Input.Key.V && e.KeyModifiers == Avalonia.Input.KeyModifiers.Control) e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel, false);
+        // Wheel / touchpad scrolling is eased here (see OnWheel) instead of relying on Chromium's own smooth scrolling,
+        // which does not animate in off-screen rendering.
+        _cef.AddHandler(PointerWheelChangedEvent, (_, e) => OnWheel(e), Avalonia.Interactivity.RoutingStrategies.Tunnel, false);
         // Avalonia sends no text for Enter, but Chromium needs the '\r' character to submit forms and search boxes.
         _cef.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -365,7 +368,96 @@ public sealed class AureviaWebView : UserControl, IDisposable
     /// <summary>Focusing the view must focus the Chromium control inside it, or typing goes nowhere.</summary>
     public new bool Focus() => _cef.Focus();
 
-    public void Dispose() => _cef.Dispose();
+    public void Dispose()
+    {
+        _wheelDisposed = true;
+        _cef.Dispose();
+    }
+
+    // ---- Smooth wheel scrolling -------------------------------------------------------------------------------
+    // Each wheel event adds to a pending pixel distance; every display frame an exponentially eased share of it is
+    // sent to Chromium as a small wheel delta, so a notch glides instead of jumping and touchpads feel continuous.
+    private const double WheelPixelsPerNotch = 100.0;   // pixels for Delta == 1 (one wheel notch)
+    private const double WheelEaseSeconds = 0.075;      // smaller = snappier, larger = floatier
+    private const double WheelMaxPendingPx = 4000.0;
+    private double _wheelRemX, _wheelRemY;              // pixels still to send
+    private double _wheelCarryX, _wheelCarryY;          // fractional pixels waiting to reach a whole pixel
+    private Point _wheelPos;
+    private CefEventFlags _wheelFlags;
+    private TimeSpan _wheelLast;
+    private bool _wheelActive, _wheelDisposed;
+
+    private void OnWheel(Avalonia.Input.PointerWheelEventArgs e)
+    {
+        // Ctrl+wheel is page zoom: leave it to CefGlue.
+        if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control)) return;
+        if (_browser?.GetHost() is null) return;
+        e.Handled = true;
+
+        _wheelPos = e.GetPosition(_cef);
+        var flags = CefEventFlags.None;
+        if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift)) flags |= CefEventFlags.ShiftDown;
+        if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Alt)) flags |= CefEventFlags.AltDown;
+        _wheelFlags = flags;
+
+        var dx = e.Delta.X * WheelPixelsPerNotch;
+        var dy = e.Delta.Y * WheelPixelsPerNotch;
+        // Reversing direction drops what is left of the old glide so the page responds immediately.
+        if (dx != 0 && Math.Sign(dx) != Math.Sign(_wheelRemX)) { _wheelRemX = 0; _wheelCarryX = 0; }
+        if (dy != 0 && Math.Sign(dy) != Math.Sign(_wheelRemY)) { _wheelRemY = 0; _wheelCarryY = 0; }
+        _wheelRemX = Math.Clamp(_wheelRemX + dx, -WheelMaxPendingPx, WheelMaxPendingPx);
+        _wheelRemY = Math.Clamp(_wheelRemY + dy, -WheelMaxPendingPx, WheelMaxPendingPx);
+
+        if (_wheelActive) return;
+        var top = Avalonia.Controls.TopLevel.GetTopLevel(this);
+        if (top is null) { SendWheel((int)_wheelRemX, (int)_wheelRemY); _wheelRemX = _wheelRemY = 0; return; }
+        _wheelActive = true;
+        _wheelLast = TimeSpan.Zero;
+        top.RequestAnimationFrame(WheelFrame);
+    }
+
+    private void WheelFrame(TimeSpan now)
+    {
+        if (_wheelDisposed) { _wheelActive = false; return; }
+        var dt = _wheelLast == TimeSpan.Zero ? 1.0 / 60.0 : Math.Clamp((now - _wheelLast).TotalSeconds, 0.001, 0.05);
+        _wheelLast = now;
+        var k = 1.0 - Math.Exp(-dt / WheelEaseSeconds);
+
+        // Take an eased share; when only a sliver is left, send all of it so the glide ends exactly.
+        var stepX = Math.Abs(_wheelRemX) < 0.75 ? _wheelRemX : _wheelRemX * k;
+        var stepY = Math.Abs(_wheelRemY) < 0.75 ? _wheelRemY : _wheelRemY * k;
+        _wheelRemX -= stepX;
+        _wheelRemY -= stepY;
+        _wheelCarryX += stepX;
+        _wheelCarryY += stepY;
+        var sx = (int)Math.Truncate(_wheelCarryX);
+        var sy = (int)Math.Truncate(_wheelCarryY);
+        _wheelCarryX -= sx;
+        _wheelCarryY -= sy;
+        if (sx != 0 || sy != 0) SendWheel(sx, sy);
+
+        var pending = Math.Abs(_wheelRemX) > 0.01 || Math.Abs(_wheelRemY) > 0.01;
+        var top = Avalonia.Controls.TopLevel.GetTopLevel(this);
+        if (pending && top is not null && IsVisible)
+        {
+            top.RequestAnimationFrame(WheelFrame);
+            return;
+        }
+        _wheelActive = false;
+        _wheelLast = TimeSpan.Zero;
+        _wheelRemX = _wheelRemY = _wheelCarryX = _wheelCarryY = 0;
+    }
+
+    private void SendWheel(int dx, int dy)
+    {
+        if (dx == 0 && dy == 0) return;
+        try
+        {
+            _browser?.GetHost()?.SendMouseWheelEvent(
+                new CefMouseEvent((int)_wheelPos.X, (int)_wheelPos.Y, _wheelFlags), dx, dy);
+        }
+        catch { }
+    }
 
     private void RaiseWebMessage(string body) =>
         Dispatcher.UIThread.Post(() => WebMessageReceived?.Invoke(this, new AureviaWebMessageEventArgs { Body = body }));
