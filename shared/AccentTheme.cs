@@ -306,6 +306,8 @@ internal static class SmoothScroll
 
     private sealed class State
     {
+        public double CurrentX;
+        public double CurrentY;
         public double TargetX;
         public double TargetY;
         public bool Animating;
@@ -322,16 +324,17 @@ internal static class SmoothScroll
     private static void OnWheel(ScrollViewer sv, Avalonia.Input.PointerWheelEventArgs e)
     {
         if (e.Handled || e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control)) return;
-        var extent = sv.Extent;
-        var viewport = sv.Viewport;
-        double maxX = Math.Max(0, extent.Width - viewport.Width);
-        double maxY = Math.Max(0, extent.Height - viewport.Height);
+        var max = sv.ScrollBarMaximum;
+        double maxX = Math.Max(max.X, Math.Max(0, sv.Extent.Width - sv.Viewport.Width));
+        double maxY = Math.Max(max.Y, Math.Max(0, sv.Extent.Height - sv.Viewport.Height));
         if (maxX <= 0.5 && maxY <= 0.5) return;
 
         var st = States.GetOrCreateValue(sv);
         var current = sv.Offset;
         if (!st.Animating)
         {
+            st.CurrentX = current.X;
+            st.CurrentY = current.Y;
             st.TargetX = current.X;
             st.TargetY = current.Y;
         }
@@ -347,7 +350,7 @@ internal static class SmoothScroll
 
         double nextX = Math.Clamp(st.TargetX - dx * step, 0, maxX);
         double nextY = Math.Clamp(st.TargetY - dy * step, 0, maxY);
-        if (Math.Abs(nextX - current.X) < 0.1 && Math.Abs(nextY - current.Y) < 0.1) return;
+        if (Math.Abs(nextX - st.CurrentX) < 0.1 && Math.Abs(nextY - st.CurrentY) < 0.1) return;
 
         st.TargetX = nextX;
         st.TargetY = nextY;
@@ -376,19 +379,20 @@ internal static class SmoothScroll
             double dt = Math.Clamp((now - st.LastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.001, 0.05);
             st.LastTicks = now;
 
-            var cur = sv.Offset;
-            double k = 1.0 - Math.Exp(-10.5 * dt);
-            double nx = cur.X + (st.TargetX - cur.X) * k;
-            double ny = cur.Y + (st.TargetY - cur.Y) * k;
+            double k = 1.0 - Math.Exp(-9.0 * dt);
+            st.CurrentX += (st.TargetX - st.CurrentX) * k;
+            st.CurrentY += (st.TargetY - st.CurrentY) * k;
 
-            if (Math.Abs(st.TargetX - nx) < 0.15 && Math.Abs(st.TargetY - ny) < 0.15)
+            if (Math.Abs(st.TargetX - st.CurrentX) < 0.15 && Math.Abs(st.TargetY - st.CurrentY) < 0.15)
             {
+                st.CurrentX = st.TargetX;
+                st.CurrentY = st.TargetY;
                 sv.Offset = new Vector(st.TargetX, st.TargetY);
                 st.Animating = false;
                 return;
             }
 
-            sv.Offset = new Vector(nx, ny);
+            sv.Offset = new Vector(st.CurrentX, st.CurrentY);
             ScheduleFrame(sv, st);
         });
     }
