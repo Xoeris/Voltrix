@@ -196,6 +196,7 @@ where
             // Always render `Default` for a named shape.
             CursorImageStatus::Named(_) => {
                 if let Some(buffer) = self.buffer.as_ref() {
+                    let sz = cached_cursor_logical_size();
                     vec![
                         PointerRenderElement::<R>::from(
                             MemoryRenderBufferRenderElement::from_buffer(
@@ -204,7 +205,7 @@ where
                                 buffer,
                                 None,
                                 None,
-                                None,
+                                Some(smithay::utils::Size::<i32, Logical>::from((sz, sz))),
                                 Kind::Cursor,
                             )
                             .expect("Lost system pointer buffer"),
@@ -387,4 +388,21 @@ where
 
         Ok(())
     }
+}
+
+fn cached_cursor_logical_size() -> i32 {
+    use std::sync::Mutex;
+    static CACHE: Mutex<Option<(Instant, i32)>> = Mutex::new(None);
+    let now = Instant::now();
+    if let Ok(mut guard) = CACHE.lock() {
+        if let Some((last, sz)) = *guard {
+            if now.duration_since(last) < std::time::Duration::from_millis(500) {
+                return sz;
+            }
+        }
+        let sz = crate::cursor::configured_cursor_env().1.unwrap_or(24).clamp(12, 96) as i32;
+        *guard = Some((now, sz));
+        return sz;
+    }
+    24
 }
