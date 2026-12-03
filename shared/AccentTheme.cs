@@ -181,6 +181,7 @@ public static class AccentTheme
         _isLight = false;
         Apply(raise: false);
         ApplyThemeMode(raise: false);
+        SmoothScroll.Register();
 
         Debounce.Tick += (_, _) => { Debounce.Stop(); Reload(); };
         try
@@ -335,7 +336,7 @@ internal static class SmoothScroll
             st.TargetY = current.Y;
         }
 
-        const double step = 72.0;
+        const double step = 48.0;
         double dx = e.Delta.X;
         double dy = e.Delta.Y;
         if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) && Math.Abs(dx) < 0.001)
