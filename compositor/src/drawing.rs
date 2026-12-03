@@ -216,12 +216,20 @@ where
                 }
             }
             CursorImageStatus::Surface(surface) => {
+                let target_sz = cached_cursor_logical_size() as f64;
+                let bbox_w = smithay::desktop::utils::bbox_from_surface_tree(surface, (0, 0)).size.w;
+                let effective_scale = if bbox_w > 0 && (bbox_w as f64 - target_sz).abs() > 1.0 {
+                    let ratio = (target_sz / bbox_w as f64).clamp(0.5, 3.0);
+                    Scale::from((scale.x * ratio, scale.y * ratio))
+                } else {
+                    scale
+                };
                 let elements: Vec<PointerRenderElement<R>> =
                     smithay::backend::renderer::element::surface::render_elements_from_surface_tree(
                         renderer,
                         surface,
                         location,
-                        scale,
+                        effective_scale,
                         alpha,
                         Kind::Cursor,
                     );
