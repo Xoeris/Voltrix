@@ -181,6 +181,7 @@ public static class AccentTheme
         _isLight = false;
         Apply(raise: false);
         ApplyThemeMode(raise: false);
+        SmoothScroll.Register();
 
         Debounce.Tick += (_, _) => { Debounce.Stop(); Reload(); };
         try
