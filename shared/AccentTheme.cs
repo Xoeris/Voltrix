@@ -246,6 +246,9 @@ public static class AccentTheme
             app.Resources["VoltSubtextBrush"] = VoltSubtextBrush;
             app.Resources["VoltMutedBrush"] = VoltMutedBrush;
             app.Resources["VoltHoverBrush"] = VoltHoverBrush;
+            app.Resources["CaptionButtonForeground"] = VoltTextBrush;
+            app.Resources["TextPrimaryBrush"] = VoltTextBrush;
+            app.Resources["TextSecondaryBrush"] = VoltSubtextBrush;
             if (app.Styles.OfType<FluentTheme>().FirstOrDefault() is { } fluent)
             {
                 if (!fluent.Palettes.ContainsKey(ThemeVariant.Light))
