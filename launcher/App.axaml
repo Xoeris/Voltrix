@@ -3,6 +3,9 @@
              xmlns:local="clr-namespace:VoltDsk"
              x:Class="VoltDsk.App"
              RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <CornerRadius x:Key="SidebarItemCornerRadius">10</CornerRadius>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
@@ -16,14 +19,14 @@
       <Setter Property="Background" Value="#24242B" />
       <Setter Property="BorderBrush" Value="#35343D" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="Padding" Value="14" />
     </Style>
     <Style Selector="Button.sidebar-item">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="Padding" Value="11,9" />
       <Setter Property="MinHeight" Value="42" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -60,7 +63,7 @@
       <Setter Property="ToolTip.ShowDelay" Value="350" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+          <Border Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="{DynamicResource SidebarItemCornerRadius}" ClipToBounds="True">
             <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
           </Border>
         </ControlTemplate>
@@ -73,7 +76,7 @@
       <Setter Property="Background" Value="#F0171720" />
       <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="Padding" Value="10,6" />
       <Setter Property="Foreground" Value="#F3F0F7" />
       <Setter Property="FontSize" Value="11" />
@@ -113,13 +116,13 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="5,8.3" />
       <Setter Property="MinHeight" Value="40" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="FontSize" Value="15.8" />
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.quick-panel-item:pointerover">
       <Setter Property="Background" Value="{DynamicResource AccentA24}" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
     </Style>
     <!-- Sidebar action buttons share the Settings "action" button look: neutral rounded tile, 1px border, accent-tinted on hover. -->
     <Style Selector="Button.quick-panel-connect, Button.quick-panel-footer">
@@ -206,7 +209,7 @@
       <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
       <Setter Property="BorderBrush" Value="#334A4654" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="FontSize" Value="24" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="HorizontalAlignment" Value="Center" />
@@ -227,7 +230,7 @@
       <Setter Property="Background" Value="#331A1A20" />
       <Setter Property="Foreground" Value="#E7E2EC" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="FontSize" Value="24" />
     </Style>
     <Style Selector="TextBlock.sidebar-nav-text">
@@ -241,7 +244,7 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
@@ -314,13 +317,13 @@
     </Style>
     <Style Selector="Button.sidebar-control:pointerover">
       <Setter Property="Background" Value="{DynamicResource AccentA24}" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
     </Style>
     <Style Selector="Button.launcher-result">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="Padding" Value="8,4" />
       <Setter Property="MinHeight" Value="48" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -361,7 +364,7 @@
       <Setter Property="Background" Value="#332A2B31" />
       <Setter Property="BorderBrush" Value="#55514B5D" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
       <Setter Property="FontSize" Value="21" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -373,14 +376,14 @@
     <Style Selector="Button.power-control">
       <Setter Property="Width" Value="58" />
       <Setter Property="Height" Value="58" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
     </Style>
     <Style Selector="Button.dock-app">
       <Setter Property="Padding" Value="1.5" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="Transitions">
         <Transitions>
           <BrushTransition Property="Background" Duration="0:0:0.14" Easing="CubicEaseOut" />
@@ -397,14 +400,14 @@
       <Setter Property="Background" Value="{DynamicResource AccentAFF}" />
       <Setter Property="BorderBrush" Value="#19181F" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.rail-button.profile-button">
       <Setter Property="Background" Value="#24222D" />
       <Setter Property="BorderBrush" Value="#393644" />
-      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource SidebarItemCornerRadius}" />
     </Style>
     <Style Selector="Button.workspace-chip.current">
       <Setter Property="Background" Value="#39354C" />

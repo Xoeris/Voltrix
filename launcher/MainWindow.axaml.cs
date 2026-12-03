@@ -4466,6 +4466,8 @@ public partial class MainWindow : Window
             {
                 _appliedRoundedTheme = roundedTheme;
                 GlassPanel.RoundedTheme = roundedTheme;
+                if (Application.Current is { } app)
+                    app.Resources["SidebarItemCornerRadius"] = new CornerRadius(roundedTheme ? 10 : 0);
                 var groupRadius = roundedTheme ? new CornerRadius(10) : new CornerRadius(0);
                 WorkspaceGroup.CornerRadius = groupRadius;
                 ModeSystemGroup.CornerRadius = groupRadius;
