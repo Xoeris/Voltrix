@@ -360,7 +360,7 @@ internal static class SmoothScroll
         {
             st.Animating = true;
             st.LastTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            TopLevel.GetTopLevel(sv)?.InvalidateVisual();
+            sv.InvalidateVisual();
             ScheduleFrame(sv, st);
         }
     }
@@ -380,24 +380,22 @@ internal static class SmoothScroll
             double dt = Math.Clamp((now - st.LastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.001, 0.05);
             st.LastTicks = now;
 
-            double k = 1.0 - Math.Exp(-9.0 * dt);
+            double k = 1.0 - Math.Exp(-14.0 * dt);
             st.CurrentX += (st.TargetX - st.CurrentX) * k;
             st.CurrentY += (st.TargetY - st.CurrentY) * k;
 
-            if (Math.Abs(st.TargetX - st.CurrentX) < 0.15 && Math.Abs(st.TargetY - st.CurrentY) < 0.15)
+            if (Math.Abs(st.TargetX - st.CurrentX) < 0.5 && Math.Abs(st.TargetY - st.CurrentY) < 0.5)
             {
                 st.CurrentX = st.TargetX;
                 st.CurrentY = st.TargetY;
                 sv.Offset = new Vector(st.TargetX, st.TargetY);
-                top.InvalidateVisual();
+                sv.InvalidateVisual();
                 st.Animating = false;
                 return;
             }
 
             sv.Offset = new Vector(st.CurrentX, st.CurrentY);
-            // Invalidate the TopLevel so Avalonia 12.1.2's Wayland backend commits at full
-            // display refresh rate even when ScrollViewer itself has no background draw ops.
-            top.InvalidateVisual();
+            sv.InvalidateVisual();
             ScheduleFrame(sv, st);
         });
     }
