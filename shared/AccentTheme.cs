@@ -360,6 +360,7 @@ internal static class SmoothScroll
         {
             st.Animating = true;
             st.LastTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            sv.InvalidateVisual();
             ScheduleFrame(sv, st);
         }
     }
@@ -367,7 +368,7 @@ internal static class SmoothScroll
     private static void ScheduleFrame(ScrollViewer sv, State st)
     {
         var top = TopLevel.GetTopLevel(sv);
-        if (top == null)
+        if (top == null || !sv.IsEffectivelyVisible)
         {
             sv.Offset = new Vector(st.TargetX, st.TargetY);
             st.Animating = false;
@@ -388,11 +389,15 @@ internal static class SmoothScroll
                 st.CurrentX = st.TargetX;
                 st.CurrentY = st.TargetY;
                 sv.Offset = new Vector(st.TargetX, st.TargetY);
+                sv.InvalidateVisual();
                 st.Animating = false;
                 return;
             }
 
             sv.Offset = new Vector(st.CurrentX, st.CurrentY);
+            // Avalonia 12.1.2's Wayland backend stalls ~90-111 ms whenever a RequestAnimationFrame
+            // callback produces no visual invalidation; invalidate so the compositor stays at full Hz.
+            sv.InvalidateVisual();
             ScheduleFrame(sv, st);
         });
     }

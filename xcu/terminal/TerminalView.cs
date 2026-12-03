@@ -860,10 +860,65 @@ internal sealed class TerminalView : Control
         }
     }
 
+    private double _smoothScrollCurrent;
+    private double _smoothScrollTarget;
+    private bool _smoothScrollAnimating;
+    private long _smoothScrollLastTicks;
+
+    private void SmoothScrollBy(double deltaLines)
+    {
+        if (!_smoothScrollAnimating)
+        {
+            _smoothScrollCurrent = _scrollOffset;
+            _smoothScrollTarget = _scrollOffset;
+        }
+        _smoothScrollTarget = Math.Clamp(_smoothScrollTarget + deltaLines, 0, Math.Max(0, _emulator.ScrollbackCount));
+        if (!_smoothScrollAnimating)
+        {
+            _smoothScrollAnimating = true;
+            _smoothScrollLastTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            InvalidateVisual();
+            ScheduleSmoothScrollFrame();
+        }
+    }
+
+    private void ScheduleSmoothScrollFrame()
+    {
+        var top = TopLevel.GetTopLevel(this);
+        if (top == null || !IsEffectivelyVisible)
+        {
+            ScrollTo((int)Math.Round(_smoothScrollTarget));
+            _smoothScrollAnimating = false;
+            return;
+        }
+        top.RequestAnimationFrame(_ =>
+        {
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            double dt = Math.Clamp((now - _smoothScrollLastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.001, 0.05);
+            _smoothScrollLastTicks = now;
+
+            double k = 1.0 - Math.Exp(-10.0 * dt);
+            _smoothScrollCurrent += (_smoothScrollTarget - _smoothScrollCurrent) * k;
+
+            if (Math.Abs(_smoothScrollTarget - _smoothScrollCurrent) < 0.08)
+            {
+                _smoothScrollCurrent = _smoothScrollTarget;
+                ScrollTo((int)Math.Round(_smoothScrollTarget));
+                InvalidateVisual();
+                _smoothScrollAnimating = false;
+                return;
+            }
+
+            ScrollTo((int)Math.Round(_smoothScrollCurrent));
+            InvalidateVisual();
+            ScheduleSmoothScrollFrame();
+        });
+    }
+
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        var lines = e.Delta.Y > 0 ? 3 : -3;
+        var lines = e.Delta.Y * 3.0;
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             SetFontSize(_fontSize + (e.Delta.Y > 0 ? 1 : -1));
@@ -878,7 +933,7 @@ internal sealed class TerminalView : Control
         {
             for (var i = 0; i < 3; i++) Send(e.Delta.Y > 0 ? (_emulator.AppCursorKeys ? "\u001bOA" : "\u001b[A") : (_emulator.AppCursorKeys ? "\u001bOB" : "\u001b[B"));
         }
-        else ScrollTo(_scrollOffset + lines);
+        else SmoothScrollBy(lines);
         e.Handled = true;
     }
 
