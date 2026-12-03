@@ -1509,11 +1509,11 @@ impl<BackendData: Backend> AnvilState<BackendData> {
         if evt.source() == AxisSource::Wheel && !ctrl_held && (horizontal_amount != 0.0 || vertical_amount != 0.0) {
             use std::sync::Mutex;
             use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-            static SMOOTH: Mutex<(f64, f64, bool, Option<InputTime>)> = Mutex::new((0.0, 0.0, false, None));
+            // (rem_x, rem_y, timer_active)
+            static SMOOTH: Mutex<(f64, f64, bool)> = Mutex::new((0.0, 0.0, false));
             let need_timer = if let Ok(mut st) = SMOOTH.lock() {
                 st.0 += horizontal_amount;
                 st.1 += vertical_amount;
-                st.3 = Some(evt.time());
                 if !st.2 {
                     st.2 = true;
                     true
@@ -1527,40 +1527,43 @@ impl<BackendData: Backend> AnvilState<BackendData> {
                 let _ = self.handle.insert_source(
                     Timer::from_duration(std::time::Duration::from_millis(8)),
                     |_, _, state| {
-                        let (dx, dy, done, time_opt) = if let Ok(mut st) = SMOOTH.lock() {
-                            let step_x = st.0 * 0.24;
-                            let step_y = st.1 * 0.24;
+                        let (dx, dy, done) = if let Ok(mut st) = SMOOTH.lock() {
+                            let step_x = st.0 * 0.20;
+                            let step_y = st.1 * 0.20;
                             st.0 -= step_x;
                             st.1 -= step_y;
-                            let finished = st.0.abs() < 0.12 && st.1.abs() < 0.12;
+                            let finished = st.0.abs() < 0.08 && st.1.abs() < 0.08;
                             if finished {
                                 let fx = step_x + st.0;
                                 let fy = step_y + st.1;
                                 st.0 = 0.0;
                                 st.1 = 0.0;
                                 st.2 = false;
-                                (fx, fy, true, st.3)
+                                (fx, fy, true)
                             } else {
-                                (step_x, step_y, false, st.3)
+                                (step_x, step_y, false)
                             }
                         } else {
-                            (0.0, 0.0, true, None)
+                            (0.0, 0.0, true)
                         };
-                        if let Some(t) = time_opt {
-                            if dx.abs() > 0.001 || dy.abs() > 0.001 {
-                                let mut frame = AxisFrame::new(t).source(AxisSource::Continuous);
-                                if dx.abs() > 0.001 {
-                                    frame = frame.value(Axis::Horizontal, dx);
-                                }
-                                if dy.abs() > 0.001 {
-                                    frame = frame.value(Axis::Vertical, dy);
-                                }
-                                let pointer = state.pointer.clone();
-                                pointer.axis(state, frame);
-                                pointer.frame(state);
+                        if dx.abs() > 0.001 || dy.abs() > 0.001 {
+                            let mut frame = AxisFrame::new(InputTime::now()).source(AxisSource::Continuous);
+                            if dx.abs() > 0.001 {
+                                frame = frame.value(Axis::Horizontal, dx);
                             }
+                            if dy.abs() > 0.001 {
+                                frame = frame.value(Axis::Vertical, dy);
+                            }
+                            let pointer = state.pointer.clone();
+                            pointer.axis(state, frame);
+                            pointer.frame(state);
                         }
                         if done {
+                            let mut stop_frame = AxisFrame::new(InputTime::now()).source(AxisSource::Continuous);
+                            stop_frame = stop_frame.stop(Axis::Horizontal).stop(Axis::Vertical);
+                            let pointer = state.pointer.clone();
+                            pointer.axis(state, stop_frame);
+                            pointer.frame(state);
                             TimeoutAction::Drop
                         } else {
                             TimeoutAction::ToDuration(std::time::Duration::from_millis(8))
