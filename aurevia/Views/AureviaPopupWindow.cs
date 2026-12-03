@@ -227,9 +227,7 @@ public sealed class AureviaPopupWindow : Window
         windowInfo.RuntimeStyle = CefRuntimeStyle.Alloy;
         windowInfo.SetAsWindowless(IntPtr.Zero, false);
         settings.WindowlessFrameRate = 60;
-        settings.BackgroundColor = Services.CefBootstrap.IsDarkTheme
-            ? new CefColor(255, 20, 20, 24)
-            : new CefColor(255, 255, 255, 255);
+        settings.BackgroundColor = new CefColor(255, 255, 255, 255);
         client = popupClient;
         Dispatcher.UIThread.Post(() => popupClient.EnsureWindowShown());
         return false; // let CEF create the linked popup using our OSR client
@@ -338,9 +336,9 @@ public sealed class AureviaPopupWindow : Window
             host.ExecuteDevToolsMethod(0, "Emulation.setEmulatedMedia", parameters);
 
             var bg = CefDictionaryValue.Create();
-            bg.SetInt("r", dark ? 20 : 255);
-            bg.SetInt("g", dark ? 20 : 255);
-            bg.SetInt("b", dark ? 24 : 255);
+            bg.SetInt("r", 255);
+            bg.SetInt("g", 255);
+            bg.SetInt("b", 255);
             bg.SetDouble("a", 1.0);
             var bgParams = CefDictionaryValue.Create();
             bgParams.SetDictionary("color", bg);

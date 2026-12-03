@@ -132,10 +132,9 @@ public sealed class AureviaWebView : UserControl, IDisposable
         // Off-screen Chromium draws 30 fps unless told otherwise, which makes scrolling choppy.
         // shortcut: fixed ceiling for the fastest panel in use; read the screen's refresh rate if others need less.
         _cef.Settings.WindowlessFrameRate = 165;
-        // Opaque OSR canvas background so transparent web pages (e.g. Google GSI/OAuth popups) never punch alpha=0 holes through the Avalonia window.
-        _cef.Settings.BackgroundColor = Services.CefBootstrap.IsDarkTheme
-            ? new CefColor(255, 20, 20, 24)
-            : new CefColor(255, 255, 255, 255);
+        // Standard opaque white canvas background (per CSS spec) so light-only pages never render black text on dark
+        // and transparent OSR pages (e.g. Google GSI/OAuth popups) never punch alpha=0 holes through the Avalonia window.
+        _cef.Settings.BackgroundColor = new CefColor(255, 255, 255, 255);
         _cef.LifeSpanHandler = new PopupHandler(this);
         _cef.RequestHandler = new BrowseHandler(this);
         _cef.DownloadHandler = new CefDownloadsHandler();
@@ -473,9 +472,9 @@ public sealed class AureviaWebView : UserControl, IDisposable
             host.ExecuteDevToolsMethod(0, "Emulation.setEmulatedMedia", parameters);
 
             var bgColor = CefDictionaryValue.Create();
-            bgColor.SetInt("r", dark ? 20 : 255);
-            bgColor.SetInt("g", dark ? 20 : 255);
-            bgColor.SetInt("b", dark ? 24 : 255);
+            bgColor.SetInt("r", 255);
+            bgColor.SetInt("g", 255);
+            bgColor.SetInt("b", 255);
             bgColor.SetDouble("a", 1.0);
             var bgParams = CefDictionaryValue.Create();
             bgParams.SetDictionary("color", bgColor);
