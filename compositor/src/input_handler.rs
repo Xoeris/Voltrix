@@ -68,8 +68,8 @@ use smithay::{
     },
 };
 
-const WHEEL_TICK_MS: u64 = 8;          // emission interval (~125 Hz)
-const WHEEL_EASE_SECS: f64 = 0.06;     // smaller = snappier, larger = floatier
+const WHEEL_TICK_MS: u64 = 6;          // emission interval (~165 Hz)
+const WHEEL_EASE_SECS: f64 = 0.032;    // snappy ease-out without sluggish tail
 const WHEEL_MAX_PENDING: f64 = 600.0;  // axis units (15 per notch)
 
 #[derive(Default)]
@@ -1597,7 +1597,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
             for i in 0..2 {
                 let r = g.rem[i];
                 // A sliver left over is sent whole so the glide ends exactly.
-                let step = if r.abs() < 0.3 { r } else { r * k };
+                let step = if r.abs() < 0.5 { r } else { r * k };
                 g.rem[i] -= step;
                 out[i] = step;
                 // One notch is 15 axis units = 120 v120 units. Send the same total as high-res wheel steps so
