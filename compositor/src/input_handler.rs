@@ -75,6 +75,7 @@ const WHEEL_MAX_PENDING: f64 = 600.0;  // axis units (15 per notch)
 #[derive(Default)]
 struct WheelGlide {
     rem: [f64; 2], // pending axis units: [horizontal, vertical]
+    carry120: [f64; 2], // fractional high-res (v120) units not yet whole
     dir: [Option<smithay::backend::input::AxisRelativeDirection>; 2],
     active: bool,
     last: Option<Instant>,
@@ -1520,7 +1521,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
     }
 
     /// Smooth mouse-wheel scrolling for every client. Wheel notches are accumulated and re-emitted as small
-    /// continuous axis events on a short timer (exponential ease-out), so apps glide instead of jumping.
+    /// high-resolution (v120) wheel steps on a short timer (exponential ease-out), so apps glide instead of jumping.
     /// Returns true when the event was consumed. Disable with VOLTRIX_SMOOTH_SCROLL=0.
     fn try_smooth_wheel<B: InputBackend>(&mut self, evt: &B::PointerAxisEvent) -> bool {
         if evt.source() != AxisSource::Wheel || !smooth_wheel_enabled() {
@@ -1550,6 +1551,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
                 // Reversing direction drops what is left of the old glide so the page reacts at once.
                 if g.rem[i] != 0.0 && value.signum() != g.rem[i].signum() {
                     g.rem[i] = 0.0;
+                    g.carry120[i] = 0.0;
                 }
                 g.rem[i] = (g.rem[i] + value).clamp(-WHEEL_MAX_PENDING, WHEEL_MAX_PENDING);
                 g.dir[i] = Some(evt.relative_direction(axis));
@@ -1581,7 +1583,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
     /// Emits one eased slice of the pending wheel distance. Returns true while more remains.
     fn wheel_glide_tick(&mut self) -> bool {
         let now = Instant::now();
-        let (d, dirs, more) = WHEEL_GLIDE.with(|g| {
+        let (d, v120, dirs, more) = WHEEL_GLIDE.with(|g| {
             let mut g = g.borrow_mut();
             let dt = g
                 .last
@@ -1591,31 +1593,45 @@ impl<BackendData: Backend> AnvilState<BackendData> {
             g.last = Some(now);
             let k = 1.0 - (-dt / WHEEL_EASE_SECS).exp();
             let mut out = [0.0f64; 2];
+            let mut hi = [0i32; 2];
             for i in 0..2 {
                 let r = g.rem[i];
                 // A sliver left over is sent whole so the glide ends exactly.
                 let step = if r.abs() < 0.3 { r } else { r * k };
                 g.rem[i] -= step;
                 out[i] = step;
+                // One notch is 15 axis units = 120 v120 units. Send the same total as high-res wheel steps so
+                // clients scroll exactly one notch's worth per tick, just spread over time.
+                let acc = g.carry120[i] + step * (120.0 / 15.0);
+                let whole = acc.trunc();
+                g.carry120[i] = acc - whole;
+                hi[i] = whole as i32;
             }
             let more = g.rem.iter().any(|r| r.abs() > 0.001);
             if !more {
+                for i in 0..2 {
+                    hi[i] += g.carry120[i].round() as i32;
+                    g.carry120[i] = 0.0;
+                }
                 g.rem = [0.0; 2];
                 g.active = false;
                 g.last = None;
             }
-            (out, g.dir, more)
+            (out, hi, g.dir, more)
         });
-        if d[0] != 0.0 || d[1] != 0.0 {
-            let mut frame = AxisFrame::new(InputTime::now()).source(AxisSource::Continuous);
+        if d[0] != 0.0 || d[1] != 0.0 || v120[0] != 0 || v120[1] != 0 {
+            let mut frame = AxisFrame::new(InputTime::now()).source(AxisSource::Wheel);
             for (i, axis) in [Axis::Horizontal, Axis::Vertical].into_iter().enumerate() {
-                if d[i] == 0.0 {
+                if d[i] == 0.0 && v120[i] == 0 {
                     continue;
                 }
                 if let Some(dir) = dirs[i] {
                     frame = frame.relative_direction(axis, dir);
                 }
                 frame = frame.value(axis, d[i]);
+                if v120[i] != 0 {
+                    frame = frame.v120(axis, v120[i]);
+                }
             }
             let pointer = self.pointer.clone();
             pointer.axis(self, frame);
