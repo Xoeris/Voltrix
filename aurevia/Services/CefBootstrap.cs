@@ -78,7 +78,7 @@ public static class CefBootstrap
         new("enable-webgl", ""),
         new("enable-unsafe-swiftshader", ""),
         new("use-gl", "angle"),
-        new("use-angle", "swiftshader-webgl"),
+        new("use-angle", "swiftshader"),
         new("enable-smooth-scrolling", ""),
     ];
 
