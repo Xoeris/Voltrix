@@ -580,6 +580,34 @@ fn avalonia_controls_buffer() -> Option<MemoryRenderBuffer> {
     avalonia_frame_buffer("controls.png")
 }
 
+fn avalonia_controls_buffer_light() -> Option<MemoryRenderBuffer> {
+    use std::sync::OnceLock;
+    static LIGHT_BUF: OnceLock<Option<MemoryRenderBuffer>> = OnceLock::new();
+    LIGHT_BUF.get_or_init(|| {
+        let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from)?;
+        let path = runtime_dir
+            .join(format!("voltrix-frame-{}", std::process::id()))
+            .join("controls.png");
+        let bytes = std::fs::read(path).ok()?;
+        let mut rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();
+        let size = (rgba.width() as i32, rgba.height() as i32);
+        for px in rgba.pixels_mut() {
+            let a = px[3] as u32;
+            px[0] = ((25 * a) / 255) as u8;
+            px[1] = ((28 * a) / 255) as u8;
+            px[2] = ((36 * a) / 255) as u8;
+        }
+        Some(MemoryRenderBuffer::from_slice(
+            rgba.as_raw(),
+            Fourcc::Abgr8888,
+            size,
+            4,
+            smithay::utils::Transform::Normal,
+            None,
+        ))
+    }).clone()
+}
+
 impl HeaderBar {
     /// Render only the OS window caption buttons (no opaque titlebar background
     /// and no brand icon/title) for Windows 11-style extended-titlebar windows.
@@ -596,7 +624,11 @@ impl HeaderBar {
         C: From<WindowBaseRenderElement<R>>,
     {
         let mut elements = Vec::with_capacity(1 + self.controls.len() + 28);
-        let avalonia_controls = avalonia_controls_buffer().and_then(|buffer| {
+        let avalonia_controls = (if is_light_app_theme() {
+            avalonia_controls_buffer_light().or_else(avalonia_controls_buffer)
+        } else {
+            avalonia_controls_buffer()
+        }).and_then(|buffer| {
             let x = (self.width as i32 - OVERLAY_CONTROLS_WIDTH).max(0);
             let control_location = location + Point::from(((x as f64 * scale.x) as i32, 0));
             MemoryRenderBufferRenderElement::from_buffer(
@@ -675,7 +707,11 @@ where
         if let Some(brand) = avalonia_brand {
             elements.push(WindowBaseRenderElement::Avalonia(brand).into());
         }
-        let avalonia_controls = avalonia_controls_buffer().and_then(|buffer| {
+        let avalonia_controls = (if is_light_app_theme() {
+            avalonia_controls_buffer_light().or_else(avalonia_controls_buffer)
+        } else {
+            avalonia_controls_buffer()
+        }).and_then(|buffer| {
             let x = (self.width as i32 - OVERLAY_CONTROLS_WIDTH).max(0);
             let control_location = location + Point::from(((x as f64 * scale.x) as i32, 0));
             MemoryRenderBufferRenderElement::from_buffer(
