@@ -336,7 +336,7 @@ internal static class SmoothScroll
             st.TargetY = current.Y;
         }
 
-        const double step = 48.0;
+        const double step = 56.0;
         double dx = e.Delta.X;
         double dy = e.Delta.Y;
         if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) && Math.Abs(dx) < 0.001)
@@ -377,11 +377,11 @@ internal static class SmoothScroll
             st.LastTicks = now;
 
             var cur = sv.Offset;
-            double k = 1.0 - Math.Exp(-14.0 * dt);
+            double k = 1.0 - Math.Exp(-10.5 * dt);
             double nx = cur.X + (st.TargetX - cur.X) * k;
             double ny = cur.Y + (st.TargetY - cur.Y) * k;
 
-            if (Math.Abs(st.TargetX - nx) < 0.5 && Math.Abs(st.TargetY - ny) < 0.5)
+            if (Math.Abs(st.TargetX - nx) < 0.15 && Math.Abs(st.TargetY - ny) < 0.15)
             {
                 sv.Offset = new Vector(st.TargetX, st.TargetY);
                 st.Animating = false;
