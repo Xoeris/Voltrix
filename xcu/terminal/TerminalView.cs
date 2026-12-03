@@ -860,23 +860,20 @@ internal sealed class TerminalView : Control
         }
     }
 
-    private double _smoothScrollCurrent;
+    private double _smoothScrollStart;
     private double _smoothScrollTarget;
     private bool _smoothScrollAnimating;
-    private long _smoothScrollLastTicks;
+    private long _smoothScrollStartTicks;
 
     private void SmoothScrollBy(double deltaLines)
     {
-        if (!_smoothScrollAnimating)
-        {
-            _smoothScrollCurrent = _scrollOffset;
-            _smoothScrollTarget = _scrollOffset;
-        }
-        _smoothScrollTarget = Math.Clamp(_smoothScrollTarget + deltaLines, 0, Math.Max(0, _emulator.ScrollbackCount));
+        double basePos = _smoothScrollAnimating ? _smoothScrollTarget : _scrollOffset;
+        _smoothScrollStart = _scrollOffset;
+        _smoothScrollTarget = Math.Clamp(basePos + deltaLines, 0, Math.Max(0, _emulator.ScrollbackCount));
+        _smoothScrollStartTicks = System.Diagnostics.Stopwatch.GetTimestamp();
         if (!_smoothScrollAnimating)
         {
             _smoothScrollAnimating = true;
-            _smoothScrollLastTicks = System.Diagnostics.Stopwatch.GetTimestamp();
             InvalidateVisual();
             ScheduleSmoothScrollFrame();
         }
@@ -893,23 +890,24 @@ internal sealed class TerminalView : Control
         }
         top.RequestAnimationFrame(_ =>
         {
-            long now = System.Diagnostics.Stopwatch.GetTimestamp();
-            double dt = Math.Min((now - _smoothScrollLastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.05);
-            _smoothScrollLastTicks = now;
+            if (!_smoothScrollAnimating) return;
+            double elapsedMs = (System.Diagnostics.Stopwatch.GetTimestamp() - _smoothScrollStartTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double t = elapsedMs / 180.0;
 
-            double k = 1.0 - Math.Exp(-10.0 * dt);
-            _smoothScrollCurrent += (_smoothScrollTarget - _smoothScrollCurrent) * k;
-
-            if (Math.Abs(_smoothScrollTarget - _smoothScrollCurrent) < 0.08)
+            if (t >= 1.0)
             {
-                _smoothScrollCurrent = _smoothScrollTarget;
                 ScrollTo((int)Math.Round(_smoothScrollTarget));
                 InvalidateVisual();
                 _smoothScrollAnimating = false;
                 return;
             }
 
-            ScrollTo((int)Math.Round(_smoothScrollCurrent));
+            if (t < 0.0) t = 0.0;
+            double inv = 1.0 - t;
+            double eased = 1.0 - inv * inv * inv; // EaseOutCubic (HIDE EditorView model)
+            double cur = _smoothScrollStart + (_smoothScrollTarget - _smoothScrollStart) * eased;
+
+            ScrollTo((int)Math.Round(cur));
             InvalidateVisual();
             ScheduleSmoothScrollFrame();
         });

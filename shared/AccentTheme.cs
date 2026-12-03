@@ -306,13 +306,18 @@ internal static class SmoothScroll
 
     private sealed class State
     {
+        public double StartX;
+        public double StartY;
         public double CurrentX;
         public double CurrentY;
         public double TargetX;
         public double TargetY;
+        public long StartTicks;
         public bool Animating;
-        public long LastTicks;
     }
+
+    private const double StepPx = 60.0;
+    private const double DurationMs = 180.0;
 
     public static void Register()
     {
@@ -331,15 +336,9 @@ internal static class SmoothScroll
 
         var st = States.GetOrCreateValue(sv);
         var current = sv.Offset;
-        if (!st.Animating)
-        {
-            st.CurrentX = current.X;
-            st.CurrentY = current.Y;
-            st.TargetX = current.X;
-            st.TargetY = current.Y;
-        }
+        double baseX = st.Animating ? st.TargetX : current.X;
+        double baseY = st.Animating ? st.TargetY : current.Y;
 
-        const double step = 56.0;
         double dx = e.Delta.X;
         double dy = e.Delta.Y;
         if (e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift) && Math.Abs(dx) < 0.001)
@@ -348,18 +347,22 @@ internal static class SmoothScroll
             dy = 0;
         }
 
-        double nextX = Math.Clamp(st.TargetX - dx * step, 0, maxX);
-        double nextY = Math.Clamp(st.TargetY - dy * step, 0, maxY);
-        if (Math.Abs(nextX - st.CurrentX) < 0.1 && Math.Abs(nextY - st.CurrentY) < 0.1) return;
+        double nextX = Math.Clamp(baseX - dx * StepPx, 0, maxX);
+        double nextY = Math.Clamp(baseY - dy * StepPx, 0, maxY);
+        if (Math.Abs(nextX - current.X) < 0.5 && Math.Abs(nextY - current.Y) < 0.5 && !st.Animating) return;
 
+        st.StartX = current.X;
+        st.StartY = current.Y;
+        st.CurrentX = current.X;
+        st.CurrentY = current.Y;
         st.TargetX = nextX;
         st.TargetY = nextY;
+        st.StartTicks = System.Diagnostics.Stopwatch.GetTimestamp();
         e.Handled = true;
 
         if (!st.Animating)
         {
             st.Animating = true;
-            st.LastTicks = System.Diagnostics.Stopwatch.GetTimestamp();
             ((sv.Presenter as Visual) ?? sv).InvalidateVisual();
             ScheduleFrame(sv, st);
         }
@@ -376,15 +379,11 @@ internal static class SmoothScroll
         }
         top.RequestAnimationFrame(_ =>
         {
-            long now = System.Diagnostics.Stopwatch.GetTimestamp();
-            double dt = Math.Min((now - st.LastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.05);
-            st.LastTicks = now;
+            if (!st.Animating) return;
+            double elapsedMs = (System.Diagnostics.Stopwatch.GetTimestamp() - st.StartTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double t = elapsedMs / DurationMs;
 
-            double k = 1.0 - Math.Exp(-9.0 * dt);
-            st.CurrentX += (st.TargetX - st.CurrentX) * k;
-            st.CurrentY += (st.TargetY - st.CurrentY) * k;
-
-            if (Math.Abs(st.TargetX - st.CurrentX) < 0.15 && Math.Abs(st.TargetY - st.CurrentY) < 0.15)
+            if (t >= 1.0)
             {
                 st.CurrentX = st.TargetX;
                 st.CurrentY = st.TargetY;
@@ -393,6 +392,13 @@ internal static class SmoothScroll
                 st.Animating = false;
                 return;
             }
+
+            if (t < 0.0) t = 0.0;
+            double inv = 1.0 - t;
+            double eased = 1.0 - inv * inv * inv; // EaseOutCubic (HIDE EditorView model)
+
+            st.CurrentX = st.StartX + (st.TargetX - st.StartX) * eased;
+            st.CurrentY = st.StartY + (st.TargetY - st.StartY) * eased;
 
             sv.Offset = new Vector(st.CurrentX, st.CurrentY);
             ((sv.Presenter as Visual) ?? sv).InvalidateVisual();
