@@ -76,6 +76,7 @@ internal sealed class UpdatePage : SettingsPage
     private bool _checkedOnce;
     private bool _busy;
     private volatile bool _updatePaused;
+    private volatile bool _cancelAllRequested;
     private CancellationTokenSource? _updateCts;
     private Process? _activeChildProcess;
     private readonly object _procLock = new();
@@ -179,7 +180,7 @@ internal sealed class UpdatePage : SettingsPage
         _updateAllButton.IsEnabled = false;
         _pauseButton = Ui.Action("Pause", () => { TogglePauseUpdate(); return Task.CompletedTask; });
         _pauseButton.IsVisible = false;
-        _cancelButton = Ui.Action("Cancel", () => { CancelActiveUpdate(); return Task.CompletedTask; });
+        _cancelButton = Ui.Action("Cancel", () => { CancelActiveUpdate(cancelAll: true); return Task.CompletedTask; });
         _cancelButton.IsVisible = false;
 
         var summaryHeader = new StackPanel { Spacing = 4 };
@@ -216,7 +217,7 @@ internal sealed class UpdatePage : SettingsPage
             btn.IsEnabled = false;
             var pauseBtn = Ui.Action("Pause", () => { TogglePauseUpdate(); return Task.CompletedTask; });
             pauseBtn.IsVisible = false;
-            var cancelBtn = Ui.Action("Cancel", () => { CancelActiveUpdate(); return Task.CompletedTask; });
+            var cancelBtn = Ui.Action("Cancel", () => { CancelActiveUpdate(cancelAll: false); return Task.CompletedTask; });
             cancelBtn.IsVisible = false;
             var bar = CreateProgressBar(barHeight: 6);
             var stage = Ui.Label("", 11.5, Ui.Muted);
@@ -555,11 +556,12 @@ internal sealed class UpdatePage : SettingsPage
         }
     }
 
-    private void CancelActiveUpdate()
+    private void CancelActiveUpdate(bool cancelAll = false)
     {
         if (!_busy) return;
         _updatePaused = false;
-        _status.Text = "Cancelling update…";
+        if (cancelAll) _cancelAllRequested = true;
+        _status.Text = cancelAll ? "Cancelling all updates…" : "Cancelling update…";
         try { _updateCts?.Cancel(); } catch { }
         Process? proc;
         lock (_procLock) proc = _activeChildProcess;
@@ -808,6 +810,7 @@ internal sealed class UpdatePage : SettingsPage
         if (!authOk) return;
 
         _busy = true;
+        _cancelAllRequested = false;
         SetControlsEnabled(false);
         _headline.Text = "Installing all updates…";
         _headline.Foreground = Ui.Text;
@@ -817,11 +820,15 @@ internal sealed class UpdatePage : SettingsPage
         {
             foreach (var src in targets)
             {
+                if (_cancelAllRequested) break;
                 Ui.Report(_status, true, $"Updating {src.Label}…");
                 var code = await RunSourceUpgradeWithProgressAsync(src, sudoPw);
-                if (code != 0) failures.Add($"{src.Label} (exit {code})");
+                if (_cancelAllRequested) break;
+                if (code != 0 && code != -2) failures.Add($"{src.Label} (exit {code})");
             }
-            if (failures.Count == 0)
+            if (_cancelAllRequested)
+                Ui.Report(_status, false, "All updates cancelled.");
+            else if (failures.Count == 0)
                 Ui.Report(_status, true, "All updates installed successfully.");
             else
                 Ui.Report(_status, false, "Completed with errors: " + string.Join(", ", failures));
