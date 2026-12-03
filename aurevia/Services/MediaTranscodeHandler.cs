@@ -6,8 +6,9 @@ using Xilium.CefGlue;
 namespace Aurevia.Services;
 
 /// <summary>
-/// Transparently transcodes proprietary audio formats (AAC / M4A) that standard non-proprietary CEF builds
-/// cannot demux (PipelineStatus::DEMUXER_ERROR_COULD_NOT_OPEN) into streaming Ogg/Opus via system ffmpeg.
+/// Transparently transcodes proprietary audio formats (AAC / M4A / MP3) that standard non-proprietary CEF builds
+/// cannot demux (PipelineStatus::DEMUXER_ERROR_COULD_NOT_OPEN) into Ogg/Opus via system ffmpeg, with full
+/// Content-Length, Accept-Ranges, and HTTP 206 Partial Content support so HTML5 &lt;audio&gt; seeking works cleanly.
 /// </summary>
 internal sealed class MediaTranscodeRequestHandler : CefResourceRequestHandler
 {
@@ -67,15 +68,24 @@ internal sealed class FfmpegOggResourceHandler : CefResourceHandler
 {
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = true })
     {
-        Timeout = TimeSpan.FromMinutes(10),
+        Timeout = TimeSpan.FromMinutes(3),
     };
+
+    // Cache recently transcoded tracks in memory so Range requests (0-, mid-track seeks) are instant.
+    private static readonly object CacheLock = new();
+    private static readonly Dictionary<string, (byte[] Data, string Mime)> Cache = new(StringComparer.Ordinal);
+    private static readonly Queue<string> CacheOrder = new();
+    private const int MaxCachedTracks = 8;
 
     private readonly string _url;
     private readonly NameValueCollection _reqHeaders;
-    private Process? _ffmpeg;
-    private Stream? _oggStream;
-    private CancellationTokenSource? _cts;
+    private byte[]? _data;
     private string _mimeType = "audio/ogg";
+    private long _rangeStart;
+    private long _rangeEnd;
+    private long _cursor;
+    private bool _isPartial;
+    private CancellationTokenSource? _cts;
     private volatile bool _failed;
 
     public FfmpegOggResourceHandler(CefRequest request)
@@ -94,6 +104,24 @@ internal sealed class FfmpegOggResourceHandler : CefResourceHandler
         {
             try
             {
+                byte[]? cachedData = null;
+                string cachedMime = "audio/ogg";
+                lock (CacheLock)
+                {
+                    if (Cache.TryGetValue(_url, out var entry))
+                    {
+                        cachedData = entry.Data;
+                        cachedMime = entry.Mime;
+                    }
+                }
+
+                if (cachedData != null)
+                {
+                    SetupRange(cachedData, cachedMime);
+                    callback.Continue();
+                    return;
+                }
+
                 var req = new HttpRequestMessage(HttpMethod.Get, _url);
                 foreach (var key in new[] { "User-Agent", "Referer", "Origin", "Cookie", "Authorization" })
                 {
@@ -101,7 +129,7 @@ internal sealed class FfmpegOggResourceHandler : CefResourceHandler
                     if (!string.IsNullOrEmpty(val)) req.Headers.TryAddWithoutValidation(key, val);
                 }
 
-                var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
                     _failed = true;
@@ -119,48 +147,69 @@ internal sealed class FfmpegOggResourceHandler : CefResourceHandler
                     || ctHeader.Contains("octet-stream", StringComparison.OrdinalIgnoreCase)
                     || string.IsNullOrEmpty(ctHeader);
 
+                byte[] resultBytes;
+                string resultMime;
+
                 if (!needsTranscode)
                 {
-                    _mimeType = string.IsNullOrEmpty(ctHeader) ? "application/octet-stream" : ctHeader;
-                    _oggStream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                    callback.Continue();
-                    return;
+                    resultMime = string.IsNullOrEmpty(ctHeader) ? "application/octet-stream" : ctHeader;
+                    resultBytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
                 }
-
-                var psi = new ProcessStartInfo("ffmpeg", "-hide_banner -loglevel error -i pipe:0 -vn -c:a libopus -b:a 192k -f ogg pipe:1")
+                else
                 {
-                    RedirectStandardInput = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                };
-                var proc = Process.Start(psi);
-                if (proc == null)
-                {
-                    _failed = true;
-                    callback.Continue();
-                    return;
-                }
+                    resultMime = "audio/ogg";
+                    var psi = new ProcessStartInfo("ffmpeg", "-hide_banner -loglevel error -i pipe:0 -vn -c:a libopus -b:a 160k -f ogg pipe:1")
+                    {
+                        RedirectStandardInput = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                    };
+                    using var proc = Process.Start(psi);
+                    if (proc == null)
+                    {
+                        _failed = true;
+                        callback.Continue();
+                        return;
+                    }
 
-                _ffmpeg = proc;
-                _oggStream = proc.StandardOutput.BaseStream;
-
-                // Pump HTTP response body into ffmpeg stdin in background
-                _ = Task.Run(async () =>
-                {
+                    using var outMs = new MemoryStream();
+                    var readTask = proc.StandardOutput.BaseStream.CopyToAsync(outMs, 65536, ct);
                     try
                     {
-                        using (resp)
-                        await using (var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
-                        await using (var dst = proc.StandardInput.BaseStream)
-                        {
-                            await src.CopyToAsync(dst, 32768, ct).ConfigureAwait(false);
-                        }
+                        await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                        await using var dst = proc.StandardInput.BaseStream;
+                        await src.CopyToAsync(dst, 65536, ct).ConfigureAwait(false);
                     }
                     catch { }
-                }, ct);
 
+                    await readTask.ConfigureAwait(false);
+                    await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+                    resultBytes = outMs.ToArray();
+                    if (resultBytes.Length == 0)
+                    {
+                        _failed = true;
+                        callback.Continue();
+                        return;
+                    }
+                }
+
+                lock (CacheLock)
+                {
+                    if (!Cache.ContainsKey(_url))
+                    {
+                        if (CacheOrder.Count >= MaxCachedTracks)
+                        {
+                            var oldest = CacheOrder.Dequeue();
+                            Cache.Remove(oldest);
+                        }
+                        CacheOrder.Enqueue(_url);
+                    }
+                    Cache[_url] = (resultBytes, resultMime);
+                }
+
+                SetupRange(resultBytes, resultMime);
                 callback.Continue();
             }
             catch
@@ -173,72 +222,93 @@ internal sealed class FfmpegOggResourceHandler : CefResourceHandler
         return true;
     }
 
+    private void SetupRange(byte[] data, string mime)
+    {
+        _data = data;
+        _mimeType = mime;
+        _rangeStart = 0;
+        _rangeEnd = data.Length - 1;
+        _isPartial = false;
+
+        var rangeHeader = _reqHeaders["Range"];
+        if (!string.IsNullOrEmpty(rangeHeader) && rangeHeader.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+        {
+            var spec = rangeHeader[6..].Split(',')[0].Trim();
+            var parts = spec.Split('-');
+            if (parts.Length == 2 && long.TryParse(parts[0], out var start) && start >= 0 && start < data.Length)
+            {
+                _rangeStart = start;
+                _rangeEnd = long.TryParse(parts[1], out var end) && end >= start && end < data.Length
+                    ? end
+                    : data.Length - 1;
+                _isPartial = true;
+            }
+        }
+        _cursor = _rangeStart;
+    }
+
     protected override void GetResponseHeaders(CefResponse response, out long responseLength, out string redirectUrl)
     {
         redirectUrl = string.Empty;
-        if (_failed || _oggStream == null)
+        if (_failed || _data == null || _data.Length == 0)
         {
             response.Status = 502;
             response.StatusText = "Bad Gateway";
             responseLength = 0;
             return;
         }
-        response.Status = 200;
-        response.StatusText = "OK";
+
+        response.Status = _isPartial ? 206 : 200;
+        response.StatusText = _isPartial ? "Partial Content" : "OK";
         response.MimeType = _mimeType;
         var headers = new NameValueCollection
         {
             ["Access-Control-Allow-Origin"] = "*",
-            ["Cache-Control"] = "no-cache",
+            ["Accept-Ranges"] = "bytes",
         };
+        if (_isPartial)
+            headers["Content-Range"] = $"bytes {_rangeStart}-{_rangeEnd}/{_data.Length}";
         response.SetHeaderMap(headers);
-        responseLength = -1; // streaming
+        responseLength = (_rangeEnd - _rangeStart) + 1;
     }
 
     protected override bool Skip(long bytesToSkip, out long bytesSkipped, CefResourceSkipCallback callback)
     {
-        bytesSkipped = -2; // ERR_FAILED (streaming)
-        return false;
+        if (_data == null)
+        {
+            bytesSkipped = -2;
+            return false;
+        }
+        long remaining = (_rangeEnd + 1) - _cursor;
+        long actual = Math.Clamp(bytesToSkip, 0, remaining);
+        _cursor += actual;
+        bytesSkipped = actual;
+        return true;
     }
 
     protected override bool Read(Stream response, int bytesToRead, out int bytesRead, CefResourceReadCallback callback)
     {
-        bytesRead = 0;
-        if (_failed || _oggStream == null) return false;
-
-        var stream = _oggStream;
-        var ct = _cts?.Token ?? CancellationToken.None;
-        _ = Task.Run(async () =>
+        if (_failed || _data == null || _cursor > _rangeEnd)
         {
-            try
-            {
-                var buf = new byte[Math.Min(bytesToRead, 32768)];
-                int n = await stream.ReadAsync(buf, 0, buf.Length, ct).ConfigureAwait(false);
-                if (n > 0)
-                {
-                    response.Write(buf, 0, n);
-                    callback.Continue(n);
-                }
-                else
-                {
-                    callback.Continue(0);
-                }
-            }
-            catch
-            {
-                callback.Continue(0);
-            }
-        }, ct);
+            bytesRead = 0;
+            return false;
+        }
 
+        int available = (int)Math.Min(bytesToRead, (_rangeEnd + 1) - _cursor);
+        if (available <= 0)
+        {
+            bytesRead = 0;
+            return false;
+        }
+
+        response.Write(_data, (int)_cursor, available);
+        _cursor += available;
+        bytesRead = available;
         return true;
     }
 
     protected override void Cancel()
     {
         try { _cts?.Cancel(); } catch { }
-        try { if (_ffmpeg is { HasExited: false }) _ffmpeg.Kill(entireProcessTree: true); } catch { }
-        try { _ffmpeg?.Dispose(); } catch { }
-        _ffmpeg = null;
-        _oggStream = null;
     }
 }
