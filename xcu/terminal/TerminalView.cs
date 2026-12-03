@@ -894,7 +894,13 @@ internal sealed class TerminalView : Control
         top.RequestAnimationFrame(_ =>
         {
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
-            double dt = Math.Clamp((now - _smoothScrollLastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.001, 0.05);
+            double rawDt = (now - _smoothScrollLastTicks) / (double)System.Diagnostics.Stopwatch.Frequency;
+            if (rawDt < 0.002)
+            {
+                ScheduleSmoothScrollFrame();
+                return;
+            }
+            double dt = Math.Min(rawDt, 0.05);
             _smoothScrollLastTicks = now;
 
             double k = 1.0 - Math.Exp(-10.0 * dt);

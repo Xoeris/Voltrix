@@ -377,7 +377,13 @@ internal static class SmoothScroll
         top.RequestAnimationFrame(_ =>
         {
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
-            double dt = Math.Clamp((now - st.LastTicks) / (double)System.Diagnostics.Stopwatch.Frequency, 0.001, 0.05);
+            double rawDt = (now - st.LastTicks) / (double)System.Diagnostics.Stopwatch.Frequency;
+            if (rawDt < 0.002)
+            {
+                ScheduleFrame(sv, st);
+                return;
+            }
+            double dt = Math.Min(rawDt, 0.05);
             st.LastTicks = now;
 
             double k = 1.0 - Math.Exp(-9.0 * dt);
