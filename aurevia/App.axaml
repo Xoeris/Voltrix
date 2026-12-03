@@ -60,6 +60,6 @@
         <Style Selector="Button#PART_CloseButton:pressed /template/ ContentPresenter"><Setter Property="Background" Value="#F1707A"/></Style>
         <Style Selector="Button#PART_CloseButton:pointerover Path"><Setter Property="Fill" Value="White"/></Style>
         <Style Selector="Button#PART_FullScreenButton"><Setter Property="IsVisible" Value="False" /></Style>
-        <Style Selector="Popup"><Setter Property="ShouldUseOverlayLayer" Value="True" /></Style>
+        <Style Selector=":is(Popup)"><Setter Property="ShouldUseOverlayLayer" Value="True" /></Style>
     </Application.Styles>
 </Application>
