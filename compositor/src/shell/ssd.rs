@@ -167,15 +167,18 @@ impl WindowAnimation {
         let mix = |a: i32, b: i32, k: f64| a as f64 + (b as f64 - a as f64) * k;
 
         match self.curve {
-            // Pure centered Shrink (BlackHoleIn) and Grow (BlackHoleOut) with smooth easing + fade.
+            // Morph open (BlackHoleOut) and Morph close (BlackHoleIn) with spring-overshoot morph easing + smooth fade.
             AnimationCurve::BlackHoleIn | AnimationCurve::BlackHoleOut => {
                 let closing = self.curve == AnimationCurve::BlackHoleIn;
-                // Ease-in for Shrink so it accelerates cleanly to completion without stalling mid-shrink;
-                // cubic ease-out for Grow so it snaps open briskly and settles gently.
                 let t = if closing {
-                    raw * raw
+                    // Smooth accelerating morph back to origin.
+                    let r2 = raw * raw;
+                    r2 * (1.5 - 0.5 * raw)
                 } else {
-                    1.0 - (1.0 - raw).powi(3)
+                    // Spring-morph overshoot (BackEaseOut with subtle ~4% settle, matching MorphAnimator).
+                    let u = raw - 1.0;
+                    const S: f64 = 0.65;
+                    1.0 + (S + 1.0) * u * u * u + S * u * u
                 };
                 let lerp = |a: f64, b: f64, k: f64| a + (b - a) * k;
                 let centre = |r: smithay::utils::Rectangle<i32, Logical>| (
@@ -192,19 +195,22 @@ impl WindowAnimation {
                 let opacity = if self.no_fade {
                     1.0
                 } else if closing {
-                    (1.0 - t).clamp(0.0, 1.0) as f32
+                    (1.0 - raw * raw).clamp(0.0, 1.0) as f32
                 } else {
-                    (raw / 0.55).clamp(0.0, 1.0) as f32
+                    (raw / 0.45).clamp(0.0, 1.0) as f32
                 };
                 (rect, opacity)
             }
             AnimationCurve::Smooth => {
-                let t = 1.0 - (1.0 - raw).powi(3);
+                // Subtle spring-morph curve for maximize/unmaximize/resize transitions.
+                let u = raw - 1.0;
+                const S: f64 = 0.45;
+                let t = 1.0 + (S + 1.0) * u * u * u + S * u * u;
                 let rect = smithay::utils::Rectangle::new(
                     (mix(self.from.loc.x, self.to.loc.x, t), mix(self.from.loc.y, self.to.loc.y, t)).into(),
                     (mix(self.from.size.w, self.to.size.w, t).max(1.0), mix(self.from.size.h, self.to.size.h, t).max(1.0)).into(),
                 );
-                let opacity = if self.no_fade { 1.0 } else if self.unmap_on_finish || self.close_on_finish { (1.0 - t) as f32 } else { 1.0 };
+                let opacity = if self.no_fade { 1.0 } else if self.unmap_on_finish || self.close_on_finish { (1.0 - raw).clamp(0.0, 1.0) as f32 } else { 1.0 };
                 (rect, opacity)
             }
         }
