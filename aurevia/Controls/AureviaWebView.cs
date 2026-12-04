@@ -153,6 +153,112 @@ public sealed class AureviaWebView : UserControl, IDisposable
         }
     }
 
+    // Replaces CEF OSR's native <select> popup (which CefGlue.Next.Avalonia implements as a separate
+    // X11 Window that renders black) with a clean in-page floating dropdown.
+    private const string InPageSelectDropdownJs = """
+(() => {
+  if (window.__aureviaSelectShim) return;
+  window.__aureviaSelectShim = true;
+  let menu = null, activeSel = null;
+  const close = () => {
+    if (menu) { menu.remove(); menu = null; }
+    activeSel = null;
+  };
+  const setVal = (sel, idx) => {
+    const opt = sel.options[idx];
+    if (!opt || opt.disabled) return;
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+    if (setter) setter.call(sel, opt.value);
+    else sel.selectedIndex = idx;
+    sel.selectedIndex = idx;
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const open = (sel) => {
+    if (activeSel === sel) { close(); return; }
+    close();
+    activeSel = sel;
+    const r = sel.getBoundingClientRect();
+    const cs = getComputedStyle(sel);
+    const bg = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : '#ffffff';
+    const fg = cs.color || '#111827';
+    const m = document.createElement('div');
+    m.setAttribute('data-aurevia-select', '1');
+    const maxH = Math.min(320, Math.max(120, window.innerHeight - r.bottom - 16));
+    const openUp = (window.innerHeight - r.bottom < 160 && r.top > window.innerHeight - r.bottom);
+    Object.assign(m.style, {
+      position: 'fixed',
+      left: Math.max(4, Math.min(r.left, window.innerWidth - Math.max(r.width, 160) - 4)) + 'px',
+      width: Math.max(r.width, 160) + 'px',
+      maxHeight: (openUp ? Math.min(320, r.top - 12) : maxH) + 'px',
+      overflowY: 'auto',
+      zIndex: '2147483647',
+      background: bg,
+      color: fg,
+      border: '1px solid rgba(128,128,128,0.35)',
+      borderRadius: '8px',
+      boxShadow: '0 10px 28px rgba(0,0,0,0.28)',
+      padding: '4px 0',
+      fontFamily: cs.fontFamily || 'system-ui, sans-serif',
+      fontSize: cs.fontSize || '14px',
+      boxSizing: 'border-box'
+    });
+    if (openUp) m.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+    else m.style.top = (r.bottom + 4) + 'px';
+    const addOpt = (opt, idx, indent) => {
+      const item = document.createElement('div');
+      item.textContent = opt.textContent || '';
+      const selected = idx === sel.selectedIndex;
+      Object.assign(item.style, {
+        padding: indent ? '7px 14px 7px 24px' : '7px 14px',
+        cursor: opt.disabled ? 'default' : 'pointer',
+        opacity: opt.disabled ? '0.45' : '1',
+        background: selected ? 'rgba(59,130,246,0.18)' : 'transparent',
+        fontWeight: selected ? '600' : '400',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis'
+      });
+      if (!opt.disabled) {
+        item.addEventListener('mouseenter', () => { item.style.background = 'rgba(59,130,246,0.28)'; });
+        item.addEventListener('mouseleave', () => { item.style.background = selected ? 'rgba(59,130,246,0.18)' : 'transparent'; });
+        item.addEventListener('mousedown', (ev) => { ev.preventDefault(); ev.stopPropagation(); setVal(sel, idx); close(); });
+      }
+      m.appendChild(item);
+      if (selected) requestAnimationFrame(() => item.scrollIntoView({ block: 'nearest' }));
+    };
+    let idx = 0;
+    for (const child of sel.children) {
+      if (child.tagName === 'OPTGROUP') {
+        const hdr = document.createElement('div');
+        hdr.textContent = child.label || '';
+        Object.assign(hdr.style, { padding: '6px 12px 3px', fontSize: '11px', fontWeight: '700', opacity: '0.6' });
+        m.appendChild(hdr);
+        for (const o of child.children) { if (o.tagName === 'OPTION') addOpt(o, idx++, true); }
+      } else if (child.tagName === 'OPTION') {
+        addOpt(child, idx++, false);
+      }
+    }
+    document.body.appendChild(m);
+    menu = m;
+  };
+  document.addEventListener('mousedown', (e) => {
+    if (menu && menu.contains(e.target)) return;
+    const sel = e.target && e.target.closest ? e.target.closest('select') : null;
+    if (sel && !sel.disabled && !sel.multiple && (sel.size || 0) <= 1) {
+      e.preventDefault();
+      sel.focus();
+      open(sel);
+      return;
+    }
+    close();
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); }, true);
+  window.addEventListener('blur', close);
+  window.addEventListener('resize', close);
+})();
+""";
+
     public AureviaWebView()
     {
         _cef = new AvaloniaCefBrowser();
@@ -211,6 +317,7 @@ public sealed class AureviaWebView : UserControl, IDisposable
         };
         _cef.LoadEnd += (_, e) =>
         {
+            try { e.Frame?.ExecuteJavaScript(InPageSelectDropdownJs, e.Frame.Url ?? "", 0); } catch { }
             if (e.Frame?.IsMain != true) return;
             _hasCommittedLoad = true;
             Dispatcher.UIThread.Post(() =>
