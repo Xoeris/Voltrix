@@ -2932,43 +2932,8 @@ fn toggle_legion_max_fan() {
     use std::sync::atomic::{AtomicBool, Ordering};
     static MAX_FAN_ON: AtomicBool = AtomicBool::new(false);
 
-    const LEGION_MAX: &str = "/sys/devices/platform/legion/fan_maxspeed";
-    const LEGION_FULL: &str = "/sys/devices/platform/legion/fan_fullspeed";
-    const LEGION_LOCK: &str = "/sys/devices/platform/legion/lockfancontroller";
-    const IDEAPAD_PATH: &str = "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode";
-
     let next_on = !MAX_FAN_ON.load(Ordering::Relaxed);
     MAX_FAN_ON.store(next_on, Ordering::Relaxed);
-
-    // 1. Write legion_laptop fan_maxspeed / fan_fullspeed / lockfancontroller and ideapad_acpi fan_mode.
-    if std::path::Path::new(LEGION_MAX).exists() {
-        let _ = std::fs::write(LEGION_MAX, if next_on { "1\n" } else { "0\n" });
-    }
-    if std::path::Path::new(LEGION_FULL).exists() {
-        let _ = std::fs::write(LEGION_FULL, if next_on { "1\n" } else { "0\n" });
-    }
-    if std::path::Path::new(LEGION_LOCK).exists() {
-        let _ = std::fs::write(LEGION_LOCK, if next_on { "1\n" } else { "0\n" });
-    }
-    if std::path::Path::new(IDEAPAD_PATH).exists() {
-        let _ = std::fs::write(IDEAPAD_PATH, if next_on { "2\n" } else { "0\n" });
-    }
-
-    // 2. Write all 10 hwmon pwm1/pwm2 auto_point curves LAST so the EC does not reset them
-    // back to 25 and fans ramp to maximum speed immediately.
-    if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
-        for entry in entries.flatten() {
-            let dir = entry.path();
-            if dir.join("pwm1_auto_point1_pwm").exists() {
-                for i in 1..=10u32 {
-                    let pwm = if next_on { 255 } else { (i * 25).clamp(30, 255) };
-                    let val = format!("{pwm}\n");
-                    let _ = std::fs::write(dir.join(format!("pwm1_auto_point{i}_pwm")), &val);
-                    let _ = std::fs::write(dir.join(format!("pwm2_auto_point{i}_pwm")), &val);
-                }
-            }
-        }
-    }
 
     let label = if next_on {
         "Maximum Fan Speed: ON"
@@ -2978,6 +2943,48 @@ fn toggle_legion_max_fan() {
     let _ = std::process::Command::new("notify-send")
         .args(["-a", "Voltrix Legion", "-t", "2000", "Legion Fan Control", label])
         .spawn();
+
+    // Run the exact Legion Slim 5 EC sequence off the compositor thread:
+    // Pass 1: PWM 0..255 points -> fan_maxspeed/fan_fullspeed/lockfancontroller -> ideapad_acpi/fan_mode (2/0)
+    // Sleep 250ms -> Pass 2: Full EC commit so 5000 RPM / Normal switches instantly.
+    std::thread::spawn(move || {
+        const LEGION_MAX: &str = "/sys/devices/platform/legion/fan_maxspeed";
+        const LEGION_FULL: &str = "/sys/devices/platform/legion/fan_fullspeed";
+        const LEGION_LOCK: &str = "/sys/devices/platform/legion/lockfancontroller";
+        const IDEAPAD_PATH: &str = "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode";
+
+        let apply = || {
+            if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
+                for entry in entries.flatten() {
+                    let dir = entry.path();
+                    if dir.join("pwm1_auto_point1_pwm").exists() {
+                        for i in 1..=10u32 {
+                            let pwm = if next_on { 255 } else { (i * 25).clamp(30, 255) };
+                            let val = format!("{pwm}\n");
+                            let _ = std::fs::write(dir.join(format!("pwm1_auto_point{i}_pwm")), &val);
+                            let _ = std::fs::write(dir.join(format!("pwm2_auto_point{i}_pwm")), &val);
+                        }
+                    }
+                }
+            }
+            if std::path::Path::new(LEGION_MAX).exists() {
+                let _ = std::fs::write(LEGION_MAX, if next_on { "1\n" } else { "0\n" });
+            }
+            if std::path::Path::new(LEGION_FULL).exists() {
+                let _ = std::fs::write(LEGION_FULL, if next_on { "1\n" } else { "0\n" });
+            }
+            if std::path::Path::new(LEGION_LOCK).exists() {
+                let _ = std::fs::write(LEGION_LOCK, if next_on { "1\n" } else { "0\n" });
+            }
+            if std::path::Path::new(IDEAPAD_PATH).exists() {
+                let _ = std::fs::write(IDEAPAD_PATH, if next_on { "2\n" } else { "0\n" });
+            }
+        };
+
+        apply();
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        apply();
+    });
 }
 
 fn is_reserved_super_shortcut(modifiers: ModifiersState, keysym: Keysym) -> bool {
