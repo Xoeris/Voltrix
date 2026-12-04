@@ -483,13 +483,15 @@ impl<BackendData: Backend> XdgShellHandler for AnvilState<BackendData> {
             };
 
             let restore_geometry = self.space.element_bbox(&window).unwrap_or_default();
-            {
-                let mut decoration = window.decoration_state();
-                if decoration.fullscreen_restore_geometry.is_none() {
-                    decoration.fullscreen_restore_geometry = Some(restore_geometry);
+            if restore_geometry.size.w > 1 && restore_geometry.size.h > 1 {
+                {
+                    let mut decoration = window.decoration_state();
+                    if decoration.fullscreen_restore_geometry.is_none() {
+                        decoration.fullscreen_restore_geometry = Some(restore_geometry);
+                    }
                 }
+                window.start_animation(restore_geometry, geometry, false);
             }
-            window.start_animation(restore_geometry, geometry, false);
 
             surface.with_pending_state(|state| {
                 state.states.set(xdg_toplevel::State::Fullscreen);
