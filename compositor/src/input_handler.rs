@@ -403,6 +403,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
             }
 
             KeyAction::Lock => self.set_locked(true),
+            KeyAction::ToggleLegionMaxFan => toggle_legion_max_fan(),
             KeyAction::ToggleSessionManager => self.show_session_selector(),
 
             KeyAction::Quit => {
@@ -2562,6 +2563,8 @@ impl AnvilState<UdevData> {
 #[allow(dead_code)] // some of these are only read if udev is enabled
 #[derive(Debug)]
 enum KeyAction {
+    /// Toggle Lenovo Legion maximum fan speed (Alt+Shift+F)
+    ToggleLegionMaxFan,
     /// Quit the compositor
     Quit,
     /// Ask the focused application window to close.
@@ -2899,7 +2902,48 @@ fn paused_shortcut(modifiers: ModifiersState, keysym: Keysym, keycode: u32, scre
     if is_legion_82ya() && modifiers.logo && modifiers.shift && matches!(raw, xkb::KEY_s | xkb::KEY_S) {
         return Some(KeyAction::Capture(if physical_shift_held { "screenshot-menu" } else { "screenshot" }));
     }
+    if modifiers.alt
+        && modifiers.shift
+        && !modifiers.ctrl
+        && !modifiers.logo
+        && matches!(raw, xkb::KEY_f | xkb::KEY_F)
+        && (std::path::Path::new("/sys/devices/platform/legion/fan_fullspeed").exists()
+            || std::path::Path::new("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode").exists())
+    {
+        return Some(KeyAction::ToggleLegionMaxFan);
+    }
     None
+}
+
+fn toggle_legion_max_fan() {
+    const LEGION_PATH: &str = "/sys/devices/platform/legion/fan_fullspeed";
+    const IDEAPAD_PATH: &str = "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode";
+
+    let (path, on_val, off_val) = if std::path::Path::new(LEGION_PATH).exists() {
+        (LEGION_PATH, "1", "0")
+    } else if std::path::Path::new(IDEAPAD_PATH).exists() {
+        (IDEAPAD_PATH, "133", "0")
+    } else {
+        return;
+    };
+
+    let current = std::fs::read_to_string(path)
+        .ok()
+        .map(|s| s.trim() == on_val)
+        .unwrap_or(false);
+    let next = if current { off_val } else { on_val };
+    if let Err(err) = std::fs::write(path, next) {
+        warn!(%err, path, "Could not toggle Legion maximum fan speed");
+        return;
+    }
+    let label = if next == on_val {
+        "Maximum Fan Speed: ON"
+    } else {
+        "Maximum Fan Speed: OFF"
+    };
+    let _ = std::process::Command::new("notify-send")
+        .args(["-a", "Voltrix Legion", "-t", "2000", "Legion Fan Control", label])
+        .spawn();
 }
 
 fn is_reserved_super_shortcut(modifiers: ModifiersState, keysym: Keysym) -> bool {
