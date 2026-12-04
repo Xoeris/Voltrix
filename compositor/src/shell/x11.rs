@@ -60,6 +60,12 @@ fn is_x11_popup_surface(surface: &X11Surface) -> bool {
     if surface.is_override_redirect() {
         return true;
     }
+    if surface.is_transient_for().is_some()
+        && surface.title().trim().is_empty()
+        && !surface.is_decorated()
+    {
+        return true;
+    }
     match surface.window_type() {
         Some(
             WmWindowType::PopupMenu
