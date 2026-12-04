@@ -60,10 +60,8 @@ fn is_x11_popup_surface(surface: &X11Surface) -> bool {
     if surface.is_override_redirect() {
         return true;
     }
-    if surface.is_transient_for().is_some()
-        && surface.title().trim().is_empty()
-        && !surface.is_decorated()
-    {
+    let untitled = surface.title().trim().is_empty();
+    if surface.is_transient_for().is_some() && untitled {
         return true;
     }
     match surface.window_type() {
@@ -76,7 +74,9 @@ fn is_x11_popup_surface(surface: &X11Surface) -> bool {
             | WmWindowType::Notification
             | WmWindowType::Splash,
         ) => true,
-        Some(WmWindowType::Utility | WmWindowType::Toolbar) => surface.input_model() == WmInputModel::None,
+        Some(WmWindowType::Utility | WmWindowType::Toolbar) => {
+            untitled || surface.input_model() == WmInputModel::None
+        }
         _ => false,
     }
 }
