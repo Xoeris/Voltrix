@@ -265,10 +265,11 @@ impl WindowElement {
     /// drops title suffixes such as `[1]`.
     pub(crate) fn is_fullscreen_window(&self) -> bool {
         match self.0.underlying_surface() {
-            WindowSurface::Wayland(surface) => surface
-                .current_state()
-                .states
-                .contains(smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State::Fullscreen),
+            WindowSurface::Wayland(surface) => surface.with_pending_state(|s| {
+                s.states.contains(
+                    smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State::Fullscreen,
+                )
+            }),
             #[cfg(feature = "xwayland")]
             WindowSurface::X11(surface) => surface.is_fullscreen(),
         }
