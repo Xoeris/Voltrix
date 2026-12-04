@@ -3602,6 +3602,15 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
                 {
                     return false;
                 }
+                // Toolkit popups that are mapped as ordinary transient windows (Avalonia/CEF <select> lists carry the
+                // placeholder title "Window") are never applications of their own.
+                {
+                    let title = xsurface.title();
+                    let title = title.trim();
+                    if xsurface.is_transient_for().is_some() && (title.is_empty() || title == "Window") {
+                        return false;
+                    }
+                }
                 let class_empty = xsurface.class().trim().is_empty();
                 let title_empty = xsurface.title().trim().is_empty();
                 if class_empty && title_empty {
@@ -3617,6 +3626,22 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
                             }
                         }
                     }
+                }
+            }
+            // A fullscreen window (Telegram's media viewer, a video player's fullscreen surface) or a transient child
+            // belongs to an application that already has a window in the Dock; do not count it as a second app.
+            if window.is_fullscreen_window() || window.is_transient_window() {
+                let (app_id, _) = window.window_app_metadata();
+                let has_sibling = self.space.elements().any(|other| {
+                    other != window
+                        && other.alive()
+                        && other.role() == crate::shell::WindowRole::Application
+                        && !other.is_fullscreen_window()
+                        && !other.is_transient_window()
+                        && other.window_app_metadata().0 == app_id
+                });
+                if has_sibling {
+                    return false;
                 }
             }
             true

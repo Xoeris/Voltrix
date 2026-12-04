@@ -263,6 +263,15 @@ impl WindowElement {
     /// Return the unmodified Wayland title used for per-display shell routing.
     /// `window_app_metadata().1` is intentionally a shortened app label and
     /// drops title suffixes such as `[1]`.
+    /// A dialog/popup-like window that is transient for another window of the same client.
+    pub(crate) fn is_transient_window(&self) -> bool {
+        match self.0.underlying_surface() {
+            WindowSurface::Wayland(surface) => surface.parent().is_some(),
+            #[cfg(feature = "xwayland")]
+            WindowSurface::X11(surface) => surface.is_transient_for().is_some(),
+        }
+    }
+
     pub(crate) fn is_fullscreen_window(&self) -> bool {
         match self.0.underlying_surface() {
             WindowSurface::Wayland(surface) => surface.with_pending_state(|s| {
@@ -1076,7 +1085,8 @@ impl WindowElement {
             && !is_extended
             && is_rounded_theme_enabled()
             && !window_title.trim().is_empty()
-            && !self.is_fullscreen_window();
+            && !self.is_fullscreen_window()
+            && !self.is_transient_window();
         if !is_ssd && !is_extended && !is_client_drawn_app && (self.decoration_state().animation.is_none() || is_shell_or_auth_surface) {
             let mut elements: Vec<WindowBaseRenderElement<R>> = AsRenderElements::render_elements(
                 &self.0, renderer, location, scale, alpha,
