@@ -172,7 +172,9 @@ fn apply_x11_decorations(window: &WindowElement, surface: &X11Surface) {
         window.set_extended_titlebar(true);
     } else {
         window.set_extended_titlebar(false);
-        window.set_ssd(!surface.is_decorated());
+        // In Smithay X11Surface, is_decorated() == false means the client explicitly disabled
+        // WM decorations via _MOTIF_WM_HINTS (e.g. Avalonia ExtendClientAreaToDecorationsHint / CSD).
+        window.set_ssd(surface.is_decorated());
     }
 }
 
