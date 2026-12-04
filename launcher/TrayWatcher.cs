@@ -11,8 +11,10 @@ internal sealed record TrayMenuEntry(int Id, int ParentId, int Depth, string Lab
 internal sealed class TrayWatcher : IDisposable, IPathMethodHandler
 {
     private const string BusName = "org.kde.StatusNotifierWatcher";
+    private const string FreedesktopBusName = "org.freedesktop.StatusNotifierWatcher";
     private const string ObjectPath = "/StatusNotifierWatcher";
     private const string Interface = "org.kde.StatusNotifierWatcher";
+    private const string FreedesktopInterface = "org.freedesktop.StatusNotifierWatcher";
     private readonly DBusConnection _bus;
     private readonly object _gate = new();
     private readonly Dictionary<string, TrayIconItem> _items = new(StringComparer.Ordinal);
@@ -48,7 +50,22 @@ internal sealed class TrayWatcher : IDisposable, IPathMethodHandler
                 (message, _) => { var reader = message.GetBodyReader(); return (reader.ReadString(), reader.ReadString(), reader.ReadString()); },
                 (error, change, _, _) =>
                 {
-                    if (error is not null || change.Item3.Length != 0) return;
+                    if (error is not null) return;
+                    if (change.Item3.Length != 0)
+                    {
+                        // Auto-detect apps (e.g. Discord/Electron/AppIndicator) that claim a
+                        // StatusNotifierItem bus name without calling org.kde.StatusNotifierWatcher.
+                        var name = change.Item1;
+                        if (name.StartsWith("org.freedesktop.StatusNotifierItem-", StringComparison.Ordinal)
+                            || name.StartsWith("org.kde.StatusNotifierItem-", StringComparison.Ordinal))
+                        {
+                            bool known;
+                            lock (_gate) known = _items.ContainsKey(name + "/StatusNotifierItem")
+                                || _items.ContainsKey(change.Item3 + "/StatusNotifierItem");
+                            if (!known) Register(name, "/StatusNotifierItem");
+                        }
+                        return;
+                    }
                     string[] removed;
                     lock (_gate)
                     {
@@ -59,6 +76,7 @@ internal sealed class TrayWatcher : IDisposable, IPathMethodHandler
                     if (removed.Length > 0) PublishItems();
                 }, ObserverFlags.None, null, null, false);
             await _bus.RequestNameAsync(BusName, RequestNameOptions.Default);
+            try { await _bus.RequestNameAsync(FreedesktopBusName, RequestNameOptions.Default); } catch { }
             EmitSignal("StatusNotifierHostRegistered", null, null);
             await RestoreItemsAsync(saved);
         }
@@ -80,7 +98,7 @@ internal sealed class TrayWatcher : IDisposable, IPathMethodHandler
         {
             var reader = request.GetBodyReader();
             var propertyInterface = reader.ReadString();
-            if (request.MemberAsString == "Get" && propertyInterface == Interface)
+            if (request.MemberAsString == "Get" && (propertyInterface == Interface || propertyInterface == FreedesktopInterface))
             {
                 var property = reader.ReadString();
                 if (property is not ("RegisteredStatusNotifierItems" or "IsStatusNotifierHostRegistered" or "ProtocolVersion"))
@@ -93,7 +111,7 @@ internal sealed class TrayWatcher : IDisposable, IPathMethodHandler
                 context.Reply(writer.CreateMessage());
                 return default;
             }
-            if (request.MemberAsString == "GetAll" && propertyInterface == Interface)
+            if (request.MemberAsString == "GetAll" && (propertyInterface == Interface || propertyInterface == FreedesktopInterface))
             {
                 using var writer = context.CreateReplyWriter("a{sv}");
                 writer.WriteDictionary(new Dictionary<string, VariantValue>
@@ -113,7 +131,7 @@ internal sealed class TrayWatcher : IDisposable, IPathMethodHandler
             context.ReplyUnknownMethodError();
             return default;
         }
-        if (request.InterfaceAsString != Interface)
+        if (request.InterfaceAsString != Interface && request.InterfaceAsString != FreedesktopInterface)
         {
             context.ReplyUnknownMethodError();
             return default;
