@@ -2849,9 +2849,8 @@ fn process_keyboard_shortcut(modifiers: ModifiersState, keysym: Keysym, keycode:
         Some(KeyAction::CloseFocusedWindow)
     } else if modifiers.ctrl && is_q {
         Some(KeyAction::None)
-    } else if modifiers.ctrl && modifiers.alt && keysym == Keysym::BackSpace || modifiers.logo && keysym == Keysym::q
+    } else if modifiers.logo && keysym == Keysym::q
     {
-        // ctrl+alt+backspace = quit
         // logo + q = quit
         Some(KeyAction::Quit)
     } else if (xkb::KEY_XF86Switch_VT_1..=xkb::KEY_XF86Switch_VT_12).contains(&keysym.raw()) {
