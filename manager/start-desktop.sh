@@ -37,6 +37,11 @@ export GTK_USE_PORTAL=1
 if [[ -z "${QT_QPA_PLATFORMTHEME:-}" && -z "${VOLTRIX_NO_QT_PORTAL:-}" ]]; then
     export QT_QPA_PLATFORMTHEME=xdgdesktopportal
 fi
+# Qt6 OpenGL widgets (e.g. Telegram Media Viewer) commit empty transparent buffers under
+# libqwayland-egl on NVIDIA; default Qt apps to XWayland (xcb) unless overridden.
+if [[ -z "${QT_QPA_PLATFORM:-}" && -z "${VOLTRIX_QT_WAYLAND:-}" ]]; then
+    export QT_QPA_PLATFORM=xcb
+fi
 if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" && -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 fi
