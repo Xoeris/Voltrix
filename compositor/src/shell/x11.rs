@@ -93,8 +93,11 @@ fn is_x11_popup_surface(surface: &X11Surface) -> bool {
     if surface.is_override_redirect() {
         return true;
     }
-    let untitled = surface.title().trim().is_empty();
-    if surface.is_transient_for().is_some() && untitled {
+    let title = surface.title();
+    let untitled = title.trim().is_empty();
+    // Avalonia's PopupRoot (CEF <select> lists, context menus, tooltips) is a normal, non-override-redirect window
+    // that is transient for its owner and carries the placeholder title "Window" (seen in the Aurevia log).
+    if surface.is_transient_for().is_some() && (untitled || title.trim() == "Window") {
         return true;
     }
     // Chromium/CEF/Avalonia <select> lists and similar widgets are small, untitled, untyped top-levels that are not
@@ -184,7 +187,7 @@ impl<BackendData: Backend> XwmHandler for AnvilState<BackendData> {
         log_x11_surface(&format!("property_notify({property:?})"), &surface);
         if let Some(window) = self.space.elements().find(|window| window.0.x11_surface() == Some(&surface)).cloned() {
             match property {
-                WmWindowProperty::WindowType | WmWindowProperty::Hints => {
+                WmWindowProperty::WindowType | WmWindowProperty::Hints | WmWindowProperty::TransientFor => {
                     let is_popup = is_x11_popup_surface(&surface);
                     window.set_role(if is_popup { super::WindowRole::Popup } else { super::WindowRole::Application });
                     if is_popup {
