@@ -2929,30 +2929,42 @@ fn paused_shortcut(modifiers: ModifiersState, keysym: Keysym, keycode: u32, scre
 }
 
 fn toggle_legion_max_fan() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static MAX_FAN_ON: AtomicBool = AtomicBool::new(false);
+
     const LEGION_MAX: &str = "/sys/devices/platform/legion/fan_maxspeed";
     const LEGION_FULL: &str = "/sys/devices/platform/legion/fan_fullspeed";
     const IDEAPAD_PATH: &str = "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode";
 
-    let (path, on_val, off_val) = if std::path::Path::new(LEGION_MAX).exists() {
-        (LEGION_MAX, "1", "0")
-    } else if std::path::Path::new(LEGION_FULL).exists() {
-        (LEGION_FULL, "1", "0")
-    } else if std::path::Path::new(IDEAPAD_PATH).exists() {
-        (IDEAPAD_PATH, "133", "0")
-    } else {
-        return;
-    };
+    let next_on = !MAX_FAN_ON.load(Ordering::Relaxed);
+    MAX_FAN_ON.store(next_on, Ordering::Relaxed);
 
-    let current = std::fs::read_to_string(path)
-        .ok()
-        .map(|s| s.trim() == on_val)
-        .unwrap_or(false);
-    let next = if current { off_val } else { on_val };
-    if let Err(err) = std::fs::write(path, next) {
-        warn!(%err, path, "Could not toggle Legion maximum fan speed");
-        return;
+    if std::path::Path::new(LEGION_MAX).exists() {
+        let _ = std::fs::write(LEGION_MAX, if next_on { "1" } else { "0" });
     }
-    let label = if next == on_val {
+    if std::path::Path::new(LEGION_FULL).exists() {
+        let _ = std::fs::write(LEGION_FULL, if next_on { "1" } else { "0" });
+    }
+    if std::path::Path::new(IDEAPAD_PATH).exists() {
+        let _ = std::fs::write(IDEAPAD_PATH, if next_on { "133" } else { "0" });
+    }
+
+    // Also update legion_hwmon pwm1/pwm2_auto_point1..10_pwm (matches Lenovo-Workspace-Toolkit)
+    if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            if dir.join("pwm1_auto_point1_pwm").exists() {
+                for i in 1..=10u32 {
+                    let pwm = if next_on { 255 } else { (i * 25).clamp(30, 255) };
+                    let val = pwm.to_string();
+                    let _ = std::fs::write(dir.join(format!("pwm1_auto_point{i}_pwm")), &val);
+                    let _ = std::fs::write(dir.join(format!("pwm2_auto_point{i}_pwm")), &val);
+                }
+            }
+        }
+    }
+
+    let label = if next_on {
         "Maximum Fan Speed: ON"
     } else {
         "Maximum Fan Speed: OFF"
