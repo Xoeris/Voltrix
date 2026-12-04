@@ -533,7 +533,17 @@ impl<BackendData: Backend> XdgShellHandler for AnvilState<BackendData> {
                 fullscreen.set(window.clone());
                 self.lock_window = Some(window.clone());
             } else if !self.locked {
-                fullscreen.set(window.clone());
+                if window.window_title().trim().eq_ignore_ascii_case("Media viewer") {
+                    // Telegram's Media viewer is a semi-transparent fullscreen overlay; keep the
+                    // desktop composited underneath instead of switching to opaque FullscreenSurface.
+                    if fullscreen.get().as_ref() == Some(&window) {
+                        fullscreen.clear();
+                    }
+                    self.space.relocate_element(&window, geometry.loc);
+                    self.space.raise_element(&window, true);
+                } else {
+                    fullscreen.set(window.clone());
+                }
             }
             if !is_shell && !is_lockscreen {
                 self.backend_data.reset_buffers(&output);
