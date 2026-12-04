@@ -2787,6 +2787,17 @@ fn process_keyboard_shortcut(modifiers: ModifiersState, keysym: Keysym, keycode:
     if let Some(action) = hardcoded_f12_prtsc(modifiers, keysym, keycode) {
         return Some(action);
     }
+    if modifiers.alt
+        && modifiers.shift
+        && !modifiers.ctrl
+        && !modifiers.logo
+        && matches!(keysym.raw(), xkb::KEY_f | xkb::KEY_F)
+        && (std::path::Path::new("/sys/devices/platform/legion/fan_fullspeed").exists()
+            || std::path::Path::new("/sys/devices/platform/legion/fan_maxspeed").exists()
+            || std::path::Path::new("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode").exists())
+    {
+        return Some(KeyAction::ToggleLegionMaxFan);
+    }
     if screenshot_pending && keysym.raw() == xkb::KEY_Escape {
         return Some(KeyAction::CancelScreenshot);
     }
@@ -2916,11 +2927,14 @@ fn paused_shortcut(modifiers: ModifiersState, keysym: Keysym, keycode: u32, scre
 }
 
 fn toggle_legion_max_fan() {
-    const LEGION_PATH: &str = "/sys/devices/platform/legion/fan_fullspeed";
+    const LEGION_MAX: &str = "/sys/devices/platform/legion/fan_maxspeed";
+    const LEGION_FULL: &str = "/sys/devices/platform/legion/fan_fullspeed";
     const IDEAPAD_PATH: &str = "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode";
 
-    let (path, on_val, off_val) = if std::path::Path::new(LEGION_PATH).exists() {
-        (LEGION_PATH, "1", "0")
+    let (path, on_val, off_val) = if std::path::Path::new(LEGION_MAX).exists() {
+        (LEGION_MAX, "1", "0")
+    } else if std::path::Path::new(LEGION_FULL).exists() {
+        (LEGION_FULL, "1", "0")
     } else if std::path::Path::new(IDEAPAD_PATH).exists() {
         (IDEAPAD_PATH, "133", "0")
     } else {
