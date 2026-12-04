@@ -2939,17 +2939,8 @@ fn toggle_legion_max_fan() {
     let next_on = !MAX_FAN_ON.load(Ordering::Relaxed);
     MAX_FAN_ON.store(next_on, Ordering::Relaxed);
 
-    if std::path::Path::new(LEGION_MAX).exists() {
-        let _ = std::fs::write(LEGION_MAX, if next_on { "1" } else { "0" });
-    }
-    if std::path::Path::new(LEGION_FULL).exists() {
-        let _ = std::fs::write(LEGION_FULL, if next_on { "1" } else { "0" });
-    }
-    if std::path::Path::new(IDEAPAD_PATH).exists() {
-        let _ = std::fs::write(IDEAPAD_PATH, if next_on { "133" } else { "0" });
-    }
-
-    // Also update legion_hwmon pwm1/pwm2_auto_point1..10_pwm (matches Lenovo-Workspace-Toolkit)
+    // 1. Instant fan speed switch first (all 10 hwmon points immediately to 255 or normal curve),
+    // matching Lenovo-Workspace-Toolkit's LinuxLegionHardwareService.SetCustomPowerLimitsAsync.
     if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
         for entry in entries.flatten() {
             let dir = entry.path();
@@ -2962,6 +2953,17 @@ fn toggle_legion_max_fan() {
                 }
             }
         }
+    }
+
+    // 2. Write legion_laptop fan_maxspeed / fan_fullspeed and ideapad_acpi fan_mode (2 = Max, 0 = Auto).
+    if std::path::Path::new(LEGION_MAX).exists() {
+        let _ = std::fs::write(LEGION_MAX, if next_on { "1" } else { "0" });
+    }
+    if std::path::Path::new(LEGION_FULL).exists() {
+        let _ = std::fs::write(LEGION_FULL, if next_on { "1" } else { "0" });
+    }
+    if std::path::Path::new(IDEAPAD_PATH).exists() {
+        let _ = std::fs::write(IDEAPAD_PATH, if next_on { "2" } else { "0" });
     }
 
     let label = if next_on {
