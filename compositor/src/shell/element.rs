@@ -263,6 +263,17 @@ impl WindowElement {
     /// Return the unmodified Wayland title used for per-display shell routing.
     /// `window_app_metadata().1` is intentionally a shortened app label and
     /// drops title suffixes such as `[1]`.
+    pub(crate) fn is_fullscreen_window(&self) -> bool {
+        match self.0.underlying_surface() {
+            WindowSurface::Wayland(surface) => surface
+                .current_state()
+                .states
+                .contains(smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State::Fullscreen),
+            #[cfg(feature = "xwayland")]
+            WindowSurface::X11(surface) => surface.is_fullscreen(),
+        }
+    }
+
     pub(crate) fn window_title(&self) -> String {
         match self.0.underlying_surface() {
             WindowSurface::Wayland(surface) => smithay::wayland::compositor::with_states(
@@ -1057,7 +1068,14 @@ impl WindowElement {
         // Client-drawn app windows (Chromium/Electron/CEF with their own frame, e.g. Claude Desktop) are neither
         // SSD nor extended-titlebar, so they used to take the fast path below and got no rounding or outline.
         // In Rounded theme send plain applications through the decorated path too.
-        let is_client_drawn_app = !is_shell_or_auth_surface && !is_ssd && !is_extended && is_rounded_theme_enabled();
+        // Only real, titled, non-fullscreen applications get the rounded frame. Untitled surfaces are menus/dropdowns/
+        // viewers, and fullscreen windows must stay square and untouched.
+        let is_client_drawn_app = !is_shell_or_auth_surface
+            && !is_ssd
+            && !is_extended
+            && is_rounded_theme_enabled()
+            && !window_title.trim().is_empty()
+            && !self.is_fullscreen_window();
         if !is_ssd && !is_extended && !is_client_drawn_app && (self.decoration_state().animation.is_none() || is_shell_or_auth_surface) {
             let mut elements: Vec<WindowBaseRenderElement<R>> = AsRenderElements::render_elements(
                 &self.0, renderer, location, scale, alpha,

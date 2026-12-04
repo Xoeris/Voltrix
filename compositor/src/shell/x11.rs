@@ -56,6 +56,39 @@ impl<BackendData: Backend> XWaylandShellHandler for AnvilState<BackendData> {
     }
 }
 
+/// Dumps everything the classifier looks at. Enable with `VOLTRIX_LOG_X11=1`, open the broken dropdown/viewer,
+/// and read the `voltrix::x11` lines in the compositor log.
+fn log_x11_surface(tag: &str, surface: &X11Surface) {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*ENABLED.get_or_init(|| std::env::var_os("VOLTRIX_LOG_X11").is_some()) {
+        return;
+    }
+    let exe = surface
+        .pid()
+        .and_then(|pid| std::fs::read_link(format!("/proc/{pid}/exe")).ok())
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
+    tracing::info!(
+        target: "voltrix::x11",
+        "{tag}: id={} title={:?} class={:?} instance={:?} exe={:?} type={:?} override_redirect={} transient_for={:?} \
+         decorated={} input={:?} fullscreen={} maximized={} geometry={:?} last_configure={:?} => popup={}",
+        surface.window_id(),
+        surface.title(),
+        surface.class(),
+        surface.instance(),
+        exe,
+        surface.window_type(),
+        surface.is_override_redirect(),
+        surface.is_transient_for(),
+        surface.is_decorated(),
+        surface.input_model(),
+        surface.is_fullscreen(),
+        surface.is_maximized(),
+        surface.geometry(),
+        surface.last_configure(),
+        is_x11_popup_surface(surface),
+    );
+}
+
 fn is_x11_popup_surface(surface: &X11Surface) -> bool {
     if surface.is_override_redirect() {
         return true;
@@ -63,6 +96,17 @@ fn is_x11_popup_surface(surface: &X11Surface) -> bool {
     let untitled = surface.title().trim().is_empty();
     if surface.is_transient_for().is_some() && untitled {
         return true;
+    }
+    // Chromium/CEF/Avalonia <select> lists and similar widgets are small, untitled, untyped top-levels that are not
+    // marked override-redirect. Real applications always carry a title, so treat those as popups too.
+    if untitled
+        && !surface.is_fullscreen()
+        && matches!(surface.window_type(), None | Some(WmWindowType::Normal))
+    {
+        let geo = surface.geometry();
+        if (geo.size.w as i64) * (geo.size.h as i64) <= 1_000_000 {
+            return true;
+        }
     }
     match surface.window_type() {
         Some(
@@ -137,6 +181,7 @@ impl<BackendData: Backend> XwmHandler for AnvilState<BackendData> {
     fn new_window(&mut self, _xwm: XwmId, _window: X11Surface) {}
 
     fn property_notify(&mut self, _xwm: XwmId, surface: X11Surface, property: WmWindowProperty) {
+        log_x11_surface(&format!("property_notify({property:?})"), &surface);
         if let Some(window) = self.space.elements().find(|window| window.0.x11_surface() == Some(&surface)).cloned() {
             match property {
                 WmWindowProperty::WindowType | WmWindowProperty::Hints => {
@@ -159,6 +204,7 @@ impl<BackendData: Backend> XwmHandler for AnvilState<BackendData> {
 
     fn map_window_request(&mut self, _xwm: XwmId, window: X11Surface) {
         window.set_mapped(true).unwrap();
+        log_x11_surface("map_window_request", &window);
         let is_popup = is_x11_popup_surface(&window);
         let is_transient = !is_popup && is_x11_transient_or_dialog(&window);
         let accepts_focus = !is_popup && window.input_model() != WmInputModel::None;
@@ -282,6 +328,7 @@ impl<BackendData: Backend> XwmHandler for AnvilState<BackendData> {
     }
 
     fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
+        log_x11_surface("mapped_override_redirect_window", &window);
         let location = window.last_configure().loc;
         let window = WindowElement(Window::new_x11_window(window));
         window.set_role(super::WindowRole::Popup);
