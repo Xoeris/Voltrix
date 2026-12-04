@@ -1345,6 +1345,12 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
                     if let Ok(n) = stream.read(&mut command) {
                         let command_text = std::str::from_utf8(&command[..n]).ok();
                         if credentials.uid == unsafe { libc::geteuid() } {
+                            if let Some(cmd) = command_text.map(str::trim) {
+                                if let Some(rest) = cmd.strip_prefix("serpher-") {
+                                    data.handle_serpher_command(rest);
+                                    continue;
+                                }
+                            }
                             if command_text == Some("outputs") {
                                 let mut listed = data.space.outputs().collect::<Vec<_>>();
                                 listed.sort_by_key(|output| (!output.name().starts_with("eDP"), output.name()));
@@ -4487,6 +4493,131 @@ pub trait Backend {
 
 
 /// `rect` scaled by `factor` about `centre` (positions spread out from the centre as well as sizes growing): a camera zoom of the whole workspace.
+pub static SERPHER_CAPTURE_ACTIVE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+impl<BackendData: Backend> AnvilState<BackendData> {
+    pub fn handle_serpher_command(&mut self, cmd: &str) {
+        use smithay::backend::input::{Axis, AxisSource, ButtonState, KeyState};
+        use smithay::input::keyboard::{FilterResult, Keycode};
+        use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
+        use smithay::utils::SERIAL_COUNTER;
+
+        let time = smithay::backend::input::InputTime::from_millis(self.clock.now().as_millis() as u32);
+        if cmd == "capture-start" {
+            SERPHER_CAPTURE_ACTIVE.store(true, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
+        if cmd == "capture-stop" {
+            SERPHER_CAPTURE_ACTIVE.store(false, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
+        if let Some(args) = cmd.strip_prefix("pointer-abs ") {
+            let mut it = args.split_whitespace();
+            if let (Some(Ok(x)), Some(Ok(y))) = (
+                it.next().map(str::parse::<f64>),
+                it.next().map(str::parse::<f64>),
+            ) {
+                let location = (x, y).into();
+                let under = self.surface_under(location);
+                let pointer = self.seat.get_pointer().unwrap();
+                pointer.motion(
+                    self,
+                    under,
+                    &MotionEvent {
+                        location,
+                        serial: SERIAL_COUNTER.next_serial(),
+                        time,
+                    },
+                );
+                pointer.frame(self);
+            }
+            return;
+        }
+        if let Some(args) = cmd.strip_prefix("pointer-rel ") {
+            let mut it = args.split_whitespace();
+            if let (Some(Ok(dx)), Some(Ok(dy))) = (
+                it.next().map(str::parse::<f64>),
+                it.next().map(str::parse::<f64>),
+            ) {
+                let pointer = self.seat.get_pointer().unwrap();
+                let cur = pointer.current_location();
+                let location = (cur.x + dx, cur.y + dy).into();
+                let under = self.surface_under(location);
+                pointer.motion(
+                    self,
+                    under,
+                    &MotionEvent {
+                        location,
+                        serial: SERIAL_COUNTER.next_serial(),
+                        time,
+                    },
+                );
+                pointer.frame(self);
+            }
+            return;
+        }
+        if let Some(args) = cmd.strip_prefix("pointer-btn ") {
+            let mut it = args.split_whitespace();
+            if let (Some(Ok(button)), Some(Ok(state))) = (
+                it.next().map(str::parse::<u32>),
+                it.next().map(str::parse::<u32>),
+            ) {
+                let pointer = self.seat.get_pointer().unwrap();
+                pointer.button(
+                    self,
+                    &ButtonEvent {
+                        button,
+                        state: if state != 0 { ButtonState::Pressed } else { ButtonState::Released },
+                        serial: SERIAL_COUNTER.next_serial(),
+                        time,
+                    },
+                );
+                pointer.frame(self);
+            }
+            return;
+        }
+        if let Some(args) = cmd.strip_prefix("pointer-axis ") {
+            let mut it = args.split_whitespace();
+            if let (Some(Ok(dx)), Some(Ok(dy))) = (
+                it.next().map(str::parse::<f64>),
+                it.next().map(str::parse::<f64>),
+            ) {
+                let pointer = self.seat.get_pointer().unwrap();
+                let mut frame = AxisFrame::new(time).source(AxisSource::Wheel);
+                if dx.abs() > 0.001 {
+                    frame = frame.value(Axis::Horizontal, dx);
+                }
+                if dy.abs() > 0.001 {
+                    frame = frame.value(Axis::Vertical, dy);
+                }
+                pointer.axis(self, frame);
+                pointer.frame(self);
+            }
+            return;
+        }
+        if let Some(args) = cmd.strip_prefix("key ") {
+            let mut it = args.split_whitespace();
+            if let (Some(Ok(code)), Some(Ok(state))) = (
+                it.next().map(str::parse::<u32>),
+                it.next().map(str::parse::<u32>),
+            ) {
+                if let Some(keyboard) = self.seat.get_keyboard() {
+                    let key_state = if state != 0 { KeyState::Pressed } else { KeyState::Released };
+                    keyboard.input::<(), _>(
+                        self,
+                        Keycode::new(code.saturating_add(8)),
+                        key_state,
+                        SERIAL_COUNTER.next_serial(),
+                        time,
+                        |_, _, _| FilterResult::Forward,
+                    );
+                }
+            }
+        }
+    }
+}
+
 fn zoom_rect(rect: Rectangle<i32, Logical>, centre: Point<f64, Logical>, factor: f64) -> Rectangle<i32, Logical> {
     let x = centre.x + (rect.loc.x as f64 - centre.x) * factor;
     let y = centre.y + (rect.loc.y as f64 - centre.y) * factor;
