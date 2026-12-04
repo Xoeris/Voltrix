@@ -12,6 +12,16 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // Guard against CefGlue's AvaloniaPopup crashing the browser if its internal Window is
+        // closed externally and later re-shown ("Cannot re-show a closed window").
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            if (e.Exception is InvalidOperationException ioe
+                && ioe.Message.Contains("Cannot re-show a closed window", StringComparison.Ordinal))
+            {
+                e.Handled = true;
+            }
+        };
         Store.Load();
         Store.WipeWebDataIfRequested();
         Extensions.Load();
