@@ -1883,6 +1883,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
                     | KeyAction::WorkspaceStep(_)
                     | KeyAction::ToggleShowDesktop
                     | KeyAction::Lock
+                    | KeyAction::ToggleLegionMaxFan
                     | KeyAction::ToggleSessionManager
                     | KeyAction::Hardware(_)
                     | KeyAction::Capture(_)
@@ -2146,6 +2147,7 @@ impl AnvilState<UdevData> {
                     | KeyAction::WorkspaceStep(_)
                     | KeyAction::ToggleShowDesktop
                     | KeyAction::Lock
+                    | KeyAction::ToggleLegionMaxFan
                     | KeyAction::ToggleSessionManager
                     | KeyAction::Hardware(_)
                     | KeyAction::Capture(_)
@@ -2998,6 +3000,7 @@ impl<BackendData: Backend> VirtualKeyboardHandler for AnvilState<BackendData> {
                 match self.keyboard_key_to_action::<VirtualKeyboardBackend>(event) {
                     action @ (KeyAction::None
                     | KeyAction::Lock
+                    | KeyAction::ToggleLegionMaxFan
                     | KeyAction::ToggleSessionManager
                     | KeyAction::Quit
                     | KeyAction::ToggleLauncher
