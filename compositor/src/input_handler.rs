@@ -2934,17 +2934,21 @@ fn toggle_legion_max_fan() {
 
     const LEGION_MAX: &str = "/sys/devices/platform/legion/fan_maxspeed";
     const LEGION_FULL: &str = "/sys/devices/platform/legion/fan_fullspeed";
+    const LEGION_LOCK: &str = "/sys/devices/platform/legion/lockfancontroller";
     const IDEAPAD_PATH: &str = "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode";
 
     let next_on = !MAX_FAN_ON.load(Ordering::Relaxed);
     MAX_FAN_ON.store(next_on, Ordering::Relaxed);
 
-    // 1. Write legion_laptop fan_maxspeed / fan_fullspeed and ideapad_acpi fan_mode first.
+    // 1. Write legion_laptop fan_maxspeed / fan_fullspeed / lockfancontroller and ideapad_acpi fan_mode.
     if std::path::Path::new(LEGION_MAX).exists() {
         let _ = std::fs::write(LEGION_MAX, if next_on { "1\n" } else { "0\n" });
     }
     if std::path::Path::new(LEGION_FULL).exists() {
         let _ = std::fs::write(LEGION_FULL, if next_on { "1\n" } else { "0\n" });
+    }
+    if std::path::Path::new(LEGION_LOCK).exists() {
+        let _ = std::fs::write(LEGION_LOCK, if next_on { "1\n" } else { "0\n" });
     }
     if std::path::Path::new(IDEAPAD_PATH).exists() {
         let _ = std::fs::write(IDEAPAD_PATH, if next_on { "2\n" } else { "0\n" });
