@@ -273,6 +273,9 @@ impl WindowElement {
     }
 
     pub(crate) fn is_fullscreen_window(&self) -> bool {
+        if self.window_title().trim().eq_ignore_ascii_case("Media viewer") {
+            return true;
+        }
         match self.0.underlying_surface() {
             WindowSurface::Wayland(surface) => surface.with_pending_state(|s| {
                 s.states.contains(
