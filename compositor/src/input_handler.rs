@@ -2939,31 +2939,31 @@ fn toggle_legion_max_fan() {
     let next_on = !MAX_FAN_ON.load(Ordering::Relaxed);
     MAX_FAN_ON.store(next_on, Ordering::Relaxed);
 
-    // 1. Instant fan speed switch first (all 10 hwmon points immediately to 255 or normal curve),
-    // matching Lenovo-Workspace-Toolkit's LinuxLegionHardwareService.SetCustomPowerLimitsAsync.
+    // 1. Write legion_laptop fan_maxspeed / fan_fullspeed and ideapad_acpi fan_mode first.
+    if std::path::Path::new(LEGION_MAX).exists() {
+        let _ = std::fs::write(LEGION_MAX, if next_on { "1\n" } else { "0\n" });
+    }
+    if std::path::Path::new(LEGION_FULL).exists() {
+        let _ = std::fs::write(LEGION_FULL, if next_on { "1\n" } else { "0\n" });
+    }
+    if std::path::Path::new(IDEAPAD_PATH).exists() {
+        let _ = std::fs::write(IDEAPAD_PATH, if next_on { "2\n" } else { "0\n" });
+    }
+
+    // 2. Write all 10 hwmon pwm1/pwm2 auto_point curves LAST so the EC does not reset them
+    // back to 25 and fans ramp to maximum speed immediately.
     if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
         for entry in entries.flatten() {
             let dir = entry.path();
             if dir.join("pwm1_auto_point1_pwm").exists() {
                 for i in 1..=10u32 {
                     let pwm = if next_on { 255 } else { (i * 25).clamp(30, 255) };
-                    let val = pwm.to_string();
+                    let val = format!("{pwm}\n");
                     let _ = std::fs::write(dir.join(format!("pwm1_auto_point{i}_pwm")), &val);
                     let _ = std::fs::write(dir.join(format!("pwm2_auto_point{i}_pwm")), &val);
                 }
             }
         }
-    }
-
-    // 2. Write legion_laptop fan_maxspeed / fan_fullspeed and ideapad_acpi fan_mode (2 = Max, 0 = Auto).
-    if std::path::Path::new(LEGION_MAX).exists() {
-        let _ = std::fs::write(LEGION_MAX, if next_on { "1" } else { "0" });
-    }
-    if std::path::Path::new(LEGION_FULL).exists() {
-        let _ = std::fs::write(LEGION_FULL, if next_on { "1" } else { "0" });
-    }
-    if std::path::Path::new(IDEAPAD_PATH).exists() {
-        let _ = std::fs::write(IDEAPAD_PATH, if next_on { "2" } else { "0" });
     }
 
     let label = if next_on {
