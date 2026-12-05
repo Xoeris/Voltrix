@@ -1,6 +1,7 @@
 # Voltrix
 
-<img width="3840" height="2160" alt="54048" src="https://github.com/user-attachments/assets/a564fbe8-2285-4a54-bf89-bed5b50c3e24" />
+<img width="3840" height="2160" alt="Xoeris Voltrix Artwork (Compressed)" src="https://github.com/user-attachments/assets/32d0d369-6d35-4a33-8f32-06e02c8c8ed6" />
+
 
 A Wayland desktop for Linux: its own compositor written in Rust on Smithay, a desktop shell and a set of apps
 written in C# with Avalonia. It replaces the display manager too, with its own session selector and lock screen.
