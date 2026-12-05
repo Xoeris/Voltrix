@@ -165,6 +165,8 @@ The compositor and shell provide common desktop actions, including Super-based a
 
 The lock and logout shortcuts are `Super+L` and `Super+M`. `Super+Tab` opens the recent-apps interface. Bare Print Screen captures the screen immediately; Shift+Print Screen starts region selection, and Escape cancels an active selection. Some keyboard firmware reports Print Screen under a different key or modifier combination, so behavior may vary by device.
 
+On Lenovo Legion laptops with the `legion_laptop` driver, `Alt+Shift+1` to `Alt+Shift+4` set a fan tier (Quiet, Balanced, High, Performance) and `Alt+Shift+F` toggles full fan speed. Both switch the power mode to Custom first, because the firmware only follows the fan curve there; turning full speed off restores the previous mode. Full speed only works on AC power, and Voltrix shows a notice when the charger is unplugged.
+
 ## `vlt` command reference
 
 Run `vlt help` or `vlt -h` for the installed command's usage. Running `vlt` without arguments prints a short help hint. Paths containing spaces should be quoted. Wallpaper and profile changes are stored for the current user; some display and hardware actions require a supported output or utility.
@@ -283,7 +285,7 @@ vlt set display effect invert
 vlt set display off
 ```
 
-Display scaling, monitor selection, rotation, and FPS capping are applied through Voltrix's compositor IPC and config (`~/.config/voltrix/display-fps.conf`); they do not depend on `wlr-randr` or the wlr output-management protocol. Brightness requires supported backlight hardware and `brightnessctl`. `vlt set display off` detects the motherboard/system vendor from DMI (`/sys/class/dmi/id/`) to pick the matching backlight driver + `bl_power` blanking on laptops, and falls back to VESA DPMS power-off (`ddcutil setvcp D6 04`) on desktop motherboards without an internal backlight. Audio supports the available `wpctl` or `pactl` integration.
+Display scaling, monitor selection, rotation, and FPS capping are applied through Voltrix's compositor IPC and config (`~/.config/voltrix/display-fps.conf`); they do not depend on `wlr-randr` or the wlr output-management protocol. The internal panel's refresh rate follows `refresh_hz` in `~/.config/voltrix/display.json` (for example `{"refresh_hz": 60}`), applied at startup and within two seconds of the file changing; the panel's supported rates are published to `$XDG_RUNTIME_DIR/voltrix/panel-rates`. Brightness requires supported backlight hardware and `brightnessctl`. `vlt set display off` detects the motherboard/system vendor from DMI (`/sys/class/dmi/id/`) to pick the matching backlight driver + `bl_power` blanking on laptops, and falls back to VESA DPMS power-off (`ddcutil setvcp D6 04`) on desktop motherboards without an internal backlight. Audio supports the available `wpctl` or `pactl` integration.
 
 ### User profile
 
