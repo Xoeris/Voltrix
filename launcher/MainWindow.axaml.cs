@@ -1129,7 +1129,8 @@ public partial class MainWindow : Window
             UpdateBatteryIcon(batteryPath, capacity, status);
             var rawProfile = SafeRead("/sys/firmware/acpi/platform_profile")?.Trim();
             var ppdProfile = (await RunCommandAsync("powerprofilesctl", "get")).Trim();
-            var profile = rawProfile == "max-power" ? "extreme" : ppdProfile;
+            var profile = rawProfile == "max-power" || _zenithActive || File.Exists("/run/voltrix-zenith-active") ? "extreme"
+                : rawProfile == "custom" ? "custom" : ppdProfile;
             if (!IsCurrent()) return;
             QuickPanelToggle.IsVisible = false;
             QuickPanelState.Text = capacity is null ? "No battery detected" : $"Remaining: {capacity}%";
@@ -1137,8 +1138,10 @@ public partial class MainWindow : Window
             AddQuickActionItem("Power Saver", profile == "power-saver" ? "Selected" : "Select", async () => { await SetPowerProfileAsync("power-saver", rawProfile); if (IsCurrent()) await RefreshQuickPanelAsync(); }, iconSource: "Assets/quick-settings/xoeris_power_saver.svg");
             AddQuickActionItem("Balanced", profile == "balanced" ? "Selected" : "Select", async () => { await SetPowerProfileAsync("balanced", rawProfile); if (IsCurrent()) await RefreshQuickPanelAsync(); }, iconSource: "Assets/quick-settings/xoeris_power_balance.svg");
             AddQuickActionItem("Performance", profile == "performance" ? "Selected" : "Select", async () => { await SetPowerProfileAsync("performance", rawProfile); if (IsCurrent()) await RefreshQuickPanelAsync(); }, iconSource: "Assets/quick-settings/xoeris_power_performance.svg");
-            if (HasExtremePowerProfile())
-                AddQuickActionItem("Extreme", profile == "extreme" ? "Selected" : "Select", async () => { await SetPowerProfileAsync("extreme", rawProfile); if (IsCurrent()) await RefreshQuickPanelAsync(); }, iconSource: "Assets/quick-settings/xoeris_power_extreme.svg");
+            // Extreme is Voltrix's zenith mode: firmware max-power when offered, otherwise performance + max CPU governor/turbo.
+            AddQuickActionItem("Extreme", profile == "extreme" ? "Selected" : "Select", async () => { await SetPowerProfileAsync("extreme", rawProfile); if (IsCurrent()) await RefreshQuickPanelAsync(); }, iconSource: "Assets/quick-settings/xoeris_power_extreme.svg");
+            if (HasCustomPowerProfile())
+                AddQuickActionItem("Custom", profile == "custom" ? "Selected" : "Select", async () => { await SetPowerProfileAsync("custom", rawProfile); if (IsCurrent()) await RefreshQuickPanelAsync(); }, iconSource: "Assets/quick-settings/xoeris_power.svg");
             SetQuickPanelHeight();
         }
     }
@@ -1203,10 +1206,22 @@ public partial class MainWindow : Window
         return choices is not null && choices.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains("max-power");
     }
 
+    private static bool HasCustomPowerProfile()
+    {
+        var choices = SafeRead("/sys/firmware/acpi/platform_profile_choices");
+        return choices is not null && choices.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains("custom");
+    }
+
     private async Task<string> SetPowerProfileAsync(string profile, string? currentRawProfile)
     {
         string result;
-        if (profile == "extreme")
+        if (profile == "custom")
+        {
+            if (currentRawProfile == "max-power" || _zenithActive || File.Exists("/run/voltrix-zenith-active"))
+                await RunCommandAsync("sudo", "-n", "/usr/local/bin/vlt.power", "zenith", "off", "balanced");
+            result = await RunCommandAsync("sudo", "-n", "/usr/local/bin/vlt.power", "profile", "custom");
+        }
+        else if (profile == "extreme")
         {
             result = await RunCommandAsync("sudo", "-n", "/usr/local/bin/vlt.power", "zenith", "on");
         }

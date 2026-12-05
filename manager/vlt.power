@@ -4,7 +4,7 @@
   vlt.power close-lid shutdown|sleep|none
   vlt.power open-lid autostart|none|status
   vlt.power power-button shutdown|sleep|none
-  vlt.power profile low-power|power-saver|balanced|performance|max-power|extreme|status
+  vlt.power profile low-power|power-saver|balanced|performance|max-power|extreme|custom|status
   vlt.power status            # prints: laptop yes|no, close-lid X, power-button Y, open-lid Z
 """
 from dataclasses import dataclass
@@ -50,6 +50,7 @@ PROFILE_ALIASES = {
     'performance': 'performance',
     'max-power': 'max-power',
     'extreme': 'max-power',
+    'custom': 'custom',
 }
 PPD_PROFILE_MAP = {
     'low-power': 'power-saver',
@@ -394,6 +395,20 @@ def set_platform_profile(mode: str, sys_root: Path = Path('/sys')) -> str:
     if choices and target not in choices:
         raise LookupError(f"voltrix: thermal profile '{target}' is not supported (choices: {' '.join(choices)}).")
 
+    if target == 'custom':
+        # The legacy firmware/acpi file refuses 'custom' (EINVAL); only the
+        # platform-profile class devices accept it. power-profiles-daemon has no custom mode.
+        written = False
+        for class_profile in sorted((sys_root / 'class/platform-profile').glob('*/profile')):
+            choices_file = class_profile.with_name('choices')
+            if choices_file.is_file() and 'custom' in choices_file.read_text(encoding='utf-8', errors='replace').split():
+                class_profile.write_text('custom\n', encoding='utf-8')
+                written = True
+        if not written:
+            raise LookupError("voltrix: thermal profile 'custom' is not supported on this hardware.")
+        Path('/run/voltrix-zenith-active').unlink(missing_ok=True)
+        return target
+
     ppctl = shutil.which('powerprofilesctl')
     if ppctl:
         subprocess.run([ppctl, 'set', PPD_PROFILE_MAP[target]], check=False, capture_output=True, text=True)
@@ -575,7 +590,7 @@ def main(argv, sys_root: Path = Path('/sys'), proc_root: Path = Path('/proc')):
             print(f'profile {current}{suffix}')
             return 0
         if len(argv) != 2 or argv[1] not in PROFILE_ALIASES:
-            print('Usage: vlt.power profile low-power|power-saver|balanced|performance|max-power|extreme|status', file=sys.stderr)
+            print('Usage: vlt.power profile low-power|power-saver|balanced|performance|max-power|extreme|custom|status', file=sys.stderr)
             return 2
         if os.geteuid() != 0:
             print('voltrix: root is required to change ACPI platform_profile.', file=sys.stderr)
