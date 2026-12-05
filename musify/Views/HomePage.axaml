@@ -9,15 +9,15 @@
 
       <!-- HEADER -->
       <DockPanel Margin="0,0,0,28">
-        <Border DockPanel.Dock="Right" Background="#121218" Width="280" Height="36" CornerRadius="18" BorderBrush="#202028" BorderThickness="1"
+        <Border DockPanel.Dock="Right" Background="{DynamicResource VoltSubtleBrush}" Width="280" Height="36" CornerRadius="18" BorderBrush="{DynamicResource VoltBorderBrush}" BorderThickness="1"
                 Cursor="Hand" PointerPressed="SearchBox_PointerPressed" VerticalAlignment="Center">
           <Grid>
-            <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_search.svg" Foreground="#5A5A68" Width="16" Height="16" HorizontalAlignment="Left" Margin="12,0,0,0"/>
-            <TextBlock Text="SEARCH SONGS, ARTISTS, ALBUMS" Foreground="#5A5A68" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="38,0,0,0"/>
+            <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_search.svg" Foreground="{DynamicResource VoltSubtextBrush}" Width="16" Height="16" HorizontalAlignment="Left" Margin="12,0,0,0"/>
+            <TextBlock Text="SEARCH SONGS, ARTISTS, ALBUMS" Foreground="{DynamicResource VoltSubtextBrush}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="38,0,0,0"/>
           </Grid>
         </Border>
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="{Binding Greeting}" Foreground="#F0F0F5" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding Greeting}" Foreground="{DynamicResource VoltTextBrush}" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
           <TextBlock Text="Your music, on every desktop." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/>
         </StackPanel>
       </DockPanel>
@@ -26,7 +26,7 @@
       <Border Classes="dashCard" Padding="32" IsVisible="{Binding IsEmpty}" Margin="0,0,0,28">
         <StackPanel HorizontalAlignment="Center" Spacing="10">
           <local:SvgIcon Source="avares://Musify/resources/svg/xoeris_music_note.svg" Width="44" Height="44" Foreground="#555566"/>
-          <TextBlock Text="No music found yet" Foreground="#F0F0F5" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
+          <TextBlock Text="No music found yet" Foreground="{DynamicResource VoltTextBrush}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center"/>
           <TextBlock Text="Musify scans your Music and Downloads folders. Add another folder to include more songs." Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"/>
           <Button Classes="squareButton accent" Content="+  ADD MUSIC FOLDER" HorizontalAlignment="Center" Margin="0,8,0,0" Click="AddFolder_Click"/>
         </StackPanel>

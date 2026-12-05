@@ -1,3 +1,4 @@
+using XIME.Media;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -311,18 +312,34 @@ public sealed class MetadataStudioService
 
     public async Task<List<LyricsSearchResult>> SearchLyricsAsync(string title, string artist, CancellationToken ct = default)
     {
-        var url = $"https://lrclib.net/api/search?track_name={Uri.EscapeDataString(title)}&artist_name={Uri.EscapeDataString(artist)}";
-        using var doc = JsonDocument.Parse(await Http.GetStringAsync(url, ct));
         var results = new List<LyricsSearchResult>();
-        if (doc.RootElement.ValueKind != JsonValueKind.Array) return results;
-        foreach (var item in doc.RootElement.EnumerateArray())
+        // Prioritize Word-by-Word Enhanced LRC by default
+        try
         {
-            results.Add(new LyricsSearchResult(
-                item.TryGetProperty("trackName", out var tn) ? tn.GetString() ?? title : title,
-                item.TryGetProperty("artistName", out var an) ? an.GetString() ?? artist : artist,
-                item.TryGetProperty("plainLyrics", out var pl) ? pl.GetString() : null,
-                item.TryGetProperty("syncedLyrics", out var sl) ? sl.GetString() : null));
+            var smart = await SmartLyricsRetriever.FetchLyricsAsync(title, artist, null, 0, ct);
+            if (!string.IsNullOrWhiteSpace(smart))
+            {
+                string label = SmartLyricsRetriever.IsWordByWordLrc(smart) ? $"{title} (Word-by-Word)" : title;
+                results.Add(new LyricsSearchResult(label, artist, SmartLyricsRetriever.StripTimestamps(smart), smart.Trim()));
+            }
         }
+        catch { }
+
+        try
+        {
+            var url = $"https://lrclib.net/api/search?track_name={Uri.EscapeDataString(title)}&artist_name={Uri.EscapeDataString(artist)}";
+            using var doc = JsonDocument.Parse(await Http.GetStringAsync(url, ct));
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return results;
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                results.Add(new LyricsSearchResult(
+                    item.TryGetProperty("trackName", out var tn) ? tn.GetString() ?? title : title,
+                    item.TryGetProperty("artistName", out var an) ? an.GetString() ?? artist : artist,
+                    item.TryGetProperty("plainLyrics", out var pl) ? pl.GetString() : null,
+                    item.TryGetProperty("syncedLyrics", out var sl) ? sl.GetString() : null));
+            }
+        }
+        catch { }
         return results;
     }
 

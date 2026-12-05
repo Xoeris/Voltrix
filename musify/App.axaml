@@ -437,15 +437,15 @@
 
     <!-- Card (grids: tracks, playlists, languages) -->
     <Style Selector="Border.mCard">
-      <Setter Property="Background" Value="#0D0D14"/>
-      <Setter Property="BorderBrush" Value="#1A1A24"/>
+      <Setter Property="Background" Value="{DynamicResource VoltCardBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource VoltBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="12"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="Border.mCard:pointerover">
       <Setter Property="BorderBrush" Value="{StaticResource AccentYellowBrush}"/>
-      <Setter Property="Background" Value="#121220"/>
+      <Setter Property="Background" Value="{DynamicResource VoltHoverBrush}"/>
     </Style>
     <Style Selector="Border.mCard:pointerover Border.playOverlay">
       <Setter Property="Opacity" Value="1"/>

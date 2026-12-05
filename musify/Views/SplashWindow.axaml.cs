@@ -9,7 +9,7 @@ namespace Musify.Views;
 
 /// <summary>
 /// Startup splash in the Horizone Engine style. Unlike the Engine's timed steps, each stage waits for the real work:
-/// the audio engine (VLC loads its plugins) and the library database, then the main window is built and shown.
+/// the audio engine and the library database, then the main window is built and shown.
 /// Turned off in Settings -> Startup ("Show splash screen").
 /// </summary>
 public partial class SplashWindow : Window
@@ -17,7 +17,7 @@ public partial class SplashWindow : Window
     /// <summary>Keeps the splash up long enough to read, even when everything is already warm.</summary>
     private static readonly TimeSpan MinimumShown = TimeSpan.FromMilliseconds(600);
 
-    // The bar creeps toward the end of the current stage while its work runs (VLC can take a few seconds and reports no
+    // The bar creeps toward the end of the current stage while its work runs (the database can take a few seconds and reports no
     // progress of its own), and jumps ahead as soon as the stage completes, so it never sits still.
     private readonly DispatcherTimer _ticker = new() { Interval = TimeSpan.FromMilliseconds(30) };
     private double _shown, _stageCeiling;

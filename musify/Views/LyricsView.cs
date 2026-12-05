@@ -1,3 +1,4 @@
+using XIME.Media;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -8,7 +9,6 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Musify.Core;
-using XIME.Media;
 
 namespace Musify.Views;
 
@@ -216,7 +216,7 @@ public class LyricsView : Control
 
             // If time jumped significantly (manual seek on seekbar or externally), snap immediately
             bool isJump = _currentTime >= 0 && Math.Abs(newTime - _currentTime) > 1000;
-            // libVLC reports the position coarsely and unevenly; snapping to each report made the word sweep jerk back and forth.
+            // The player reports the position coarsely and unevenly; snapping to each report made the word sweep jerk back and forth.
             long predicted = Now();
             _currentTime = newTime;
             _baseTime = !isJump && predicted >= 0 && Math.Abs(newTime - predicted) < 400
@@ -498,7 +498,7 @@ public class LyricsView : Control
                             MediumTypeface,
                             DefaultFontSize,
                             GlowTextBrush);
-                        item.Glyphs[i] = ftSung.BuildGeometry(default);
+                    // Skip BuildGeometry: rendering uses Skia's hardware glyph atlas via FormattedText + PushClip.
                     }
                 }
             }
@@ -727,16 +727,8 @@ public class LyricsView : Control
 
                 if (!isActive || t < 0)
                 {
-                    // Draw inactive lines per visual row via Skia's glyph cache (1 DrawText per row instead of per-word DrawGeometry).
+                    // Draw inactive lines per visual row via Skia's glyph cache without mutating FormattedText (avoids HarfBuzz re-shaping).
                     double alpha = i == _hoverLine ? 0.92 : Math.Max(0.22, 0.48 - Math.Abs(i - _activeLineIndex) * 0.055);
-                    int alphaB = AlphaByte(alpha);
-                    if (item.LastInactiveAlphaByte != alphaB)
-                    {
-                        item.LastInactiveAlphaByte = alphaB;
-                        var brush = WhiteAlphaBrushes[alphaB];
-                        for (int r = 0; r < item.RowTexts.Length; r++)
-                            item.RowTexts[r].SetForegroundBrush(brush);
-                    }
                     if (i == _hoverLine && _hoverWord >= 0 && _hoverWord < item.Tokens.Length)
                     {
                         double hx = item.XOffsets[_hoverWord];
@@ -744,11 +736,14 @@ public class LyricsView : Control
                         context.DrawRectangle(_pressed ? PressedBrush : WordHoverBrush, null,
                             new Rect(hx - 4, hRowTop - 2, item.Widths[_hoverWord] + 8, rowHeight + 4), 7, 7);
                     }
-                    for (int r = 0; r < item.RowTexts.Length; r++)
+                    using (context.PushOpacity(alpha))
                     {
-                        double rowTop = lineTop + PaddingVertical + r * rowHeight;
-                        double baseline = rowTop + (rowHeight - DefaultFontSize) / 2.0;
-                        context.DrawText(item.RowTexts[r], new Point(item.RowXOffsets[r], baseline));
+                        for (int r = 0; r < item.RowTexts.Length; r++)
+                        {
+                            double rowTop = lineTop + PaddingVertical + r * rowHeight;
+                            double baseline = rowTop + (rowHeight - DefaultFontSize) / 2.0;
+                            context.DrawText(item.RowTexts[r], new Point(item.RowXOffsets[r], baseline));
+                        }
                     }
                     continue;
                 }
@@ -756,12 +751,6 @@ public class LyricsView : Control
                 if (!item.HasWordSync)
                 {
                     // Line-synced active line: draw each visual row with a single scale transform via Skia's glyph cache.
-                    if (item.LastInactiveAlphaByte != 255)
-                    {
-                        item.LastInactiveAlphaByte = 255;
-                        for (int r = 0; r < item.RowTexts.Length; r++)
-                            item.RowTexts[r].SetForegroundBrush(Brushes.White);
-                    }
                     double lineScale = 1.04;
                     double lineLiftY = -2.0;
                     double lineCx = Bounds.Width / 2.0;
@@ -842,8 +831,7 @@ public class LyricsView : Control
                         }
                         else
                         {
-                            // Use pre-cached FormattedText (Skia GPU glyph atlas) + horizontal clip
-                            // instead of DrawGeometry path tessellation to eliminate word-by-word framedrops.
+                            // Hardware glyph-atlas sweep using clip rect instead of slow Bezier PathGeometry rasterization.
                             if (item.WordFutureTexts[k] is { } futureFt)
                                 context.DrawText(futureFt, new Point(x, baseline));
                             if (item.WordSungTexts[k] is { } sungFt)

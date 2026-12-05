@@ -284,9 +284,9 @@ public static class TrackViews
         }
     }
 
-    private static TextBlock Text(string path, double size, string color, bool bold = false)
+    private static TextBlock Text(string path, double size, IBrush brush, bool bold = false)
     {
-        var t = new TextBlock { FontSize = size, Foreground = B(color), TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var t = new TextBlock { FontSize = size, Foreground = brush, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         if (bold) t.FontWeight = FontWeight.SemiBold;
         t.Bind(TextBlock.TextProperty, new Binding(path));
         return t;
@@ -296,17 +296,17 @@ public static class TrackViews
     public static readonly IDataTemplate Row = new FuncDataTemplate<Track>((_, _) =>
     {
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0) };
-        info.Children.Add(Text(nameof(Track.Title), 14, "#F0F0F5", bold: true));
-        var artist = Text(nameof(Track.Artist), 12, "#888899");
+        info.Children.Add(Text(nameof(Track.Title), 14, Voltrix.Shared.AccentTheme.TextBrush, bold: true));
+        var artist = Text(nameof(Track.Artist), 12, Voltrix.Shared.AccentTheme.SubtextBrush);
         artist.Margin = new Thickness(0, 2, 0, 0);
         info.Children.Add(artist);
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,2*,*,64") };
         var art = Art(40, 6, 16);
         Grid.SetColumn(info, 1);
-        var album = Text(nameof(Track.Album), 13, "#888899");
+        var album = Text(nameof(Track.Album), 13, Voltrix.Shared.AccentTheme.SubtextBrush);
         Grid.SetColumn(album, 2);
-        var duration = Text(nameof(Track.FormattedDuration), 13, "#888899");
+        var duration = Text(nameof(Track.FormattedDuration), 13, Voltrix.Shared.AccentTheme.SubtextBrush);
         duration.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(duration, 3);
         grid.Children.Add(art);
@@ -326,13 +326,13 @@ public static class TrackViews
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("52,2*,*,64"), Margin = new Thickness(12, 0, 12, 10) };
         void Add(string text, int col, bool right = false)
         {
-            var t = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = B("#5A5A68") };
+            var t = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Voltrix.Shared.AccentTheme.MutedBrush };
             if (right) t.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetColumn(t, col);
             grid.Children.Add(t);
         }
         Add("TITLE", 1); Add("ALBUM", 2); Add("TIME", 3, right: true);
-        return new Border { BorderBrush = B("#121218"), BorderThickness = new Thickness(0, 0, 0, 1), Child = grid, Margin = new Thickness(0, 0, 0, 6) };
+        return new Border { BorderBrush = Voltrix.Shared.AccentTheme.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = grid, Margin = new Thickness(0, 0, 0, 6) };
     }
 
     /// <summary>Card: square art with title and artist below.</summary>
@@ -340,10 +340,10 @@ public static class TrackViews
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
         panel.Children.Add(Art(156, 8, 40));
-        var title = Text(nameof(Track.Title), 14, "#F0F0F5", bold: true);
+        var title = Text(nameof(Track.Title), 14, Voltrix.Shared.AccentTheme.TextBrush, bold: true);
         title.Margin = new Thickness(0, 10, 0, 0);
         panel.Children.Add(title);
-        var artist = Text(nameof(Track.Artist), 12, "#888899");
+        var artist = Text(nameof(Track.Artist), 12, Voltrix.Shared.AccentTheme.SubtextBrush);
         artist.Margin = new Thickness(0, 2, 0, 0);
         panel.Children.Add(artist);
 

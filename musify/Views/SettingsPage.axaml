@@ -153,7 +153,7 @@
       <Border Classes="dashCard" Padding="20" Margin="0,0,0,28">
         <StackPanel Spacing="6">
           <TextBlock Text="• Avalonia UI - cross-platform interface" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
-          <TextBlock Text="• LibVLCSharp / VLC - audio playback" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
+          <TextBlock Text="• XIME playback engine (FFmpeg, miniaudio) - audio playback" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
           <TextBlock Text="• TagLib# - track metadata and album art" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
           <TextBlock Text="• Entity Framework Core + SQLite - music library" Foreground="#BBBBCC" FontSize="13" TextWrapping="Wrap"/>
           <TextBlock Text="• CommunityToolkit.Mvvm" Foreground="#BBBBCC" FontSize="13"/>
