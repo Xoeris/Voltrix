@@ -656,6 +656,20 @@ fn activate_udev_seat(state: &mut AnvilState<UdevData>) -> bool {
         .unwrap();
     state.backend_data.libinput_token = Some(libinput_token);
 
+    // Refresh-rate requests (LWT, settings) arrive through ~/.config/voltrix/display.json.
+    let mut last_display_config = display_config_stamp();
+    let _ = state.handle.insert_source(
+        smithay::reexports::calloop::timer::Timer::from_duration(std::time::Duration::from_secs(2)),
+        move |_, _, state| {
+            let stamp = display_config_stamp();
+            if stamp != last_display_config {
+                last_display_config = stamp;
+                state.apply_panel_refresh();
+            }
+            smithay::reexports::calloop::timer::TimeoutAction::ToDuration(std::time::Duration::from_secs(2))
+        },
+    );
+
     let mut libinput_for_session = libinput_context;
     let session_token = state
         .handle
@@ -1015,6 +1029,8 @@ struct SurfaceData {
     first_frame_logged: bool,
     debug_present: bool,
     render_calls_since_vblank: u32,
+    /// The internal panel's connector modes, for refresh-rate switching; empty for other outputs.
+    panel_modes: Vec<smithay::reexports::drm::control::Mode>,
 }
 
 impl Drop for SurfaceData {
@@ -1350,7 +1366,14 @@ impl AnvilState<UdevData> {
                 .position(|mode| mode.mode_type().contains(ModeTypeFlags::PREFERRED))
                 .unwrap_or(0);
 
-            let drm_mode = connector.modes()[mode_id];
+            let mut drm_mode = connector.modes()[mode_id];
+            let internal = is_internal_panel(connector.interface());
+            if internal {
+                publish_panel_rates(connector.modes(), drm_mode);
+                if let Some(mode) = wanted_refresh().and_then(|hz| pick_refresh_mode(connector.modes(), drm_mode, hz)) {
+                    drm_mode = mode;
+                }
+            }
             let wl_mode = WlMode::from(drm_mode);
 
             let (phys_w, phys_h) = connector.size().unwrap_or((0, 0));
@@ -1496,6 +1519,7 @@ impl AnvilState<UdevData> {
                 first_frame_logged: false,
                 debug_present: env::var_os("VOLTRIX_DEBUG_PRESENT").is_some(),
                 render_calls_since_vblank: 0,
+                panel_modes: if internal { connector.modes().to_vec() } else { Vec::new() },
             };
 
             device.surfaces.insert(crtc, surface);
@@ -1505,6 +1529,31 @@ impl AnvilState<UdevData> {
                 state.render_surface(node, crtc, state.clock.now());
             });
         }
+    }
+
+    /// Switches the internal panel to the refresh rate in display.json, keeping its resolution.
+    fn apply_panel_refresh(&mut self) {
+        let Some(hz) = wanted_refresh() else { return };
+        let now = self.clock.now();
+        let mut switched = Vec::new();
+        for (node, device) in self.backend_data.backends.iter_mut() {
+            for (crtc, surface) in device.surfaces.iter_mut() {
+                if surface.panel_modes.is_empty() { continue; }
+                let current = surface.drm_output.with_compositor(|c| c.pending_mode());
+                let Some(mode) = pick_refresh_mode(&surface.panel_modes, current, hz) else { continue };
+                if mode == current { continue; }
+                match surface.drm_output.with_compositor(|c| c.use_mode(mode)) {
+                    Ok(()) => {
+                        surface.output.change_current_state(Some(WlMode::from(mode)), None, None, None);
+                        surface.output.set_preferred(WlMode::from(mode));
+                        info!(hz = mode.vrefresh(), "switched internal panel refresh rate");
+                        switched.push((*node, *crtc));
+                    }
+                    Err(err) => warn!(?err, hz, "panel refused refresh rate"),
+                }
+            }
+        }
+        for (node, crtc) in switched { self.render_surface(node, crtc, now); }
     }
 
     /// Starts the display-change zoom once the event loop is idle again, i.e. after the current display work.
@@ -2885,4 +2934,71 @@ fn configured_display_fps_mhz() -> Option<i32> {
         return val;
     }
     None
+}
+
+
+fn is_internal_panel(interface: connector::Interface) -> bool {
+    matches!(interface, connector::Interface::EmbeddedDisplayPort | connector::Interface::LVDS | connector::Interface::DSI)
+}
+
+fn display_config_path() -> Option<std::path::PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
+        .map(|b| b.join("voltrix").join("display.json"))
+}
+
+fn display_config_stamp() -> Option<std::time::SystemTime> {
+    std::fs::metadata(display_config_path()?).and_then(|m| m.modified()).ok()
+}
+
+/// `refresh_hz` from ~/.config/voltrix/display.json, e.g. {"refresh_hz": 60}.
+fn wanted_refresh() -> Option<u32> {
+    let text = std::fs::read_to_string(display_config_path()?).ok()?;
+    parse_refresh_hz(&text)
+}
+
+fn parse_refresh_hz(json: &str) -> Option<u32> {
+    let rest = &json[json.find("\"refresh_hz\"")? + 12..];
+    let rest = rest[rest.find(':')? + 1..].trim_start();
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    digits.parse().ok().filter(|hz| (24..=500).contains(hz))
+}
+
+/// The mode with `base`'s resolution whose refresh rate is closest to `hz`.
+fn pick_refresh_mode(
+    modes: &[smithay::reexports::drm::control::Mode],
+    base: smithay::reexports::drm::control::Mode,
+    hz: u32,
+) -> Option<smithay::reexports::drm::control::Mode> {
+    modes
+        .iter()
+        .filter(|m| m.size() == base.size())
+        .min_by_key(|m| (m.vrefresh() as i64 - hz as i64).abs())
+        .copied()
+}
+
+/// Writes the panel's real refresh rates at its current resolution to $XDG_RUNTIME_DIR/voltrix/panel-rates
+/// (e.g. "60 165"), so tools like LWT list what the panel supports rather than what Xwayland reports.
+fn publish_panel_rates(modes: &[smithay::reexports::drm::control::Mode], base: smithay::reexports::drm::control::Mode) {
+    let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR").map(|d| std::path::PathBuf::from(d).join("voltrix")) else { return };
+    let mut rates: Vec<u32> = modes.iter().filter(|m| m.size() == base.size()).map(|m| m.vrefresh()).collect();
+    rates.sort_unstable();
+    rates.dedup();
+    let text = rates.iter().map(u32::to_string).collect::<Vec<_>>().join(" ");
+    let _ = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join("panel-rates"), text + "\n"));
+}
+
+#[cfg(test)]
+mod refresh_tests {
+    use super::parse_refresh_hz;
+
+    #[test]
+    fn parses_refresh_hz() {
+        assert_eq!(parse_refresh_hz(r#"{"refresh_hz": 60}"#), Some(60));
+        assert_eq!(parse_refresh_hz(r#"{ "other": 1, "refresh_hz":165 }"#), Some(165));
+        assert_eq!(parse_refresh_hz(r#"{"refresh_hz": "x"}"#), None);
+        assert_eq!(parse_refresh_hz(r#"{"refresh_hz": 5}"#), None);
+        assert_eq!(parse_refresh_hz("{}"), None);
+    }
 }
