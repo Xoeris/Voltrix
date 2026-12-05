@@ -3039,6 +3039,10 @@ fn set_legion_fan_tier(tier: u8) {
             }
         };
 
+        // The EC only follows the fan curve in the Custom power mode (it ignores it in Balanced etc.).
+        write_sysfs(std::path::Path::new("/sys/class/platform-profile/platform-profile-0/profile"), "custom\n");
+        std::thread::sleep(std::time::Duration::from_millis(300));
+
         let hwmon = find_hwmon();
         write_sysfs(&std::path::Path::new(LEGION_BASE).join("fan_maxspeed"), "0\n");
         write_sysfs(&std::path::Path::new(LEGION_BASE).join("fan_fullspeed"), "0\n");
