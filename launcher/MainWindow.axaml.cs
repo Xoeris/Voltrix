@@ -4397,10 +4397,46 @@ public partial class MainWindow : Window
         if (WallpaperCache.TryGetValue(imagePath, out var cached) && cached.WriteUtc == writeUtc)
             return (cached.Wallpaper, cached.Blurred);
 
-        var wallpaper = new Bitmap(imagePath);
+        var wallpaper = DecodeAtMostWidth(imagePath, _wallpaperDecodeWidth);
         var blurred = CreateBlurredWallpaperBitmap(imagePath);
         WallpaperCache[imagePath] = (writeUtc, wallpaper, blurred);
         return (wallpaper, blurred);
+    }
+
+    // Widest connected screen in pixels; a 4K wallpaper on a 2560px panel otherwise costs 33 MB instead of 15 MB.
+    // Read from DRM: Mode wallpapers are prewarmed before Avalonia knows the screens.
+    private static int _wallpaperDecodeWidth = ConnectedScreenLongSide();
+
+    private static int ConnectedScreenLongSide()
+    {
+        var best = 0;
+        try
+        {
+            foreach (var connector in Directory.EnumerateDirectories("/sys/class/drm", "card*-*"))
+            {
+                if (File.ReadAllText(Path.Combine(connector, "status")).Trim() != "connected") continue;
+                foreach (var mode in File.ReadLines(Path.Combine(connector, "modes")))
+                {
+                    var parts = mode.Split('x');
+                    if (parts.Length >= 2 && int.TryParse(parts[0], out var w)
+                        && int.TryParse(new string(parts[1].TakeWhile(char.IsDigit).ToArray()), out var h))
+                        best = Math.Max(best, Math.Max(w, h));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return best > 0 ? Math.Max(640, best) : 3840;
+    }
+
+    internal static Bitmap DecodeAtMostWidth(string path, int maxWidth)
+    {
+        using (var codec = SKCodec.Create(path))
+        {
+            if (codec is null || codec.Info.Width <= maxWidth)
+                return new Bitmap(path);
+        }
+        using var stream = File.OpenRead(path);
+        return Bitmap.DecodeToWidth(stream, maxWidth, BitmapInterpolationMode.HighQuality);
     }
 
     private static Bitmap? CreateBlurredWallpaperBitmap(string imagePath)
@@ -6160,7 +6196,8 @@ public partial class MainWindow : Window
             {
                 try
                 {
-                    var artwork = new Bitmap(artUri.LocalPath);
+                    // The island shows art at pill size; full covers can be 3000px (36 MB decoded).
+                    var artwork = DecodeAtMostWidth(artUri.LocalPath, 512);
                     DynamicIslandAlbumArt.Source = artwork;
                     _loadedArtUrl = artUrl;
                 }
