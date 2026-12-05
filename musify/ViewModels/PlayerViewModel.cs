@@ -13,10 +13,10 @@ public partial class PlayerViewModel : ViewModelBase
     private const string Svg = "avares://Musify/resources/svg/";
     private readonly LibraryService _library;
     private IMediaManager? _media;
-    // Starting VLC loads ~300 plugins (several seconds). It starts on a background thread at launch;
+    // Opening the player and its library can take a moment. It starts on a background thread at launch;
     // anything that needs it awaits this task instead of blocking the window from appearing.
     private readonly Task<IMediaManager> _mediaReady;
-    /// <summary>Completes once VLC is up (the splash screen waits for it).</summary>
+    /// <summary>Completes once the player is up (the splash screen waits for it).</summary>
     public Task MediaReady => _mediaReady;
 
     [ObservableProperty] private Track? _currentTrack;
@@ -90,7 +90,7 @@ public partial class PlayerViewModel : ViewModelBase
                     long now = System.Diagnostics.Stopwatch.GetTimestamp();
                     if (now < _seekSuppressUntil)
                     {
-                        // Ignore stale events emitted before VLC finishes seeking to target
+                        // Ignore stale events emitted before the player finishes seeking to target
                         if (Math.Abs(pos - _pendingSeekTargetMs) > 600) return;
                     }
                     _pendingSeekTargetMs = -1;
@@ -99,7 +99,7 @@ public partial class PlayerViewModel : ViewModelBase
                 Position = pos;
                 // While playing, save the spot every few seconds so even a crash or power cut resumes close to it.
                 if (IsPlaying && DateTime.UtcNow - _lastSessionSave > SessionSaveInterval) SaveSession(pos);
-                // The new song's real length arrives once VLC has opened it; replace the library's estimate.
+                // The new song's real length arrives once the player has opened it; replace the library's estimate.
                 if (Duration <= 0 && media.Duration > 0) Duration = media.Duration;
                 UpdateTimes();
             });
@@ -108,7 +108,7 @@ public partial class PlayerViewModel : ViewModelBase
         _mediaReady.ContinueWith(t => { if (t.IsCompletedSuccessfully) _media = t.Result; }, TaskScheduler.Default);
     }
 
-    /// <summary>Runs <paramref name="action"/> on the media player once VLC is up (immediately if it already is).</summary>
+    /// <summary>Runs <paramref name="action"/> on the media player once the player is up (immediately if it already is).</summary>
     public async void WithMedia(Action<IMediaManager> action)
     {
         try { action(await _mediaReady); }
@@ -161,7 +161,6 @@ public partial class PlayerViewModel : ViewModelBase
     public void LoadLyrics(Track? track)
     {
         _lyricsFetchCts?.Cancel();
-        _lyricsFetchCts?.Dispose();
         _lyricsFetchCts = null;
 
         if (track == null)
@@ -185,44 +184,49 @@ public partial class PlayerViewModel : ViewModelBase
                 catch { }
             }
         }
+        CurrentLyrics = !string.IsNullOrWhiteSpace(rawLyrics) ? LyricsData.Parse(rawLyrics) : null;
 
-        if (!string.IsNullOrWhiteSpace(rawLyrics))
+        // Default Word-by-Word online retrieval (matches Musify Android's LyricsSystem):
+        // if local lyrics are missing OR only line-synced, retrieve Word-by-Word Enhanced LRC asynchronously.
+        if (!SmartLyricsRetriever.IsWordByWordLrc(rawLyrics) && !string.IsNullOrWhiteSpace(track.Title))
         {
-            CurrentLyrics = LyricsData.Parse(rawLyrics);
-            return;
-        }
+            var cts = new CancellationTokenSource();
+            _lyricsFetchCts = cts;
+            var targetTrack = track;
+            bool hadLocal = !string.IsNullOrWhiteSpace(rawLyrics);
+            int durationSec = targetTrack.Duration > 0 ? (int)(targetTrack.Duration / 1000L) : 0;
 
-        CurrentLyrics = null;
-        var cts = new CancellationTokenSource();
-        _lyricsFetchCts = cts;
-        _ = FetchOnlineLyricsAsync(track, cts.Token);
-    }
-
-    private async Task FetchOnlineLyricsAsync(Track track, CancellationToken ct)
-    {
-        try
-        {
-            var durationSec = track.Duration > 0 ? track.Duration / 1000.0 : (Duration > 0 ? Duration : 0.0);
-            var fetched = await SmartLyricsRetriever.FetchLyricsAsync(
-                track.Title,
-                track.Artist,
-                track.Album,
-                durationSec,
-                ct).ConfigureAwait(false);
-
-            if (ct.IsCancellationRequested || string.IsNullOrWhiteSpace(fetched))
-                return;
-
-            track.Lyrics = fetched;
-            var parsed = LyricsData.Parse(fetched);
-            Dispatcher.UIThread.Post(() =>
+            _ = Task.Run(async () =>
             {
-                if (!ct.IsCancellationRequested && ReferenceEquals(CurrentTrack, track))
-                    CurrentLyrics = parsed;
-            });
+                try
+                {
+                    var fetched = await SmartLyricsRetriever.FetchLyricsAsync(
+                        targetTrack.Title, targetTrack.Artist, targetTrack.Album, durationSec, cts.Token);
+                    if (cts.IsCancellationRequested || string.IsNullOrWhiteSpace(fetched)) return;
+                    if (hadLocal && !SmartLyricsRetriever.IsWordByWordLrc(fetched)) return;
+
+                    targetTrack.Lyrics = fetched;
+                    // If a local sidecar .lrc cache exists with only line-synced lyrics, replace it with word-by-word lyrics
+                    if (SmartLyricsRetriever.IsWordByWordLrc(fetched) && !string.IsNullOrEmpty(targetTrack.Path))
+                    {
+                        try
+                        {
+                            var lrcPath = System.IO.Path.ChangeExtension(targetTrack.Path, ".lrc");
+                            if (!string.IsNullOrEmpty(lrcPath) && System.IO.File.Exists(lrcPath))
+                                System.IO.File.WriteAllText(lrcPath, fetched);
+                        }
+                        catch { }
+                    }
+                    var parsed = LyricsData.Parse(fetched);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (!cts.IsCancellationRequested && ReferenceEquals(CurrentTrack, targetTrack))
+                            CurrentLyrics = parsed;
+                    });
+                }
+                catch { }
+            }, cts.Token);
         }
-        catch (OperationCanceledException) { }
-        catch { }
     }
 
     private async void OnTrackChanged(Track? track)
@@ -283,7 +287,7 @@ public partial class PlayerViewModel : ViewModelBase
         if (!byPath.TryGetValue(playing.Path, out var fresh)) return;
         CurrentTrack = fresh;
         IsCurrentLiked = fresh.IsLiked;
-        if (_media is not { Duration: > 0 }) Duration = fresh.Duration; // VLC's own length wins once it is known
+        if (_media is not { Duration: > 0 }) Duration = fresh.Duration; // the player's own length wins once it is known
         UpdateTimes();
     }
 
@@ -437,7 +441,7 @@ public partial class PlayerViewModel : ViewModelBase
         var list = context?.ToList();
 
         // If the requested track (or any track in the queue) was replaced on disk, resolve live tracks by Title + Artist
-        // before handing them to LibVLC so playback never gets stuck on a missing path.
+        // before handing them to the player so playback never gets stuck on a missing path.
         var target = track;
         bool targetMissing = string.IsNullOrWhiteSpace(target.Path) || !File.Exists(target.Path);
         bool anyListMissing = list != null && list.Any(t => string.IsNullOrWhiteSpace(t.Path) || !File.Exists(t.Path));

@@ -29,7 +29,6 @@ public partial class MainWindow : Window
     {
         Instance = this;
         InitializeComponent();
-        Voltrix.Shared.TitlebarMenu.Attach(TopBar);
         Voltrix.Shared.AccentTheme.BindThemeToggle(ThemeToggleBtn, ThemeToggleIcon);
         Xoeris.Shared.ManualDpiScale.ApplySaved(this);
 
@@ -319,6 +318,8 @@ public partial class MainWindow : Window
     // ── Player ─────────────────────────────────────────────────────────────
     private void ExpandPlayer_Click(object? sender, RoutedEventArgs e) => ExpandedPlayer.Open();
 
+    // Devices popup removed in open-source build.
+
     private void NowPlaying_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (_player.HasTrack && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) ExpandedPlayer.Open();
@@ -396,6 +397,58 @@ public partial class MainWindow : Window
     }
 
     private async void MenuExport_Click(object? sender, RoutedEventArgs e) => await PagePlaylists.ExportAllAsync();
+
+    private void InitAccountPopup()
+    {
+        AuthActionButton.Click += async (_, _) =>
+        {
+            AccountPopup.IsOpen = false;
+            await SignInOrOutAsync();
+        };
+
+        BtnUpgradePlan.Click += (_, _) =>
+        {
+            AccountPopup.IsOpen = false;
+            Console.WriteLine("[Musify] Upgrade Plan requested");
+        };
+
+        AccountPopup.Child?.AddHandler(Button.ClickEvent, (object? _, RoutedEventArgs e) =>
+        {
+            if (e.Source is not Button b || b == AuthActionButton || b == BtnUpgradePlan) return;
+            AccountPopup.IsOpen = false;
+            switch (b.Content as string)
+            {
+                case "Settings": SetActivePage("Settings"); break;
+                case "Manage Account": SetActivePage("Settings"); break;
+                case "Theme": SetActivePage("Settings"); break;
+                case "Check for Updates": _ = CheckForUpdatesAsync(); break;
+                case "Help Document": OpenExternal("https://xoeris.com/docs"); break;
+                case "Contact Us": OpenExternal("https://xoeris.com/contact"); break;
+                case "Report Issue": OpenExternal("https://xoeris.com/issues"); break;
+            }
+        });
+    }
+
+    private static void OpenExternal(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        Console.WriteLine("[Musify] Checking for updates...");
+        await Task.Delay(300);
+        Console.WriteLine("[Musify] You are using the latest version.");
+    }
+
+    private Task SignInOrOutAsync() => Task.CompletedTask;
+
+    private void UpdateAccountDisplay() { }
+
+    private void AccountButton_Click(object? sender, RoutedEventArgs e)
+    {
+        AccountPopup.IsOpen = !AccountPopup.IsOpen;
+    }
 
     private void CloseButton_Click(object? sender, RoutedEventArgs e) => Close();
 

@@ -1,10 +1,11 @@
-using XIME.Media;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+
+using XIME.Media;
 
 namespace Musify.Core;
 
@@ -97,7 +98,7 @@ public sealed class MusicDownloadService
             AllowAutoRedirect = true,
         };
         var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(25) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Musify/1.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Musify/1.0 (https://xoeris.com)");
         return client;
     }
 
@@ -491,10 +492,26 @@ public sealed class MusicDownloadService
         return list;
     }
 
-    // ── Lyrics Fetching (lrcget + SongSync: LRCLIB exact / v2 / v1 + Netease fallback) ──
+    // ── Lyrics Fetching (Word-by-Word Enhanced LRC first via SmartLyricsRetriever, then LRCLIB/Netease fallback) ──
 
     public async Task<FetchedLyrics> FetchLyricsAsync(OnlineTrackResult track, CancellationToken ct = default)
     {
+        // 0. Word-by-Word Enhanced LRC priority (LyricsPlus Apple/Musixmatch -> Paxsenix TTML -> Kugou/Netease -> LRCLIB)
+        if (!string.IsNullOrWhiteSpace(track.Title))
+        {
+            var smart = await SmartLyricsRetriever.FetchLyricsAsync(
+                track.Title, track.Artist, track.Album, track.DurationSeconds, ct);
+            if (!string.IsNullOrWhiteSpace(smart))
+            {
+                return new FetchedLyrics
+                {
+                    SyncedLyrics = smart.Trim(),
+                    PlainLyrics = SmartLyricsRetriever.StripTimestamps(smart),
+                    Provider = SmartLyricsRetriever.IsWordByWordLrc(smart) ? "WordByWord" : "SmartLyrics",
+                };
+            }
+        }
+
         // 1. LRCLIB /api/get exact match (lrcget strategy)
         if (!string.IsNullOrWhiteSpace(track.Title) && !string.IsNullOrWhiteSpace(track.Artist))
         {

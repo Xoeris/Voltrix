@@ -73,7 +73,7 @@ public partial class App : Application
 
         Services = services.BuildServiceProvider();
         ServicesReady.TrySetResult(true);
-        // Start VLC and warm up the database in the background while the window is built.
+        // Start the audio engine and warm up the database in the background while the window is built.
         _ = Services.GetRequiredService<PlayerViewModel>();
         LibraryWarmUp = Task.Run(() => Services.GetRequiredService<LibraryService>().WarmUpAsync());
         Services.GetRequiredService<PlayerViewModel>().MediaReady.ContinueWith(_ => StartupLog.Mark("audio engine ready"));
@@ -103,7 +103,7 @@ public partial class App : Application
                 base.OnFrameworkInitializationCompleted();
                 return;
             }
-            // Horizone Engine style splash while VLC and the database start (Settings -> Startup turns it off).
+            // Horizone Engine style splash while the audio engine and the database start (Settings -> Startup turns it off).
             if (Services.GetRequiredService<AppSettings>().ShowSplash)
                 desktop.MainWindow = new SplashWindow();
             else

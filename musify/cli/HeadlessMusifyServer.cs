@@ -6,7 +6,7 @@ using XIME.Media;
 
 namespace Musify.Cli;
 
-/// <summary>Runs Musify's library and LibVLC player without initializing Avalonia or requiring a display server.</summary>
+/// <summary>Runs Musify's library and XIME player without initializing Avalonia or requiring a display server.</summary>
 internal sealed class HeadlessMusifyServer : IDisposable
 {
     private readonly AppSettings _settings = AppSettings.Load();

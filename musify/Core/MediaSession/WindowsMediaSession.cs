@@ -9,7 +9,7 @@ namespace Musify.Core.MediaSession;
 /// <summary>
 /// Windows System Media Transport Controls: the media flyout by the volume indicator, quick settings and the lock
 /// screen, plus the keyboard's media keys while Musify is in the background. A desktop app gets its own SMTC through
-/// a Windows.Media.Playback.MediaPlayer with its automatic handling switched off; that player never plays audio, VLC does.
+/// a Windows.Media.Playback.MediaPlayer with its automatic handling switched off; that player never plays audio, XIME does.
 /// </summary>
 [SupportedOSPlatform("windows10.0.17763.0")]
 internal sealed class WindowsMediaSession : IMediaSession
