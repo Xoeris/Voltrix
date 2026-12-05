@@ -5,7 +5,6 @@
 
 A Wayland desktop for Linux: its own compositor written in Rust on Smithay, a desktop shell and a set of apps
 written in C# with Avalonia. It replaces the display manager too, with its own session selector and lock screen.
-BSD 3-Clause.
 
 Voltrix is still in development and mostly tested on Arch Linux. Keep your old desktop
 installed and back up your data before using it every day.
