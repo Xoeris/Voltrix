@@ -2975,6 +2975,32 @@ fn has_legion_custom_and_max_fan() -> bool {
 }
 
 fn set_legion_fan_tier(tier: u8) {
+    use std::sync::atomic::Ordering;
+    // Pressing the active tier again turns it off, like Alt+Shift+F: default curve and the previous power mode.
+    let turning_off = FAN_TIER.load(Ordering::Relaxed) == tier;
+    if turning_off {
+        FAN_TIER.store(0, Ordering::Relaxed);
+        let _ = std::process::Command::new("notify-send")
+            .args(["-a", "Voltrix Legion", "-t", "2000", "Legion Fan Control", "Fan Speed: Auto"])
+            .spawn();
+        std::thread::spawn(|| {
+            let write = |path: &std::path::Path, val: &str| {
+                if path.exists() && std::fs::write(path, val).is_err() { sudo_tee(path, val); }
+            };
+            if let Some(dir) = legion_fan_hwmon() {
+                for i in 1..=10u32 {
+                    let val = format!("{}\n", (i * 25).clamp(30, 255));
+                    write(&dir.join(format!("pwm1_auto_point{i}_pwm")), &val);
+                    write(&dir.join(format!("pwm2_auto_point{i}_pwm")), &val);
+                }
+            }
+            if !MAX_FAN_ON.load(Ordering::Relaxed) { restore_previous_profile(&write); }
+        });
+        return;
+    }
+    FAN_TIER.store(tier, Ordering::Relaxed);
+    MAX_FAN_ON.store(false, Ordering::Relaxed);
+
     let (pwm_target, label) = match tier {
         1 => (51u32, "Fan Speed: 15% - 25% (Quiet)"),
         2 => (102u32, "Fan Speed: 35% - 45% (Balanced)"),
@@ -3040,7 +3066,7 @@ fn set_legion_fan_tier(tier: u8) {
         };
 
         // The EC only follows the fan curve in the Custom power mode (it ignores it in Balanced etc.).
-        write_sysfs(std::path::Path::new("/sys/class/platform-profile/platform-profile-0/profile"), "custom\n");
+        enter_custom_profile(&write_sysfs);
         std::thread::sleep(std::time::Duration::from_millis(300));
 
         let hwmon = find_hwmon();
@@ -3091,9 +3117,34 @@ fn on_ac_power() -> bool {
     !saw_mains
 }
 
+/// Alt+Shift+F state; shared with the fan tiers so the two never fight over the power mode.
+static MAX_FAN_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Active Alt+Shift+1-4 tier, 0 when none.
+static FAN_TIER: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// The power mode in use before a fan shortcut switched to Custom; restored when the last one turns off.
+static FAN_PREVIOUS_PROFILE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+const PLATFORM_PROFILE: &str = "/sys/class/platform-profile/platform-profile-0/profile";
+
+/// Switches to Custom (the EC only follows full speed and the fan curve there), remembering the mode to go back to.
+fn enter_custom_profile(write_sysfs: &dyn Fn(&std::path::Path, &str)) {
+    let profile = std::path::Path::new(PLATFORM_PROFILE);
+    let Ok(current) = std::fs::read_to_string(profile) else { return };
+    let current = current.trim().to_string();
+    if current == "custom" { return; }
+    if let Ok(mut previous) = FAN_PREVIOUS_PROFILE.lock() {
+        previous.get_or_insert(current);
+    }
+    write_sysfs(profile, "custom\n");
+}
+
+fn restore_previous_profile(write_sysfs: &dyn Fn(&std::path::Path, &str)) {
+    if let Some(previous) = FAN_PREVIOUS_PROFILE.lock().ok().and_then(|mut p| p.take()) {
+        write_sysfs(std::path::Path::new(PLATFORM_PROFILE), &format!("{previous}\n"));
+    }
+}
+
 fn toggle_legion_max_fan() {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    static MAX_FAN_ON: AtomicBool = AtomicBool::new(false);
+    use std::sync::atomic::Ordering;
 
     let next_on = !MAX_FAN_ON.load(Ordering::Relaxed);
     // The Legion EC keeps the fans down on battery whatever full speed or the fan curve
@@ -3105,6 +3156,7 @@ fn toggle_legion_max_fan() {
         return;
     }
     MAX_FAN_ON.store(next_on, Ordering::Relaxed);
+    if next_on { FAN_TIER.store(0, Ordering::Relaxed); }
 
     let label = if next_on {
         "Maximum Fan Speed: ON"
@@ -3175,21 +3227,8 @@ fn toggle_legion_max_fan() {
         let fan_mode = if next_on { "2\n" } else { "0\n" };
         let hwmon = find_hwmon();
 
-        // The firmware only honours full speed in the Custom power mode (legion_laptop
-        // refuses it otherwise), so switch to Custom first and put the old mode back on OFF.
-        const PLATFORM_PROFILE: &str = "/sys/class/platform-profile/platform-profile-0/profile";
-        static PREVIOUS_PROFILE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
-        let profile = std::path::Path::new(PLATFORM_PROFILE);
         if next_on {
-            if let Ok(current) = std::fs::read_to_string(profile) {
-                let current = current.trim().to_string();
-                if current != "custom" {
-                    if let Ok(mut previous) = PREVIOUS_PROFILE.lock() {
-                        *previous = Some(current);
-                    }
-                    write_sysfs(profile, "custom\n");
-                }
-            }
+            enter_custom_profile(&write_sysfs);
         }
 
         // Pass 1 (matches LWT SetMaxFanSpeedAsync)
@@ -3226,9 +3265,7 @@ fn toggle_legion_max_fan() {
         write_sysfs(std::path::Path::new(IDEAPAD_PATH), fan_mode);
 
         if !next_on {
-            if let Some(previous) = PREVIOUS_PROFILE.lock().ok().and_then(|mut p| p.take()) {
-                write_sysfs(profile, &format!("{previous}\n"));
-            }
+            restore_previous_profile(&write_sysfs);
         }
     });
 }
@@ -3356,4 +3393,26 @@ mod lock_shortcut_tests {
         assert!(process_keyboard_shortcut(ModifiersState { ctrl: true, ..Default::default() }, Keysym::m, 50, false, false).is_none());
         assert!(matches!(press(ModifiersState { logo: true, ..Default::default() }), Some(KeyAction::Lock)));
     }
+}
+
+fn sudo_tee(path: &std::path::Path, val: &str) {
+    if let Ok(mut child) = std::process::Command::new("sudo")
+        .args(["-n", "tee", &path.to_string_lossy()])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    {
+        if let Some(mut stdin) = child.stdin.take() {
+            use std::io::Write;
+            let _ = stdin.write_all(val.as_bytes());
+        }
+        let _ = child.wait();
+    }
+}
+
+fn legion_fan_hwmon() -> Option<std::path::PathBuf> {
+    ["/sys/devices/platform/legion/hwmon", "/sys/class/hwmon"].iter().find_map(|dir| {
+        std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).find(|p| p.join("pwm1_auto_point1_pwm").exists())
+    })
 }
