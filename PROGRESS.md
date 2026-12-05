@@ -24,3 +24,4 @@
 ## 2026-12-01 — Ctrl+L locked the screen
 - Removed the compositor's Ctrl+L -> Lock binding; Ctrl+L now reaches apps (address bar etc.), Super+L still locks. Test: `lock_shortcut_tests`.
 - Also removed Ctrl+M -> Quit (it ended the session from any app). Super+Q and Ctrl+Alt+Backspace still quit.
+- 2026-12-05: Lyrics matching rejects remix/live/acoustic/etc. versions whose bracketed tag the track lacks (XIME LyricsSearch.cpp matchScore); fixes wrong Apple lyrics for e.g. Porter Robinson "Get Your Wish".
