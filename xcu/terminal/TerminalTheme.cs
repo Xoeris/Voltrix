@@ -7,11 +7,18 @@ namespace Voltrix.Terminal;
 
 internal static class TerminalTheme
 {
-    private static readonly string ConfigPath = Path.Combine(
+    private static readonly string VoltrixConfigDir = Path.Combine(
         Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } xdg
             ? xdg
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"),
-        "voltrix", "xcu-theme.json");
+        "voltrix");
+
+    // Same per-app file as the other Voltrix apps, so the compositor tints this window's caption buttons too.
+    private static readonly string ConfigPath = Path.Combine(VoltrixConfigDir, "app-themes",
+        (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name ?? "Voltrix.Terminal") + ".json");
+
+    // Where the theme was saved before; read only when ConfigPath does not exist yet.
+    private static readonly string LegacyConfigPath = Path.Combine(VoltrixConfigDir, "xcu-theme.json");
 
     private static bool _isLight = LoadSavedIsLight();
 
@@ -88,8 +95,9 @@ internal static class TerminalTheme
     {
         try
         {
-            if (!File.Exists(ConfigPath)) return false;
-            using var doc = JsonDocument.Parse(File.ReadAllText(ConfigPath));
+            var path = File.Exists(ConfigPath) ? ConfigPath : LegacyConfigPath;
+            if (!File.Exists(path)) return false;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
             return doc.RootElement.TryGetProperty("theme", out var t) &&
                    string.Equals(t.GetString(), "light", StringComparison.OrdinalIgnoreCase);
         }
@@ -101,7 +109,9 @@ internal static class TerminalTheme
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new { theme = isLight ? "light" : "dark" }) + "\n");
+            var tmp = ConfigPath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new { theme = isLight ? "light" : "dark" }) + "\n");
+            File.Move(tmp, ConfigPath, overwrite: true);
         }
         catch { }
     }
