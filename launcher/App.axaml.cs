@@ -21,6 +21,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             SessionEnvironment.PublishInBackground();
+            NativeMemoryTrimmer.Start();
             var primary = new MainWindow(0);
             desktop.MainWindow = primary;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
