@@ -1,8 +1,11 @@
 # Voltrix
 
-Voltrix is an experimental Wayland desktop session built around a custom Smithay compositor and a set of Avalonia applications. The session combines window management and rendering with an integrated desktop shell, lock screen, session selector, launcher, settings app, and file explorer.
+A Wayland desktop for Linux: its own compositor written in Rust on Smithay, a desktop shell and a set of apps
+written in C# with Avalonia. It replaces the display manager too, with its own session selector and lock screen.
+BSD 3-Clause.
 
-> Voltrix is under active development. Hardware support, optional integrations, and some desktop behaviors may vary by Linux distribution and device. Back up important data before using it as your primary session.
+Voltrix is still in development and mostly tested on Arch Linux. Keep your old desktop
+installed and back up your data before using it every day.
 
 ## Preview
 
@@ -16,52 +19,40 @@ Voltrix is an experimental Wayland desktop session built around a custom Smithay
 | ![Voltrix Preview 8](screenshots/Screenshot08.png) | ![Voltrix Preview 9](screenshots/Screenshot09.png) |
 | ![Voltrix Preview 10](screenshots/Screenshot10.png) | ![Voltrix Preview 11](screenshots/Screenshot11.png) |
 
-## Features
+## What you get
 
-- A Wayland compositor with nested preview and direct login-session modes.
-- An Avalonia desktop shell with Dock, app drawer, Sidebar (with inverted rounded corners), Island, quick settings, popups, per-Mode Tray-System, and default per-Mode wallpapers (`assets/wallpaper01.png`–`03.png`).
-- **Rounded** theme by default (switchable with `Sharped` via `vlt set theme rounded|sharped`), with anti-aliased rounded app window corners and consistent rounded styling across the Desktop shell, Locker, and Manager.
-- Window management features including maximized and fullscreen windows, minimized windows, recent apps, app-task cycling, and game-aware maximize handling (Steam/Proton/Wine/native games use Maximized Window behavior and fit cleanly inside the work area, with Steam game Dock icons, titles, and pinning).
-- A separate lock screen and session selector.
-- Companion launcher, settings, and Filewave file manager applications.
-- Screenshot and region screenshot workflows, including clipboard integration.
-- The `vlt` command for session, wallpaper, audio, display, and profile controls.
-- Automatic reconnection to the last active saved Wi-Fi profile and paired Bluetooth device, with audio output switching when a new sink appears.
+**The desktop.** A dock with pinned and running apps, an app drawer, a sidebar with quick panels (Wi-Fi, Bluetooth,
+battery, displays, audio, fans and performance), a Dynamic Island at the top for media and notifications, and a tray.
+Modes let you keep separate desktops (sidebar items, wallpaper, tray) and switch between them; you can rename them,
+change their icon and colour, or add your own. The audio panel sets output and input devices and the volume of each
+app.
 
-## Project layout
+Panels are blurred by the compositor on the GPU. Corners can be rounded (default) or sharp, and app windows get the
+same rounded corners and borders. The accent colour is shared by every Voltrix app.
 
-| Directory | Purpose |
-| --- | --- |
-| `compositor/` | Rust/Smithay Wayland compositor, rendering, input, and window management. |
-| `launcher/` | Avalonia desktop shell and integrated desktop controls. |
-| `locker/` | Avalonia lock screen. |
-| `horizoneide/` | Horizone IDE desktop application. |
-| `keychain/` | Voltrix Secret Service keychain daemon (`keychain.tests/` for tests). |
-| `manager/` | Session selector, session scripts, `vlt`, and hardware-control helper. |
-| `recovery/` | Independent authenticated terminal recovery, installed as `voltrix.recovery`. |
-| `manager/voltrix-portal` | File-chooser backend for `xdg-desktop-portal`: browsers (Opera GX, Chrome, Firefox) and GTK/Qt apps open Filewave in picker mode instead of a GTK/KDE dialog. |
-| `xcu/` | Built-in terminal: `terminal/` (Avalonia emulator: PTY, VT/xterm parser, tabs, scrollback, selection), `xcu/` (Rust command utilities), `xalme-cli/` (Python AI CLI). |
-| `drawer/` | Avalonia application launcher. |
-| `settings/` | Avalonia settings application. |
-| `filewave/` | Filewave, the Avalonia file manager. |
-| `xoarx/` | Archiver: create, browse, test and extract zip, tar.gz and iso archives. |
-| `musify/` | Musify's desktop music player on Voltrix. It holds a copy of `Musify/desktop` that `sync-musify.py` brings up to date before every build, so each Musify fix, update and change is in the next VoltMsc build; only `Program.cs` (adds the Wayland backend) and `VoltMsc.csproj` are VoltMsc's own. |
-| `ariasphere/` | Ariasphere Audio FX: system-wide real-time PipeWire DSP & 5–31 band graphic equalizer styled in VoltMsc's dark glass design with upstream FxSound `DfxDsp` logic (`voltrix-ariasphere` daemon + Avalonia UI + `vlt.afx`). |
-| `codeeditor/` | Text editor: tabs, find/replace, line and selection commands, auto-indent, zoom. Its editing logic comes from Horizone IDE's text editor; the IDE parts are left out. |
-| `bootrunner/` | Bootrunner: Voltrix GRUB theme, Plymouth boot logo and `vlt boot ...` commands (commands only, not in Settings yet). |
-| `Build.sh` | Builds and publishes project components into `build/`. |
-| `Install.sh` | Installs Voltrix system-wide as a Wayland session. |
-| `Installer.sh` | Opens the interactive terminal setup wizard and command center. |
-| `Init.sh` | Starts a nested preview or the session selector preview. |
-| `Preview.sh` | Starts the nested compositor preview. |
-| `Stop.sh` | Stops preview and selector processes started by `Init.sh` or `Preview.sh`, without stopping the logged-in Voltrix session. |
-| `Restart.sh` | Rebuilds, installs, and restarts the active Voltrix session. |
+**Windows.** Maximise, fullscreen, minimise to the dock, a recent-apps view (`Super+Tab`) and cycling through an app's
+windows. Games from Steam, Proton and Wine are maximised to fit the screen instead of covering the dock, and get their
+own dock icon and title.
+
+**Login and locking.** Voltrix runs straight from systemd on tty1, so no other display manager is needed. The session
+selector checks your password with PAM, then turns into the desktop. `Super+L` locks, `Super+M` goes back to the
+selector. If the session keeps failing, a recovery terminal starts on tty8.
+
+**Apps.** Settings, Filewave (file manager, also used as the file picker for browsers and GTK/Qt apps through
+`xdg-desktop-portal`), a terminal, HIDE (code and text editor), Xoarx (zip, tar.gz and iso archives), Musify (music),
+Medialux (video), Aurevia (web browser), Ariasphere (system-wide equaliser and audio effects on PipeWire, using
+FxSound's DSP), a keychain that implements the Secret Service API, and a
+GRUB theme and Plymouth boot logo.
+
+**Other.** Screenshots and screen recording with sound, reconnecting to the last Wi-Fi network and Bluetooth device,
+switching audio to a newly connected device, per-device keyboard profiles, custom cursors, lid and power button
+actions, and the `vlt` command, which controls nearly all of it from a terminal.
 
 ## Requirements
 
 Voltrix currently targets Linux on `linux-x64` and uses Wayland. Building from source requires:
 
-- .NET SDK 8 and .NET SDK 10 (the Settings project targets .NET 10; other Avalonia apps target .NET 8).
+- .NET SDK 8 and .NET SDK 10 (Settings targets .NET 10, the other apps .NET 8).
 - A stable Rust toolchain with Cargo, plus `make` and a C toolchain.
 - Wayland, libinput, libseat, DRM/GBM, EGL/OpenGL, Pixman, XKBCommon, and Xwayland development libraries required by the compositor build.
 - `pkg-config` and the native development packages for the target distribution.
@@ -74,7 +65,8 @@ Run the terminal-only, numbered setup wizard from Kitty or another Linux termina
 ./Installer.sh
 ```
 
-The flow covers Start, About, Licensing, Notices, installation, wallpaper themes, audio/display settings, adjustments, profile options, and an advanced command center. The command center exposes the existing `voltrix` session, wallpaper, audio, display, profile, keymap/configuration, and developer/logging commands. Installing or updating from the Setup page runs `Install.sh`; advanced lifecycle actions are executed only when selected, and `vlt kill` requires its built-in warning and `CONTINUE` confirmation.
+It walks through installing, then lets you pick wallpapers, audio and display settings and your profile, and has a menu
+for the `vlt` commands. Installing from it runs `Install.sh`.
 
 Runtime integrations are optional and depend on the feature being used. These can include PipeWire/PulseAudio tools (`wpctl` or `pactl`), `brightnessctl`, `playerctl`, `xcalib`, `mpvpaper`, FFmpeg, and ImageMagick. Some controls are hardware- or compositor-dependent.
 
@@ -84,11 +76,17 @@ The supplied scripts and package-installation guidance are primarily oriented to
 
 ## Build and install
 
-Build all components and publish them to the local `build/` directory:
+Build everything into `build/`:
 
 ```bash
 ./Build.sh
 ```
+
+To build only some apps, list them: `./Build.sh --components desktop,settings`. The names are `desktop`,
+`lockscreen`, `filewave`, `arx`, `msc` (Musify), `aur` (Aurevia), `medialux`, `afx` (Ariasphere), `hide`,
+`terminal`, `settings` and `launcher`. The compositor, session manager, recovery and app registry are always built.
+`Install.sh` takes the same option, and `--no-restart` installs without restarting the session; run `vlt reload`
+afterwards to load it.
 
 The `recovery/` subproject provides the independent terminal recovery command
 and service, and is included in the normal build/install. See [Recovery](recovery/README.md)
@@ -196,8 +194,6 @@ graphical desktop.
 
 The Dock app context menu offers `Pin app to Dock` or `Unpin app from Dock` based on the app's current state. `Close app` hides its windows into Tray-System when a matching tray application is registered; otherwise, it minimizes the windows to the Dock.
 
-The Sidebar places the monitor control below the main system icons and adds an Audio icon above Tray-System. Hovering Audio opens output and input selection, device volume controls, active per-app volume sliders, and a placeholder for Ariasphere (Xoeris Audio Effect System). The former Statusbar panel and its calendar, weather, performance, and media views have been removed; media controls remain in Dynamic Island.
-
 ### Developer mode and logs
 
 Developer mode persists in the XDG config directory and enables trace-level compositor logging, full Rust backtraces, and developer-only commands. Enabling or disabling it updates a running compositor immediately when the command is run from that session; otherwise the setting applies at the next start.
@@ -299,6 +295,116 @@ vlt set profile bio "A short profile description"
 
 Changing a Unix username or password modifies the system account and may invoke `sudo`; use those commands carefully. Use `vlt set profile password -` for hidden password prompts without putting the password in shell history or process arguments. Prefer the system's interactive account-management tools for sensitive changes.
 
+### Application and device discovery
+
+`vlt scan applications` compares persisted file size and modification time and parses only changed desktop entries. If nothing changed, it leaves the registry cache untouched. `vlt scan applications refresh` reparses current entries and replaces the registry. `vlt scan applications force` ignores all old metadata and regenerates it in one pass. Failed regeneration preserves the previous cache. Both the Desktop drawer and standalone launcher use this registry and reload within about one second, without a compositor restart. Desktop IDs follow XDG directory precedence, including hidden overrides and Flatpak/Snap exports. The cache is `$XDG_CACHE_HOME/voltrix/applications.json` (normally `~/.cache/voltrix/applications.json`).
+
+`vlt scan wifi` and `vlt scan bluetooth` run discovery once and refresh an open device panel. Use `vlt scan wifi interval "1000"` or `vlt scan bluetooth interval "1000"` to persist a recurring interval in milliseconds. The existing user hardware watcher performs scheduled discovery, including when panels are closed. Intervals are a delay after a completed discovery; backend scan time and rate limits still apply. Zero requests back-to-back bounded scans and can consume more power. Negative intervals are rejected. The settings are stored in `~/.config/voltrix/scan-intervals.json` (or the corresponding XDG config directory). Bluetooth devices still need to be discoverable, and scans do not automatically pair them.
+
+### Autorun-System
+
+Autorun-System starts included applications in background mode each time the Desktop session starts, including `vlt reload`, `vlt restart` and `vlt stop` followed by `vlt start`. Its first hardcoded inclusion is native EasyEffects, when `easyeffects` is installed on PATH. Voltrix detects the supported service-mode flag, skips an already running process for the current user, and suppresses duplicate EasyEffects XDG autostart entries. No installation or restart is performed for EasyEffects. Launch diagnostics are saved to `~/.local/state/voltrix/autorun-system.log`. Its virtual sinks/sources remain excluded from automatic audio-device selection.
+
+### Radio power and connection controls
+
+These commands require sudo and save system-wide settings in `/etc/voltrix/radio.json`.
+Settings reapply at boot, adapter discovery, and NetworkManager connection activation.
+
+```sh
+vlt set autosuspend bluetooth true
+vlt set autosuspend bluetooth false
+vlt set autosuspend wifi true
+vlt set autosuspend wifi false
+vlt set connection bluetooth max
+vlt set connection bluetooth balance
+vlt set connection wifi max
+vlt set connection wifi capped "100mbps"
+```
+
+Bluetooth `max` disables USB autosuspend; `balance` permits it. These modes do not
+increase Bluetooth transmit power or change codecs. Wi-Fi autosuspend controls
+runtime device power management and Wi-Fi power saving where supported by the driver.
+Wi-Fi `max` disables power saving and removes Voltrix bandwidth limits. A cap uses
+upload shaping and download packet policing, separately per Wi-Fi adapter and per
+direction. Download policing drops excess packets; actual throughput can be lower.
+Rates are positive whole Mbps, for example `100mbps`. Settings do not guarantee
+radio link speed or override driver capabilities.
+
+### Lock and unlock audio events
+
+Set custom sound effects for locking (`Super+L` Lockscreen and the Vaultscreen) and unlocking (Lockscreen, Session, and Vaultscreen → Desktop):
+
+```
+vlt set audio lock "/path/to/file"
+vlt set audio unlock "/path/to/file"
+vlt set audio lock|unlock none|reset
+vlt set audio status
+```
+
+Sounds are stored in `~/.config/voltrix/audio-events.json` and played non-blockingly through Ariasphere (`ariasphere_sink`) when running, falling back to the default audio sink.
+
+### Custom cursors (`.xcur` and `.xcurs`)
+Customize individual cursor slots or apply a full **Xoeris Custom Cursor Style (`.xcurs`)** theme:
+
+```
+vlt set cursor <name> "/path/to/cursor_file"
+vlt set cursor theme "/path/to/cursor.xcurs"
+vlt set cursor status|reset
+vlt convert zip-to-xcurs "/path/to/zip" "/path/to/xcurs"
+```
+
+- Supported `<name>` slots (15): `normal_select`, `help_select`, `working_in_background`, `busy`, `precision_select`, `text_select`, `handwriting`, `unavailable`, `vertical_resize`, `horizontal_resize`, `diagonal_resize_1`, `diagonal_resize_2`, `move`, `alternate_select`, `link_select`.
+- Supported cursor file formats: `.cur`, `.ani`, `.png`, `.jpg`/`.jpeg`, `.gif` (static and animated), and `.xcur` (Xoeris Custom Cursor Extension).
+- `.xcurs` is a custom-header (`XCURS\x00` + metadata JSON + SHA-256 checksum) ZIP archive storing `<Theme>.xcurs/<slot>.<ext>` entries; `vlt convert zip-to-xcurs` converts cursor `.zip` packs (including flat, nested, and Windows `Install.inf` packs) into `.xcurs`.
+- Generated XCursor binaries (24, 32, and 48 px with preserved hotspots and animation frame delays) are installed into `~/.local/share/icons/voltrix-custom/` (linked from `~/.icons/default/index.theme`, GTK 3/4 `settings.ini`, and `gsettings`), and the Voltrix compositor reloads cursors live over its control socket and exposes `wp_cursor_shape_v1`.
+
+### Laptop lid and power button
+Laptops only (a battery and a lid switch must both exist; desktops and VMs are refused):
+
+```
+vlt set close-lid shutdown|sleep|none
+vlt set open-lid autostart|none|status
+vlt set power-button shutdown|sleep|none
+```
+
+`close-lid` and `power-button` apply on battery and while charging. They are written to `/etc/systemd/logind.conf.d/90-voltrix-power.conf` (overriding older files such as `60-voltrix-lid.conf`) and logind is told to reload with SIGHUP, so sessions keep running. The docked case (lid closed with an external display) stays "do nothing".
+
+`open-lid autostart` enables firmware-level Flip to Boot (automatically powering the laptop on when the lid opens, and ensuring ACPI lid wakeup is enabled) via Linux `firmware-attributes` (`FlipToBoot`, `PowerOnLidOpen`, `PowerOnWhenLidIsOpened`), platform driver attributes (`flip_to_boot`), or the Lenovo UEFI `FBSWIF` NVRAM variable (`open-lid none` disables it; `open-lid status` shows the current state and backend). Settings > Power & thermal shows these choices on a laptop and hides unsupported ones.
+
+### Blur quality
+```
+vlt set blur realtime|high|balanced|wallpaper|off
+vlt get blur
+```
+`realtime` blurs on the GPU inside the compositor. `high` and `balanced` instead capture a small copy of what is behind
+the panels, blur it on the CPU and hand it to the shell; they only capture when something behind a panel changed, and
+slow down when capturing gets expensive.
+
+| Level | Behaviour |
+|---|---|
+| `realtime` | **GPU blur in the compositor** (dual-Kawase shader passes), drawn every frame under the panels; no readback, no file. Needs the new compositor (`vlt restart`). If the GL driver refuses the shaders the panels fall back to tint only; set `balanced` to return to the CPU path |
+| `high` | Live capture, up to ~20 updates a second, 384 px wide |
+| `balanced` | Live capture, ~10 updates a second, 256 px wide (default) |
+| `wallpaper` | No capture: panels show your wallpaper, blurred once when it changes |
+| `off` | No blur: solid tinted panels |
+
+The setting lives in `~/.config/voltrix/blur.json` and is picked up within a second.
+
+### Screenshots and screen recording
+| Action | Default keys | What it does |
+|---|---|---|
+| `screenshot` | `PrtSc`, `Ctrl+Shift+P` | Instant full-screen screenshot to `~/Pictures/Screenshots` (also copied to the clipboard) |
+| `screenshot-menu` | `Shift+PrtSc`, `Ctrl+Alt+P` | Capture menu: **Region**, **Window**, **Fullscreen** |
+| `screenrecord` | `Ctrl+Super+R` | Starts an instant full-screen recording to `~/Videos/Screen Recordings`; press again to stop. A red dot and `mm:ss` timer appears top right on the recorded screen but is not in the video |
+| `screenrecord-menu` | `Ctrl+Super+Shift+R`, `Ctrl+Alt+R` | Same menu for recording (also stops a running recording) |
+
+`Esc` cancels a menu, region or window selection. Window mode lists the application windows on the display and highlights the one under the pointer.
+
+**Sound in recordings.** In the recording menu (`Ctrl+Super+Shift+R` / `Ctrl+Alt+R`) the **Audio** button cycles System sound, Microphone, System + mic and Off, and remembers the choice; the instant `Ctrl+Super+R` recording uses the same choice. Recordings include audio: `vlt set recording audio system|mic|both|none` chooses what (default `system`, the sound the computer plays through the default output; `mic` is the default microphone; `both` mixes them; `none` records silently). It applies to the next recording and follows the default output and input at the moment a recording starts. If no PipeWire/PulseAudio server answers, the recording is made without sound instead of failing. `vlt get recording audio` shows the setting.
+
+Override any binding with `vlt set shortcut ACTION "Ctrl+Shift+P, Alt+P"` (an action you set replaces all of its defaults; `reset` restores them, `none` disables it); `vlt get shortcuts` shows what is active. The file is `~/.config/voltrix/shortcuts.tsv`, inside the Voltrix config directory, so it is part of the active configuration bundle. Device keys can also use the action names `screenshot`, `screenshot-menu`, `screenrecord`, `screenrecord-menu` in `device-keymap.tsv`.
+Recording runs inside the compositor and sends the frames to `ffmpeg` (H.264, 30 fps).
+
 ## Configuration and data
 
 Voltrix uses the standard XDG configuration and runtime locations when available. Preferences and user data are stored under `~/.config/voltrix` and `~/.local/share/voltrix`; session state and compositor IPC are kept under `$XDG_RUNTIME_DIR`, and session logs are stored under `~/.local/state/voltrix`. Session-selector state may be kept in a temporary per-user directory. Screenshots are saved under `~/Pictures/Screenshots`.
@@ -374,145 +480,7 @@ vlt reload     # reload System UI, active keymap profile, and audio (keeps runni
 
 Run this inside Voltrix after editing the active keymap profile in `~/voltrix/keymap.conf` to republish device bindings, reload XKB settings, and refresh the System UI without closing running apps.
 
-## Troubleshooting
-
-- **The direct session does not start:** switch to TTY2 with Ctrl+Alt+F2, log in, and inspect `systemctl status voltrix` and `journalctl -u voltrix.service -b`.
-- **The nested preview does not start:** check the console output and confirm the current desktop exposes a working Wayland or X11 display. Run `./Build.sh` first if no build exists.
-- **A hardware control has no effect:** check that the device/output is supported and that its required helper utility is installed. The compositor and `vlt.hardware` may log details to the session log under `~/.local/state/voltrix/`.
-- **The lock screen does not start:** inspect `journalctl -u voltrix.service -b` and verify the installed lock screen executable and `login` PAM stack.
-
-## Contributing
-
-Contributions of all kinds are welcome, including bug reports, fixes, features, documentation, and device keymap profiles. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to report problems, build and test with the nested preview, and submit pull requests. When reporting a bug, include your distribution, GPU and driver, display backend, steps to reproduce, and relevant session logs, and avoid attaching logs that contain private information.
-
-By contributing, you agree that your contribution is licensed under the BSD 3-Clause License.
-
-## License
-
-Original Voltrix code is licensed under the BSD 3-Clause License; see [`LICENSE`](LICENSE). Copyright (c) 2026 Xoeris.
-
-Voltrix incorporates or uses third-party software and assets under their own licenses. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and the notices distributed with dependencies. The project license does not relicense those materials.
-
-### Forks and credit
-
-Anyone may fork, modify and redistribute Voltrix, including for commercial use. The BSD 3-Clause License requires that redistributions keep the copyright notice, conditions and disclaimer, and that the names of Xoeris and its contributors are not used to endorse derived products without permission.
-
-If you publish a fork or a project based on Voltrix, please also credit it clearly, for example in your README:
-
-> Based on Voltrix by Xoeris.
-
-XWayland startup diagnostics are written to a private per-session log at
-`$XDG_RUNTIME_DIR/voltrix-xwayland-<compositor-pid>.log`. If XWayland exits before
-becoming ready, the compositor warning includes the log path and its last lines.
-
-## Application and device discovery
-
-`vlt scan applications` compares persisted file size and modification time and parses only changed desktop entries. If nothing changed, it leaves the registry cache untouched. `vlt scan applications refresh` reparses current entries and replaces the registry. `vlt scan applications force` ignores all old metadata and regenerates it in one pass. Failed regeneration preserves the previous cache. Both the Desktop drawer and standalone launcher use this registry and reload within about one second, without a compositor restart. Desktop IDs follow XDG directory precedence, including hidden overrides and Flatpak/Snap exports. The cache is `$XDG_CACHE_HOME/voltrix/applications.json` (normally `~/.cache/voltrix/applications.json`).
-
-`vlt scan wifi` and `vlt scan bluetooth` run discovery once and refresh an open device panel. Use `vlt scan wifi interval "1000"` or `vlt scan bluetooth interval "1000"` to persist a recurring interval in milliseconds. The existing user hardware watcher performs scheduled discovery, including when panels are closed. Intervals are a delay after a completed discovery; backend scan time and rate limits still apply. Zero requests back-to-back bounded scans and can consume more power. Negative intervals are rejected. The settings are stored in `~/.config/voltrix/scan-intervals.json` (or the corresponding XDG config directory). Bluetooth devices still need to be discoverable, and scans do not automatically pair them.
-
-## Autorun-System
-
-Autorun-System starts included applications in background mode each time the Desktop session starts, including `vlt reload`, `vlt restart` and `vlt stop` followed by `vlt start`. Its first hardcoded inclusion is native EasyEffects, when `easyeffects` is installed on PATH. Voltrix detects the supported service-mode flag, skips an already running process for the current user, and suppresses duplicate EasyEffects XDG autostart entries. No installation or restart is performed for EasyEffects. Launch diagnostics are saved to `~/.local/state/voltrix/autorun-system.log`. Its virtual sinks/sources remain excluded from automatic audio-device selection.
-
-### Radio power and connection controls
-
-These commands require sudo and save system-wide settings in `/etc/voltrix/radio.json`.
-Settings reapply at boot, adapter discovery, and NetworkManager connection activation.
-
-```sh
-vlt set autosuspend bluetooth true
-vlt set autosuspend bluetooth false
-vlt set autosuspend wifi true
-vlt set autosuspend wifi false
-vlt set connection bluetooth max
-vlt set connection bluetooth balance
-vlt set connection wifi max
-vlt set connection wifi capped "100mbps"
-```
-
-Bluetooth `max` disables USB autosuspend; `balance` permits it. These modes do not
-increase Bluetooth transmit power or change codecs. Wi-Fi autosuspend controls
-runtime device power management and Wi-Fi power saving where supported by the driver.
-Wi-Fi `max` disables power saving and removes Voltrix bandwidth limits. A cap uses
-upload shaping and download packet policing, separately per Wi-Fi adapter and per
-direction. Download policing drops excess packets; actual throughput can be lower.
-Rates are positive whole Mbps, for example `100mbps`. Settings do not guarantee
-radio link speed or override driver capabilities.
-
-## Lock and unlock audio events
-Set custom sound effects for locking (`Super+L` Lockscreen and the Vaultscreen) and unlocking (Lockscreen, Session, and Vaultscreen → Desktop):
-
-```
-vlt set audio lock "/path/to/file"
-vlt set audio unlock "/path/to/file"
-vlt set audio lock|unlock none|reset
-vlt set audio status
-```
-
-Sounds are stored in `~/.config/voltrix/audio-events.json` and played non-blockingly through Ariasphere (`ariasphere_sink`) when running, falling back to the default audio sink.
-
-## Custom cursors (`.xcur` and `.xcurs`)
-Customize individual cursor slots or apply a full **Xoeris Custom Cursor Style (`.xcurs`)** theme:
-
-```
-vlt set cursor <name> "/path/to/cursor_file"
-vlt set cursor theme "/path/to/cursor.xcurs"
-vlt set cursor status|reset
-vlt convert zip-to-xcurs "/path/to/zip" "/path/to/xcurs"
-```
-
-- Supported `<name>` slots (15): `normal_select`, `help_select`, `working_in_background`, `busy`, `precision_select`, `text_select`, `handwriting`, `unavailable`, `vertical_resize`, `horizontal_resize`, `diagonal_resize_1`, `diagonal_resize_2`, `move`, `alternate_select`, `link_select`.
-- Supported cursor file formats: `.cur`, `.ani`, `.png`, `.jpg`/`.jpeg`, `.gif` (static and animated), and `.xcur` (Xoeris Custom Cursor Extension).
-- `.xcurs` is a custom-header (`XCURS\x00` + metadata JSON + SHA-256 checksum) ZIP archive storing `<Theme>.xcurs/<slot>.<ext>` entries; `vlt convert zip-to-xcurs` converts cursor `.zip` packs (including flat, nested, and Windows `Install.inf` packs) into `.xcurs`.
-- Generated XCursor binaries (24, 32, and 48 px with preserved hotspots and animation frame delays) are installed into `~/.local/share/icons/voltrix-custom/` (linked from `~/.icons/default/index.theme`, GTK 3/4 `settings.ini`, and `gsettings`), and the Voltrix compositor reloads cursors live over its control socket and exposes `wp_cursor_shape_v1`.
-
-## Laptop lid and power button
-Laptops only (a battery and a lid switch must both exist; desktops and VMs are refused):
-
-```
-vlt set close-lid shutdown|sleep|none
-vlt set open-lid autostart|none|status
-vlt set power-button shutdown|sleep|none
-```
-
-`close-lid` and `power-button` apply on battery and while charging. They are written to `/etc/systemd/logind.conf.d/90-voltrix-power.conf` (overriding older files such as `60-voltrix-lid.conf`) and logind is told to reload with SIGHUP, so sessions keep running. The docked case (lid closed with an external display) stays "do nothing".
-
-`open-lid autostart` enables firmware-level Flip to Boot (automatically powering the laptop on when the lid opens, and ensuring ACPI lid wakeup is enabled) via Linux `firmware-attributes` (`FlipToBoot`, `PowerOnLidOpen`, `PowerOnWhenLidIsOpened`), platform driver attributes (`flip_to_boot`), or the Lenovo UEFI `FBSWIF` NVRAM variable (`open-lid none` disables it; `open-lid status` shows the current state and backend). Settings > Power & thermal shows these choices on a laptop and hides unsupported ones.
-
-## Blur quality
-```
-vlt set blur realtime|high|balanced|wallpaper|off
-vlt get blur
-```
-The compositor captures the desktop behind the shell panels at a small size (the GPU does the downscale), blurs it with an O(size) box-blur pass and publishes the tiny result; the shell draws it with smooth sampling. It only captures when pixels behind a panel changed, and slows down by itself when a capture gets expensive.
-
-| Level | Behaviour |
-|---|---|
-| `realtime` | **GPU blur in the compositor** (dual-Kawase shader passes), drawn every frame under the panels; no readback, no file. Needs the new compositor (`vlt restart`). If the GL driver refuses the shaders the panels fall back to tint only; set `balanced` to return to the CPU path |
-| `high` | Live capture, up to ~20 updates a second, 384 px wide |
-| `balanced` | Live capture, ~10 updates a second, 256 px wide (default) |
-| `wallpaper` | No capture: panels show your wallpaper, blurred once when it changes |
-| `off` | No blur: solid tinted panels |
-
-The setting lives in `~/.config/voltrix/blur.json` and is picked up within a second. The previous implementation is kept in `../Voltrix-backups/blur-original-20261112/` (see `RESTORE.md` there).
-
-## Screenshots and screen recording
-| Action | Default keys | What it does |
-|---|---|---|
-| `screenshot` | `PrtSc`, `Ctrl+Shift+P` | Instant full-screen screenshot to `~/Pictures/Screenshots` (also copied to the clipboard) |
-| `screenshot-menu` | `Shift+PrtSc`, `Ctrl+Alt+P` | Capture menu: **Region**, **Window**, **Fullscreen** |
-| `screenrecord` | `Ctrl+Super+R` | Starts an instant full-screen recording to `~/Videos/Screen Recordings`; press again to stop. A red dot and `mm:ss` timer appears top right on the recorded screen but is not in the video |
-| `screenrecord-menu` | `Ctrl+Super+Shift+R`, `Ctrl+Alt+R` | Same menu for recording (also stops a running recording) |
-
-`Esc` cancels a menu, region or window selection. Window mode lists the application windows on the display and highlights the one under the pointer.
-
-**Sound in recordings.** In the recording menu (`Ctrl+Super+Shift+R` / `Ctrl+Alt+R`) the **Audio** button cycles System sound, Microphone, System + mic and Off, and remembers the choice; the instant `Ctrl+Super+R` recording uses the same choice. Recordings include audio: `vlt set recording audio system|mic|both|none` chooses what (default `system`, the sound the computer plays through the default output; `mic` is the default microphone; `both` mixes them; `none` records silently). It applies to the next recording and follows the default output and input at the moment a recording starts. If no PipeWire/PulseAudio server answers, the recording is made without sound instead of failing. `vlt get recording audio` shows the setting.
-
-Override any binding with `vlt set shortcut ACTION "Ctrl+Shift+P, Alt+P"` (an action you set replaces all of its defaults; `reset` restores them, `none` disables it); `vlt get shortcuts` shows what is active. The file is `~/.config/voltrix/shortcuts.tsv`, inside the Voltrix config directory, so it is part of the active configuration bundle. Device keys can also use the action names `screenshot`, `screenshot-menu`, `screenrecord`, `screenrecord-menu` in `device-keymap.tsv`.
-Recording runs inside the compositor (it has no wlr-screencopy) and pipes frames to `ffmpeg` (H.264, 30 fps, no audio yet).
-
-## Credits & Third-Party APIs, SDKs, and Libraries
+## Credits
 
 Voltrix and its subprojects build on open-source SDKs, libraries, and third-party APIs. Full license texts and distribution notices are tracked in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
@@ -542,3 +510,32 @@ Voltrix and its subprojects build on open-source SDKs, libraries, and third-part
   - **BlueZ** — by **The BlueZ Project** ([`https://github.com/bluez/bluez`](https://github.com/bluez/bluez)).
   - **NetworkManager** — by **NetworkManager Contributors** ([`https://gitlab.freedesktop.org/NetworkManager/NetworkManager`](https://gitlab.freedesktop.org/NetworkManager/NetworkManager)).
   - **UPower** — by **freedesktop.org / UPower Contributors** ([`https://gitlab.freedesktop.org/upower/upower`](https://gitlab.freedesktop.org/upower/upower)).
+
+## Troubleshooting
+
+- **The direct session does not start:** switch to TTY2 with Ctrl+Alt+F2, log in, and inspect `systemctl status voltrix` and `journalctl -u voltrix.service -b`.
+- **The nested preview does not start:** check the console output and confirm the current desktop exposes a working Wayland or X11 display. Run `./Build.sh` first if no build exists.
+- **A hardware control has no effect:** check that the device/output is supported and that its required helper utility is installed. The compositor and `vlt.hardware` may log details to the session log under `~/.local/state/voltrix/`.
+- **X11 apps don't open:** XWayland writes its startup log to
+  `$XDG_RUNTIME_DIR/voltrix-xwayland-<compositor-pid>.log`, and the compositor log quotes its last lines if it exits.
+- **The lock screen does not start:** inspect `journalctl -u voltrix.service -b` and verify the installed lock screen executable and `login` PAM stack.
+
+## Contributing
+
+Bug reports, fixes, features, documentation and device keymap profiles are all welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to report problems, build and test with the nested preview, and submit pull requests. When reporting a bug, include your distribution, GPU and driver, display backend, steps to reproduce, and relevant session logs, and avoid attaching logs that contain private information.
+
+By contributing, you agree that your contribution is licensed under the BSD 3-Clause License.
+
+## License
+
+Original Voltrix code is licensed under the BSD 3-Clause License; see [`LICENSE`](LICENSE). Copyright (c) 2026 Xoeris.
+
+Voltrix incorporates or uses third-party software and assets under their own licenses. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and the notices distributed with dependencies. The project license does not relicense those materials.
+
+### Forks and credit
+
+Anyone may fork, modify and redistribute Voltrix, including for commercial use. The BSD 3-Clause License requires that redistributions keep the copyright notice, conditions and disclaimer, and that the names of Xoeris and its contributors are not used to endorse derived products without permission.
+
+If you publish a fork or a project based on Voltrix, please also credit it clearly, for example in your README:
+
+> Based on Voltrix by Xoeris.
