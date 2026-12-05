@@ -1237,6 +1237,10 @@ public partial class MainWindow : Window
         }
         else
         {
+            // power-profiles-daemon never sees firmware "custom" and still reports the old profile, so
+            // "powerprofilesctl set balanced" from Custom is a no-op; set the firmware profile directly first.
+            if (currentRawProfile == "custom")
+                await RunCommandAsync("sudo", "-n", "/usr/local/bin/vlt.power", "profile", profile);
             result = await RunCommandAsync("powerprofilesctl", "set", profile);
         }
         SyncZenithStateFromSystem();
