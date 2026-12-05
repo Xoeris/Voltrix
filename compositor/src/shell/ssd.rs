@@ -223,6 +223,7 @@ pub struct HeaderBar {
     pub width: u32,
     pub frame_id: u64,
     last_title: String,
+    app_id: String,
     pub background: SolidColorBuffer,
     pub hover_highlight: SolidColorBuffer,
     pub controls: [SolidColorBuffer; 4],
@@ -243,26 +244,36 @@ const CONTROL_MARK_COLOR: [f32; 4] = [0.94, 0.94, 0.96, 1.0];
 const CONTROL_MARK_COLOR_LIGHT: [f32; 4] = [0.10, 0.11, 0.14, 1.0];
 pub const OUTLINE_WIDTH: i32 = 2;
 
-fn is_light_app_theme() -> bool {
+/// Light/dark is chosen per app: `~/.config/voltrix/app-themes/<app_id>.json` (`{"theme": "light"}`),
+/// where app_id is the app's assembly name. The old global `app-theme.json` is still honoured.
+fn is_light_app_theme(app_id: &str) -> bool {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
-    static CACHE: Mutex<Option<(Instant, bool)>> = Mutex::new(None);
+    static CACHE: Mutex<Option<HashMap<String, (Instant, bool)>>> = Mutex::new(None);
     let now = Instant::now();
-    if let Ok(mut guard) = CACHE.lock() {
-        if let Some((at, val)) = *guard {
-            if now.duration_since(at) < Duration::from_millis(150) {
-                return val;
-            }
+    let Ok(mut guard) = CACHE.lock() else { return false; };
+    let cache = guard.get_or_insert_with(HashMap::new);
+    if let Some((at, val)) = cache.get(app_id) {
+        if now.duration_since(*at) < Duration::from_millis(150) {
+            return *val;
         }
-        let val = std::env::var_os("HOME")
-            .map(|h| std::path::PathBuf::from(h).join(".config/voltrix/app-theme.json"))
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .map(|s| s.to_ascii_lowercase().contains("\"light\""))
-            .unwrap_or(false);
-        *guard = Some((now, val));
-        return val;
     }
-    false
+    let Some(config) = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        .map(|c| c.join("voltrix"))
+    else {
+        return false;
+    };
+    let is_light = |p: PathBuf| std::fs::read_to_string(p).ok().map(|s| s.to_ascii_lowercase().contains("\"light\""));
+    // app_id comes from the client; only use it as a file name when it is a plain name.
+    let per_app = (!app_id.is_empty() && !app_id.contains(['/', '\\']) && !app_id.starts_with('.'))
+        .then(|| is_light(config.join("app-themes").join(format!("{app_id}.json"))))
+        .flatten();
+    let val = per_app.or_else(|| is_light(config.join("app-theme.json"))).unwrap_or(false);
+    cache.insert(app_id.to_string(), (now, val));
+    val
 }
 
 fn control_mark_segments(index: usize) -> &'static [(i32, i32, i32, i32)] {
@@ -446,6 +457,9 @@ impl HeaderBar {
         let title = clean(title, 160);
         let app_id = if app_id.trim().is_empty() { "unknown" } else { app_id.trim() };
         let title = if title.trim().is_empty() { "Untitled" } else { title.trim() };
+        if self.app_id != app_id {
+            self.app_id = app_id.to_string();
+        }
         let metadata = format!("{app_id}\n{title}");
         if self.last_title != metadata {
             if let Some(runtime_dir) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) {
@@ -472,7 +486,7 @@ impl HeaderBar {
                 && loc.x >= (self.width as i32 - CONTROL_BUTTON_WIDTH) as f64
                 && loc.x < self.width as f64
         });
-        let light = is_light_app_theme();
+        let light = is_light_app_theme(&self.app_id);
         for (index, marks) in self.control_marks.iter_mut().enumerate() {
             let mark_color = if light && !(index == 0 && close_hovered) {
                 CONTROL_MARK_COLOR_LIGHT
@@ -581,9 +595,11 @@ fn avalonia_controls_buffer() -> Option<MemoryRenderBuffer> {
 }
 
 fn avalonia_controls_buffer_light() -> Option<MemoryRenderBuffer> {
-    use std::sync::OnceLock;
-    static LIGHT_BUF: OnceLock<Option<MemoryRenderBuffer>> = OnceLock::new();
-    LIGHT_BUF.get_or_init(|| {
+    // Recolour the shared caption-button sprite once. Retry while it does not exist yet,
+    // so an early call before the shell wrote controls.png does not pin the white fallback.
+    static LIGHT_BUF: Mutex<Option<MemoryRenderBuffer>> = Mutex::new(None);
+    let Ok(mut guard) = LIGHT_BUF.try_lock() else { return None; };
+    if guard.is_none() {
         let runtime_dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from)?;
         let path = runtime_dir
             .join(format!("voltrix-frame-{}", std::process::id()))
@@ -597,15 +613,16 @@ fn avalonia_controls_buffer_light() -> Option<MemoryRenderBuffer> {
             px[1] = ((28 * a) / 255) as u8;
             px[2] = ((36 * a) / 255) as u8;
         }
-        Some(MemoryRenderBuffer::from_slice(
+        *guard = Some(MemoryRenderBuffer::from_slice(
             rgba.as_raw(),
             Fourcc::Abgr8888,
             size,
             4,
             smithay::utils::Transform::Normal,
             None,
-        ))
-    }).clone()
+        ));
+    }
+    guard.clone()
 }
 
 impl HeaderBar {
@@ -624,7 +641,7 @@ impl HeaderBar {
         C: From<WindowBaseRenderElement<R>>,
     {
         let mut elements = Vec::with_capacity(1 + self.controls.len() + 28);
-        let avalonia_controls = (if is_light_app_theme() {
+        let avalonia_controls = (if is_light_app_theme(&self.app_id) {
             avalonia_controls_buffer_light().or_else(avalonia_controls_buffer)
         } else {
             avalonia_controls_buffer()
@@ -707,7 +724,7 @@ where
         if let Some(brand) = avalonia_brand {
             elements.push(WindowBaseRenderElement::Avalonia(brand).into());
         }
-        let avalonia_controls = (if is_light_app_theme() {
+        let avalonia_controls = (if is_light_app_theme(&self.app_id) {
             avalonia_controls_buffer_light().or_else(avalonia_controls_buffer)
         } else {
             avalonia_controls_buffer()
@@ -839,6 +856,7 @@ impl WindowElement {
                     width: 0,
                     frame_id: 0,
                     last_title: String::new(),
+                    app_id: String::new(),
                     background: SolidColorBuffer::default(),
                     hover_highlight: SolidColorBuffer::default(),
                     controls: std::array::from_fn(|_| SolidColorBuffer::default()),
