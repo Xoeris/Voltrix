@@ -172,9 +172,9 @@ fn apply_x11_decorations(window: &WindowElement, surface: &X11Surface) {
         window.set_extended_titlebar(true);
     } else {
         window.set_extended_titlebar(false);
-        // In Smithay X11Surface, is_decorated() == false means the client explicitly disabled
-        // WM decorations via _MOTIF_WM_HINTS (e.g. Avalonia ExtendClientAreaToDecorationsHint / CSD).
-        window.set_ssd(surface.is_decorated());
+        // Smithay's is_decorated() == true means the client draws its own frame (_MOTIF_WM_HINTS decorations
+        // == 0, e.g. Avalonia CSD); otherwise (Telegram, Spotify, Chromium) it expects the WM's titlebar and buttons.
+        window.set_ssd(!surface.is_decorated());
     }
 }
 
