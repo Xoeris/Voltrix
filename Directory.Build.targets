@@ -1,0 +1,6 @@
+<Project>
+  <!-- Every Voltrix app (not the XIME submodule's libraries) loads only Mesa's EGL driver; see shared/GpuVendorHint.cs. -->
+  <ItemGroup Condition="('$(OutputType)' == 'WinExe' Or '$(OutputType)' == 'Exe') And !$(MSBuildProjectDirectory.Replace('\', '/').Contains('/libraries/'))">
+    <Compile Include="$(MSBuildThisFileDirectory)shared/GpuVendorHint.cs" Link="Shared/GpuVendorHint.cs" />
+  </ItemGroup>
+</Project>
