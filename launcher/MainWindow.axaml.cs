@@ -1156,16 +1156,21 @@ public partial class MainWindow : Window
         var fans = new List<FanDevice>();
         try
         {
-            foreach (var hwmon in Directory.EnumerateDirectories("/sys/class/hwmon"))
+            var hwmons = Directory.EnumerateDirectories("/sys/class/hwmon").ToList();
+            // legion_laptop (legion_hwmon) and the kernel's lenovo_wmi_other both report the same
+            // two Legion fans; show them once, from legion_hwmon.
+            var hasLegionHwmon = hwmons.Any(h => SafeRead(Path.Combine(h, "name"))?.Trim() == "legion_hwmon");
+            foreach (var hwmon in hwmons)
             {
-                var controller = SafeRead(Path.Combine(hwmon, "name")) ?? Path.GetFileName(hwmon);
+                var controller = SafeRead(Path.Combine(hwmon, "name"))?.Trim() ?? Path.GetFileName(hwmon);
+                if (hasLegionHwmon && controller == "lenovo_wmi_other") continue;
                 foreach (var inputPath in Directory.EnumerateFiles(hwmon, "fan*_input"))
                 {
                     var match = Regex.Match(Path.GetFileName(inputPath), @"^fan(\d+)_input$");
                     if (!match.Success) continue;
                     var number = match.Groups[1].Value;
                     var label = SafeRead(Path.Combine(hwmon, $"fan{number}_label"));
-                    if (string.IsNullOrWhiteSpace(label) && controller.Contains("lenovo", StringComparison.OrdinalIgnoreCase))
+                    if (string.IsNullOrWhiteSpace(label) && (controller.Contains("lenovo", StringComparison.OrdinalIgnoreCase) || controller.Contains("legion", StringComparison.OrdinalIgnoreCase)))
                         label = number == "1" ? "CPU Fan" : number == "2" ? "GPU Fan" : $"Fan {number}";
                     var pwmPath = Path.Combine(hwmon, $"pwm{number}");
                     var enablePath = Path.Combine(hwmon, $"pwm{number}_enable");
