@@ -404,6 +404,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
 
             KeyAction::Lock => self.set_locked(true),
             KeyAction::ToggleLegionMaxFan => toggle_legion_max_fan(),
+            KeyAction::SetLegionFanTier(tier) => set_legion_fan_tier(tier),
             KeyAction::ToggleSessionManager => self.show_session_selector(),
 
             KeyAction::Quit => {
@@ -1884,6 +1885,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
                     | KeyAction::ToggleShowDesktop
                     | KeyAction::Lock
                     | KeyAction::ToggleLegionMaxFan
+                    | KeyAction::SetLegionFanTier(_)
                     | KeyAction::ToggleSessionManager
                     | KeyAction::Hardware(_)
                     | KeyAction::Capture(_)
@@ -2148,6 +2150,7 @@ impl AnvilState<UdevData> {
                     | KeyAction::ToggleShowDesktop
                     | KeyAction::Lock
                     | KeyAction::ToggleLegionMaxFan
+                    | KeyAction::SetLegionFanTier(_)
                     | KeyAction::ToggleSessionManager
                     | KeyAction::Hardware(_)
                     | KeyAction::Capture(_)
@@ -2567,6 +2570,7 @@ impl AnvilState<UdevData> {
 enum KeyAction {
     /// Toggle Lenovo Legion maximum fan speed (Alt+Shift+F)
     ToggleLegionMaxFan,
+    SetLegionFanTier(u8),
     /// Quit the compositor
     Quit,
     /// Ask the focused application window to close.
@@ -2793,12 +2797,20 @@ fn process_keyboard_shortcut(modifiers: ModifiersState, keysym: Keysym, keycode:
         && modifiers.shift
         && !modifiers.ctrl
         && !modifiers.logo
-        && matches!(keysym.raw(), xkb::KEY_f | xkb::KEY_F)
-        && (std::path::Path::new("/sys/devices/platform/legion/fan_fullspeed").exists()
-            || std::path::Path::new("/sys/devices/platform/legion/fan_maxspeed").exists()
-            || std::path::Path::new("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode").exists())
+        && has_legion_custom_and_max_fan()
     {
-        return Some(KeyAction::ToggleLegionMaxFan);
+        if matches!(keysym.raw(), xkb::KEY_f | xkb::KEY_F) {
+            return Some(KeyAction::ToggleLegionMaxFan);
+        }
+        if let Some(tier) = match keysym.raw() {
+            xkb::KEY_1 | xkb::KEY_exclam => Some(1),
+            xkb::KEY_2 | xkb::KEY_at => Some(2),
+            xkb::KEY_3 | xkb::KEY_numbersign => Some(3),
+            xkb::KEY_4 | xkb::KEY_dollar => Some(4),
+            _ => None,
+        } {
+            return Some(KeyAction::SetLegionFanTier(tier));
+        }
     }
     if screenshot_pending && keysym.raw() == xkb::KEY_Escape {
         return Some(KeyAction::CancelScreenshot);
@@ -2919,13 +2931,160 @@ fn paused_shortcut(modifiers: ModifiersState, keysym: Keysym, keycode: u32, scre
         && modifiers.shift
         && !modifiers.ctrl
         && !modifiers.logo
-        && matches!(raw, xkb::KEY_f | xkb::KEY_F)
-        && (std::path::Path::new("/sys/devices/platform/legion/fan_fullspeed").exists()
-            || std::path::Path::new("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode").exists())
+        && has_legion_custom_and_max_fan()
     {
-        return Some(KeyAction::ToggleLegionMaxFan);
+        if matches!(raw, xkb::KEY_f | xkb::KEY_F) {
+            return Some(KeyAction::ToggleLegionMaxFan);
+        }
+        if let Some(tier) = match raw {
+            xkb::KEY_1 | xkb::KEY_exclam => Some(1),
+            xkb::KEY_2 | xkb::KEY_at => Some(2),
+            xkb::KEY_3 | xkb::KEY_numbersign => Some(3),
+            xkb::KEY_4 | xkb::KEY_dollar => Some(4),
+            _ => None,
+        } {
+            return Some(KeyAction::SetLegionFanTier(tier));
+        }
     }
     None
+}
+
+fn has_legion_custom_and_max_fan() -> bool {
+    let has_max = std::path::Path::new("/sys/devices/platform/legion/fan_fullspeed").exists()
+        || std::path::Path::new("/sys/devices/platform/legion/fan_maxspeed").exists()
+        || std::path::Path::new("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode").exists();
+    if !has_max {
+        return false;
+    }
+    let direct = std::path::Path::new("/sys/devices/platform/legion/hwmon");
+    if let Ok(entries) = std::fs::read_dir(direct) {
+        for entry in entries.flatten() {
+            if entry.path().join("pwm1_auto_point1_pwm").exists() {
+                return true;
+            }
+        }
+    }
+    if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
+        for entry in entries.flatten() {
+            if entry.path().join("pwm1_auto_point1_pwm").exists() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn set_legion_fan_tier(tier: u8) {
+    let (pwm_target, label) = match tier {
+        1 => (51u32, "Fan Speed: 15% - 25% (Quiet)"),
+        2 => (102u32, "Fan Speed: 35% - 45% (Balanced)"),
+        3 => (153u32, "Fan Speed: 50% - 65% (High)"),
+        4 => (210u32, "Fan Speed: 75% - 90% (Performance)"),
+        _ => return,
+    };
+
+    let _ = std::process::Command::new("notify-send")
+        .args(["-a", "Voltrix Legion", "-t", "2000", "Legion Fan Control", label])
+        .spawn();
+
+    std::thread::spawn(move || {
+        const LEGION_BASE: &str = "/sys/devices/platform/legion";
+        const IDEAPAD_PATH: &str = "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode";
+
+        let write_sysfs = |path: &std::path::Path, val: &str| {
+            if !path.exists() {
+                return;
+            }
+            if std::fs::write(path, val).is_err() {
+                if let Ok(mut child) = std::process::Command::new("sudo")
+                    .args(["-n", "tee", &path.to_string_lossy()])
+                    .stdin(std::process::Stdio::piped())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn()
+                {
+                    if let Some(mut stdin) = child.stdin.take() {
+                        use std::io::Write;
+                        let _ = stdin.write_all(val.as_bytes());
+                    }
+                    let _ = child.wait();
+                }
+            }
+        };
+
+        let find_hwmon = || -> Option<std::path::PathBuf> {
+            let direct = std::path::Path::new(LEGION_BASE).join("hwmon");
+            if let Ok(entries) = std::fs::read_dir(&direct) {
+                for entry in entries.flatten() {
+                    if entry.path().join("pwm1_auto_point1_pwm").exists() {
+                        return Some(entry.path());
+                    }
+                }
+            }
+            if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
+                for entry in entries.flatten() {
+                    if entry.path().join("pwm1_auto_point1_pwm").exists() {
+                        return Some(entry.path());
+                    }
+                }
+            }
+            None
+        };
+
+        let val = format!("{pwm_target}\n");
+        let write_pwm = |hwmon: &std::path::Path| {
+            for i in 1..=10u32 {
+                write_sysfs(&hwmon.join(format!("pwm1_auto_point{i}_pwm")), &val);
+                write_sysfs(&hwmon.join(format!("pwm2_auto_point{i}_pwm")), &val);
+            }
+        };
+
+        let hwmon = find_hwmon();
+        write_sysfs(&std::path::Path::new(LEGION_BASE).join("fan_maxspeed"), "0\n");
+        write_sysfs(&std::path::Path::new(LEGION_BASE).join("fan_fullspeed"), "0\n");
+        if let Some(ref dir) = hwmon {
+            write_pwm(dir);
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            write_pwm(dir);
+        }
+        write_sysfs(std::path::Path::new(IDEAPAD_PATH), "0\n");
+
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        for attr in [
+            "cpu_shortterm_powerlimit",
+            "cpu_longterm_powerlimit",
+            "cpu_peak_powerlimit",
+            "gpu_ctgp_powerlimit",
+            "gpu_ppab_powerlimit",
+            "gpu_temperature_limit",
+        ] {
+            let p = std::path::Path::new(LEGION_BASE).join(attr);
+            if let Ok(cur) = std::fs::read_to_string(&p) {
+                write_sysfs(&p, cur.trim());
+            }
+        }
+        write_sysfs(&std::path::Path::new(LEGION_BASE).join("lockfancontroller"), "0\n");
+        if let Some(ref dir) = hwmon {
+            write_pwm(dir);
+        }
+        write_sysfs(std::path::Path::new(IDEAPAD_PATH), "0\n");
+    });
+}
+
+/// True when a mains or USB-C adapter reports online, or when no adapter is exposed at all (desktops).
+fn on_ac_power() -> bool {
+    let Ok(entries) = std::fs::read_dir("/sys/class/power_supply") else { return true; };
+    let mut saw_mains = false;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if std::fs::read_to_string(path.join("type")).map(|t| matches!(t.trim(), "Mains" | "USB")).unwrap_or(false) {
+            saw_mains = true;
+            if std::fs::read_to_string(path.join("online")).map(|v| v.trim() == "1").unwrap_or(false) {
+                return true;
+            }
+        }
+    }
+    !saw_mains
 }
 
 fn toggle_legion_max_fan() {
@@ -2933,6 +3092,14 @@ fn toggle_legion_max_fan() {
     static MAX_FAN_ON: AtomicBool = AtomicBool::new(false);
 
     let next_on = !MAX_FAN_ON.load(Ordering::Relaxed);
+    // The Legion EC keeps the fans down on battery whatever full speed or the fan curve
+    // say (tested on the Legion Slim 5 16IRH8), so say so instead of silently doing nothing.
+    if next_on && !on_ac_power() {
+        let _ = std::process::Command::new("notify-send")
+            .args(["-a", "Voltrix Legion", "-t", "3000", "Legion Fan Control", "Full fan speed needs the charger"])
+            .spawn();
+        return;
+    }
     MAX_FAN_ON.store(next_on, Ordering::Relaxed);
 
     let label = if next_on {
@@ -2945,45 +3112,120 @@ fn toggle_legion_max_fan() {
         .spawn();
 
     // Run the exact Legion Slim 5 EC sequence off the compositor thread:
-    // Pass 1: PWM 0..255 points -> fan_maxspeed/fan_fullspeed/lockfancontroller -> ideapad_acpi/fan_mode (2/0)
-    // Sleep 250ms -> Pass 2: Full EC commit so 5000 RPM / Normal switches instantly.
+    // Pass 1: fan_maxspeed/fan_fullspeed -> PWM 0..255 points (double-commit) -> ideapad_acpi/fan_mode (2/0)
+    // Sleep 250ms -> Pass 2: Full EC power-limit + PWM + ideapad_acpi/fan_mode commit (exact LWT sequence).
     std::thread::spawn(move || {
-        const LEGION_MAX: &str = "/sys/devices/platform/legion/fan_maxspeed";
-        const LEGION_FULL: &str = "/sys/devices/platform/legion/fan_fullspeed";
-        const LEGION_LOCK: &str = "/sys/devices/platform/legion/lockfancontroller";
+        const LEGION_BASE: &str = "/sys/devices/platform/legion";
         const IDEAPAD_PATH: &str = "/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/fan_mode";
 
-        let apply = || {
-            if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
-                for entry in entries.flatten() {
-                    let dir = entry.path();
-                    if dir.join("pwm1_auto_point1_pwm").exists() {
-                        for i in 1..=10u32 {
-                            let pwm = if next_on { 255 } else { (i * 25).clamp(30, 255) };
-                            let val = format!("{pwm}\n");
-                            let _ = std::fs::write(dir.join(format!("pwm1_auto_point{i}_pwm")), &val);
-                            let _ = std::fs::write(dir.join(format!("pwm2_auto_point{i}_pwm")), &val);
-                        }
+        let write_sysfs = |path: &std::path::Path, val: &str| {
+            if !path.exists() {
+                return;
+            }
+            if std::fs::write(path, val).is_err() {
+                if let Ok(mut child) = std::process::Command::new("sudo")
+                    .args(["-n", "tee", &path.to_string_lossy()])
+                    .stdin(std::process::Stdio::piped())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn()
+                {
+                    if let Some(mut stdin) = child.stdin.take() {
+                        use std::io::Write;
+                        let _ = stdin.write_all(val.as_bytes());
                     }
+                    let _ = child.wait();
                 }
-            }
-            if std::path::Path::new(LEGION_MAX).exists() {
-                let _ = std::fs::write(LEGION_MAX, if next_on { "1\n" } else { "0\n" });
-            }
-            if std::path::Path::new(LEGION_FULL).exists() {
-                let _ = std::fs::write(LEGION_FULL, if next_on { "1\n" } else { "0\n" });
-            }
-            if std::path::Path::new(LEGION_LOCK).exists() {
-                let _ = std::fs::write(LEGION_LOCK, if next_on { "1\n" } else { "0\n" });
-            }
-            if std::path::Path::new(IDEAPAD_PATH).exists() {
-                let _ = std::fs::write(IDEAPAD_PATH, if next_on { "2\n" } else { "0\n" });
             }
         };
 
-        apply();
+        let find_hwmon = || -> Option<std::path::PathBuf> {
+            let direct = std::path::Path::new(LEGION_BASE).join("hwmon");
+            if let Ok(entries) = std::fs::read_dir(&direct) {
+                for entry in entries.flatten() {
+                    if entry.path().join("pwm1_auto_point1_pwm").exists() {
+                        return Some(entry.path());
+                    }
+                }
+            }
+            if let Ok(entries) = std::fs::read_dir("/sys/class/hwmon") {
+                for entry in entries.flatten() {
+                    if entry.path().join("pwm1_auto_point1_pwm").exists() {
+                        return Some(entry.path());
+                    }
+                }
+            }
+            None
+        };
+
+        let write_pwm = |hwmon: &std::path::Path| {
+            for i in 1..=10u32 {
+                let pwm = if next_on { 255 } else { (i * 25).clamp(30, 255) };
+                let val = format!("{pwm}\n");
+                write_sysfs(&hwmon.join(format!("pwm1_auto_point{i}_pwm")), &val);
+                write_sysfs(&hwmon.join(format!("pwm2_auto_point{i}_pwm")), &val);
+            }
+        };
+
+        let flag = if next_on { "1\n" } else { "0\n" };
+        let fan_mode = if next_on { "2\n" } else { "0\n" };
+        let hwmon = find_hwmon();
+
+        // The firmware only honours full speed in the Custom power mode (legion_laptop
+        // refuses it otherwise), so switch to Custom first and put the old mode back on OFF.
+        const PLATFORM_PROFILE: &str = "/sys/class/platform-profile/platform-profile-0/profile";
+        static PREVIOUS_PROFILE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+        let profile = std::path::Path::new(PLATFORM_PROFILE);
+        if next_on {
+            if let Ok(current) = std::fs::read_to_string(profile) {
+                let current = current.trim().to_string();
+                if current != "custom" {
+                    if let Ok(mut previous) = PREVIOUS_PROFILE.lock() {
+                        *previous = Some(current);
+                    }
+                    write_sysfs(profile, "custom\n");
+                }
+            }
+        }
+
+        // Pass 1 (matches LWT SetMaxFanSpeedAsync)
+        write_sysfs(&std::path::Path::new(LEGION_BASE).join("fan_maxspeed"), flag);
+        write_sysfs(&std::path::Path::new(LEGION_BASE).join("fan_fullspeed"), flag);
+        if let Some(ref dir) = hwmon {
+            write_pwm(dir);
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            write_pwm(dir);
+        }
+        write_sysfs(std::path::Path::new(IDEAPAD_PATH), fan_mode);
+
+        // Wait 250ms -> Pass 2 (matches LWT SetCustomPowerLimitsAsync)
         std::thread::sleep(std::time::Duration::from_millis(250));
-        apply();
+        for attr in [
+            "cpu_shortterm_powerlimit",
+            "cpu_longterm_powerlimit",
+            "cpu_peak_powerlimit",
+            "gpu_ctgp_powerlimit",
+            "gpu_ppab_powerlimit",
+            "gpu_temperature_limit",
+        ] {
+            let p = std::path::Path::new(LEGION_BASE).join(attr);
+            if let Ok(cur) = std::fs::read_to_string(&p) {
+                write_sysfs(&p, cur.trim());
+            }
+        }
+        write_sysfs(&std::path::Path::new(LEGION_BASE).join("fan_maxspeed"), flag);
+        write_sysfs(&std::path::Path::new(LEGION_BASE).join("fan_fullspeed"), flag);
+        write_sysfs(&std::path::Path::new(LEGION_BASE).join("lockfancontroller"), "0\n");
+        if let Some(ref dir) = hwmon {
+            write_pwm(dir);
+        }
+        write_sysfs(std::path::Path::new(IDEAPAD_PATH), fan_mode);
+
+        if !next_on {
+            if let Some(previous) = PREVIOUS_PROFILE.lock().ok().and_then(|mut p| p.take()) {
+                write_sysfs(profile, &format!("{previous}\n"));
+            }
+        }
     });
 }
 
@@ -3026,6 +3268,7 @@ impl<BackendData: Backend> VirtualKeyboardHandler for AnvilState<BackendData> {
                     action @ (KeyAction::None
                     | KeyAction::Lock
                     | KeyAction::ToggleLegionMaxFan
+                    | KeyAction::SetLegionFanTier(_)
                     | KeyAction::ToggleSessionManager
                     | KeyAction::Quit
                     | KeyAction::ToggleLauncher
