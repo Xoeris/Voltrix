@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSITOR_DIR="$ROOT_DIR/Compositor"
 BUILD_DIR="$ROOT_DIR/build"
-RECOVERY_DIR="${VOLTRIX_RECOVERY_SOURCE:-$ROOT_DIR/recovery}"
+RECOVERY_DIR="${VOLTRIX_RECOVERY_SOURCE:-$ROOT_DIR/Recovery}"
 MODE="install"
 SESSION_USER="${SUDO_USER:-${USER:-}}"
 REPLACE_DISPLAY_MANAGER=0

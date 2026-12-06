@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""RAVEN (Reliability Android Vendor ENvironment) CLI helper for `vlt raven` / `vlt android`."""
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HELP = """Usage:
+  vlt raven inspect <apk-path> [--json] [--manifest] [--resources] [--dex] [--apis] [--all]
+  vlt raven run <apk-path> [--class <name>] [--data-dir <dir>]
+  vlt raven run-headless <apk-path> [--class <name>] [--data-dir <dir>] [--timeout <ms>]
+  vlt raven sysd [--socket <path>] [--data-dir <dir>]
+  vlt raven doctor
+  vlt raven help
+
+Alias: `vlt android ...` maps to `vlt raven ...`.
+"""
+
+
+def find_tool(name: str) -> str | None:
+    repo_root = Path(__file__).resolve().parent.parent
+    candidates = [
+        repo_root / "build" / "raven" / name,
+        Path("/usr/lib/voltrix/raven") / name,
+    ]
+    for c in candidates:
+        if c.is_file() and os.access(c, os.X_OK):
+            return str(c)
+    return shutil.which(name)
+
+
+def find_file(name: str, extra: list[Path]) -> str | None:
+    repo_root = Path(__file__).resolve().parent.parent
+    candidates = [
+        repo_root / "build" / "raven" / name,
+        *extra,
+        Path("/usr/lib/voltrix/raven") / name,
+    ]
+    return next((str(p) for p in candidates if p.is_file()), None)
+
+
+def cmd_doctor() -> int:
+    print("RAVEN Environment Check:")
+    repo_root = Path(__file__).resolve().parent.parent
+    inspect_bin = find_tool("raven-inspect")
+    run_bin = find_tool("raven-run")
+    sysd_bin = find_tool("raven-sysd")
+    native_lib = find_file("libraven_native.so", [repo_root / "Raven" / "host" / "native" / "target" / "release" / "libraven_native.so"])
+    shims = find_file("raven-shims.jar", [repo_root / "Raven" / "runtime-shims" / "build" / "raven-shims.jar"])
+    java_bin = shutil.which("java")
+
+    print(f"  raven-inspect:    {inspect_bin or 'MISSING (run ./Build.sh --components raven)'}")
+    print(f"  raven-run:        {run_bin or 'MISSING (run ./Build.sh --components raven)'}")
+    print(f"  raven-sysd:       {sysd_bin or 'MISSING (run ./Build.sh --components raven)'}")
+    print(f"  libraven_native:  {native_lib or 'MISSING (run ./Build.sh --components raven)'}")
+    print(f"  raven-shims.jar:  {shims or 'MISSING (run ./Build.sh --components raven)'}")
+    print(f"  java (JDK):       {java_bin or 'MISSING (install OpenJDK 21)'}")
+    return 0 if all([inspect_bin, run_bin, sysd_bin, native_lib, shims, java_bin]) else 1
+
+
+def main(args: list[str]) -> int:
+    if not args or args[0] in ("help", "-h", "--help"):
+        print(HELP)
+        return 0
+    sub = args[0]
+    if sub == "doctor":
+        return cmd_doctor()
+    if sub == "inspect":
+        tool = find_tool("raven-inspect")
+        if not tool:
+            print("raven-inspect not found. Run `./Build.sh --components raven` first.", file=sys.stderr)
+            return 127
+        return subprocess.call([tool, *args[1:]])
+    if sub == "run":
+        tool = find_tool("raven-run")
+        if not tool:
+            print("raven-run not found. Run `./Build.sh --components raven` first.", file=sys.stderr)
+            return 127
+        return subprocess.call([tool, *args[1:], "--window"])
+    if sub == "run-headless":
+        tool = find_tool("raven-run")
+        if not tool:
+            print("raven-run not found. Run `./Build.sh --components raven` first.", file=sys.stderr)
+            return 127
+        return subprocess.call([tool, *args[1:]])
+    if sub == "sysd":
+        tool = find_tool("raven-sysd")
+        if not tool:
+            print("raven-sysd not found. Run `./Build.sh --components raven` first.", file=sys.stderr)
+            return 127
+        return subprocess.call([tool, *args[1:]])
+
+    print(f"Unknown raven command: {sub}\n\n{HELP}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

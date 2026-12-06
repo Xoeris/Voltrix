@@ -1,0 +1,10 @@
+[package]
+name = "raven-sysd"
+version = "0.1.0"
+edition = "2021"
+description = "RAVEN mini system_server daemon (package DB, task stack, Unix socket IPC)"
+publish = false
+
+[[bin]]
+name = "raven-sysd"
+path = "src/main.rs"

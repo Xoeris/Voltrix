@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../pkg/Xoeris.Raven.Pkg.csproj" />
+    <ProjectReference Include="../../host/engine/Xoeris.Raven.Engine.csproj" />
   </ItemGroup>
 </Project>

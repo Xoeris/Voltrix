@@ -1,0 +1,83 @@
+package android.widget;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+
+public class TextView extends View {
+    protected final Paint textPaint = new Paint();
+    private CharSequence text = "";
+    private int gravity = Gravity.LEFT | Gravity.TOP;
+
+    public TextView(Context context) {
+        super(context);
+        textPaint.setColor(0xFF1F242D);
+        textPaint.setTextSize(18f);
+        textPaint.setAntiAlias(true);
+        setPadding(12, 8, 12, 8);
+    }
+
+    public CharSequence getText() { return text; }
+
+    public void setText(CharSequence text) {
+        this.text = text != null ? text : "";
+        invalidate();
+    }
+
+    public void setText(int resId) {
+        setText(context != null && context.getResources() != null
+                ? context.getResources().getString(resId)
+                : ("@0x" + Integer.toHexString(resId)));
+    }
+
+    public void setTextSize(float sizeSp) {
+        textPaint.setTextSize(sizeSp);
+        invalidate();
+    }
+
+    public void setTextColor(int color) {
+        textPaint.setColor(color);
+        invalidate();
+    }
+
+    public void setTypeface(Typeface tf) {
+        textPaint.setTypeface(tf);
+        invalidate();
+    }
+
+    public void setGravity(int gravity) {
+        this.gravity = gravity;
+        invalidate();
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        String s = text.toString();
+        int textW = (int) Math.ceil(textPaint.measureText(s));
+        int textH = (int) Math.ceil(-textPaint.ascent() + textPaint.descent());
+        setMeasuredDimension(
+                resolveSize(textW + paddingLeft + paddingRight, widthMeasureSpec),
+                resolveSize(textH + paddingTop + paddingBottom, heightMeasureSpec));
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        String s = text.toString();
+        if (s.isEmpty()) return;
+
+        float textW = textPaint.measureText(s);
+        float textH = -textPaint.ascent() + textPaint.descent();
+        float x = paddingLeft;
+        if ((gravity & Gravity.CENTER_HORIZONTAL) == Gravity.CENTER_HORIZONTAL) {
+            x = (getWidth() - textW) / 2f;
+        }
+        float y = paddingTop - textPaint.ascent();
+        if ((gravity & Gravity.CENTER_VERTICAL) == Gravity.CENTER_VERTICAL) {
+            y = (getHeight() - textH) / 2f - textPaint.ascent();
+        }
+        canvas.drawText(s, x, y, textPaint);
+    }
+}

@@ -1,0 +1,75 @@
+package android.app;
+
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.os.Bundle;
+import android.os.Looper;
+import android.view.LayoutInflater;
+import android.view.View;
+
+public class Activity extends ContextWrapper {
+    private volatile boolean finishing;
+    private View contentView;
+    private Runnable onInvalidate;
+
+    public Activity() {
+        super();
+    }
+
+    public final void attachRavenContext(Context base) {
+        attachBaseContext(base);
+    }
+
+    public final void setRavenInvalidateCallback(Runnable cb) {
+        this.onInvalidate = cb;
+        if (contentView != null) {
+            contentView.setInvalidateCallback(cb);
+        }
+    }
+
+    public void setContentView(int layoutResID) {
+        setContentView(LayoutInflater.from(this).inflate(layoutResID, null));
+    }
+
+    public void setContentView(View view) {
+        this.contentView = view;
+        if (view != null && onInvalidate != null) {
+            view.setInvalidateCallback(onInvalidate);
+            onInvalidate.run();
+        }
+    }
+
+    public View getContentView() {
+        return contentView;
+    }
+
+    public <T extends View> T findViewById(int id) {
+        return contentView != null ? contentView.findViewById(id) : null;
+    }
+
+    protected void onCreate(Bundle savedInstanceState) {}
+    protected void onStart() {}
+    protected void onResume() {}
+    protected void onPause() {}
+    protected void onStop() {}
+    protected void onDestroy() {}
+
+    public void finish() {
+        finishing = true;
+        Looper main = Looper.getMainLooper();
+        if (main != null) {
+            main.quitSafely();
+        }
+    }
+
+    public boolean isFinishing() {
+        return finishing;
+    }
+
+    public final void performCreate(Bundle savedInstanceState) { onCreate(savedInstanceState); }
+    public final void performStart() { onStart(); }
+    public final void performResume() { onResume(); }
+    public final void performPause() { onPause(); }
+    public final void performStop() { onStop(); }
+    public final void performDestroy() { onDestroy(); }
+}

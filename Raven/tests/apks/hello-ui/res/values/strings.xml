@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hello RAVEN UI</string>
+    <string name="initial_greeting">Hello Android on RAVEN</string>
+    <string name="click_button">Click Me</string>
+</resources>

@@ -139,8 +139,20 @@ selected terminal && build_terminal
 selected settings && publish Settings/Voltrix.Settings.csproj "$BUILD_DIR/shell/settings" -p:AllowMissingPrunePackageData=true
 selected launcher && publish Drawer/Voltrix.Launcher.csproj "$BUILD_DIR/launcher"
 build_raven() {
-    printf '\n==> Building RAVEN (Reliability Android Vendor ENvironment tools)\n'
+    printf '\n==> Building RAVEN (Reliability Android Vendor ENvironment)\n'
+    mkdir -p "$BUILD_DIR/raven"
+    "$CARGO_BIN" build --release --manifest-path "$ROOT_DIR/Raven/sysd/Cargo.toml"
+    install -Dm755 "$ROOT_DIR/Raven/sysd/target/release/raven-sysd" "$BUILD_DIR/raven/raven-sysd"
+    "$CARGO_BIN" build --release --manifest-path "$ROOT_DIR/Raven/host/native/Cargo.toml"
+    install -Dm755 "$ROOT_DIR/Raven/host/native/target/release/libraven_native.so" "$BUILD_DIR/raven/libraven_native.so"
+    if command -v javac >/dev/null 2>&1 && command -v jar >/dev/null 2>&1; then
+        bash "$ROOT_DIR/Raven/runtime-shims/build.sh" "$BUILD_DIR/raven/raven-shims.jar"
+    else
+        printf 'Warning: javac/jar not found; skipping raven-shims.jar build.\n' >&2
+    fi
     publish Raven/tools/raven-inspect/raven-inspect.csproj "$BUILD_DIR/raven"
+    publish Raven/tools/raven-run/raven-run.csproj "$BUILD_DIR/raven"
+    install -Dm755 "$ROOT_DIR/Raven/vlt.raven" "$BUILD_DIR/raven/vlt.raven"
 }
 selected raven && build_raven
 publish Manager/VoltMgr.csproj "$BUILD_DIR/session"

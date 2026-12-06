@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Xoeris.Raven.Engine</AssemblyName>
+    <RootNamespace>Xoeris.Raven.Engine</RootNamespace>
+    <Product>Xoeris RAVEN Execution Engine</Product>
+    <Version>0.1.0</Version>
+    <Description>IExecutionEngine abstraction and DEX-to-JVM bytecode execution backend for RAVEN.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../pkg/Xoeris.Raven.Pkg.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xoeris.Raven.Pkg.Tests" />
+  </ItemGroup>
+</Project>

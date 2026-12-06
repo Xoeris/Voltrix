@@ -1,0 +1,15 @@
+[package]
+name = "raven-native"
+version = "0.1.0"
+edition = "2021"
+description = "RAVEN native Wayland wl_shm presentation, input, and JNI bridge"
+publish = false
+
+[lib]
+name = "raven_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+libc = "0.2"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }

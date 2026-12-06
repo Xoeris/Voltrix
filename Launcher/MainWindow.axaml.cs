@@ -124,6 +124,7 @@ public partial class MainWindow : Window
     private NotificationServer? _notificationServer;
     private TrayWatcher? _trayWatcher;
     private readonly List<FanReadout> _fanReadouts = [];
+    private readonly List<TempReadout> _tempReadouts = [];
     private readonly Dictionary<string, TextBlock> _performanceValues = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBlock> _performanceHardwareNames = new(StringComparer.Ordinal);
     private readonly List<Action<bool, bool>> _shiftActionButtonUpdates = [];
@@ -1156,6 +1157,7 @@ public partial class MainWindow : Window
         QuickPanelToggle.IsVisible = false;
         QuickPanelItems.Children.Clear();
         _fanReadouts.Clear();
+        _tempReadouts.Clear();
 
         var fans = new List<FanDevice>();
         try
@@ -1187,6 +1189,7 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
 
+        var temps = ReadTemperatureSensors();
         QuickPanelState.Text = fans.Count == 0
             ? "No fan speed sensors detected"
             : $"{fans.Count} fan sensor{(fans.Count == 1 ? "" : "s")} detected";
@@ -1197,14 +1200,18 @@ public partial class MainWindow : Window
                 : "Live fan speed · read-only hardware interface";
 
         if (fans.Count == 0)
-        {
             AddFanInfoCard("Fan telemetry is unavailable", GetFanUnavailableDetails(), animate: false);
-            SetQuickPanelHeight();
-            return;
-        }
 
         foreach (var fan in fans)
             AddFanCard(fan);
+        foreach (var temp in temps)
+            AddTemperatureCard(temp);
+        // Proprietary NVIDIA exposes no hwmon temperature: read it through nvidia-smi instead.
+        if (!temps.Any(t => t.Name.StartsWith("GPU", StringComparison.Ordinal)) && NvidiaSmiPresent())
+        {
+            AddTemperatureCard(new TempDevice("GPU · NVIDIA", "nvidia-smi", "", double.NaN));
+            RequestNvidiaTemperature();
+        }
 
         SetQuickPanelHeight();
     }
@@ -1822,6 +1829,10 @@ public partial class MainWindow : Window
 
     private void RefreshFanReadouts()
     {
+        foreach (var temp in _tempReadouts)
+            if (temp.InputPath.Length == 0) RequestNvidiaTemperature();
+            else if (ReadCelsius(temp.InputPath) is { } celsius)
+                temp.Value.Text = FormatCelsius(celsius);
         foreach (var fan in _fanReadouts)
         {
             var value = SafeRead(fan.InputPath);
@@ -1831,6 +1842,99 @@ public partial class MainWindow : Window
                 fan.Speed.Text = $"{fan.Rpm:N0} RPM";
             }
         }
+    }
+
+    private bool _nvidiaTempPollPending;
+    private DateTime _lastNvidiaTempPollUtc;
+
+    private static bool NvidiaSmiPresent() =>
+        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':', StringSplitOptions.RemoveEmptyEntries)
+            .Any(dir => File.Exists(Path.Combine(dir, "nvidia-smi")));
+
+    private void RequestNvidiaTemperature()
+    {
+        var now = DateTime.UtcNow;
+        if (_nvidiaTempPollPending || now - _lastNvidiaTempPollUtc < TimeSpan.FromSeconds(1)) return;
+        _nvidiaTempPollPending = true;
+        _lastNvidiaTempPollUtc = now;
+        _ = Task.Run(() => ReadNvidiaQuery("temperature.gpu")).ContinueWith(task =>
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                _nvidiaTempPollPending = false;
+                if (task.IsCompletedSuccessfully && double.TryParse(task.Result, NumberStyles.Float, CultureInfo.InvariantCulture, out var celsius))
+                    foreach (var temp in _tempReadouts.Where(t => t.InputPath.Length == 0))
+                        temp.Value.Text = FormatCelsius(celsius);
+            });
+        }, TaskScheduler.Default);
+    }
+
+    private static double? ReadCelsius(string path) =>
+        double.TryParse(SafeRead(path), NumberStyles.Integer, CultureInfo.InvariantCulture, out var milli) && milli is > -100000 and < 300000
+            ? milli / 1000d
+            : null;
+
+    private static string FormatCelsius(double celsius) => $"{celsius:0.#} °C";
+
+    /// <summary>Every hwmon temp*_input (millidegrees Celsius): CPU, GPU, NVMe, Wi-Fi, battery, board sensors.</summary>
+    private static List<TempDevice> ReadTemperatureSensors()
+    {
+        var result = new List<TempDevice>();
+        try
+        {
+            foreach (var hwmon in Directory.EnumerateDirectories("/sys/class/hwmon").OrderBy(h => h, StringComparer.Ordinal))
+            {
+                var controller = SafeRead(Path.Combine(hwmon, "name"))?.Trim() ?? Path.GetFileName(hwmon);
+                var kind = TemperatureKind(controller);
+                foreach (var inputPath in Directory.EnumerateFiles(hwmon, "temp*_input").OrderBy(f => f, StringComparer.Ordinal))
+                {
+                    var match = Regex.Match(Path.GetFileName(inputPath), @"^temp(\d+)_input$");
+                    if (!match.Success || ReadCelsius(inputPath) is not { } celsius) continue;
+                    var label = SafeRead(Path.Combine(hwmon, $"temp{match.Groups[1].Value}_label"))?.Trim();
+                    var name = string.IsNullOrWhiteSpace(label) ? kind : $"{kind} · {label}";
+                    result.Add(new TempDevice(name, controller, inputPath, celsius));
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        return result;
+    }
+
+    private static string TemperatureKind(string controller) => controller.ToLowerInvariant() switch
+    {
+        "k10temp" or "coretemp" or "zenpower" or "cpu_thermal" => "CPU",
+        "amdgpu" or "nouveau" or "radeon" or "nvidia" or "i915" or "xe" => "GPU",
+        var n when n.StartsWith("nvme", StringComparison.Ordinal) => "NVMe SSD",
+        var n when n.StartsWith("iwlwifi", StringComparison.Ordinal) || n.StartsWith("mt7", StringComparison.Ordinal) || n.StartsWith("ath", StringComparison.Ordinal) => "Wi-Fi",
+        var n when n.StartsWith("bat", StringComparison.Ordinal) => "Battery",
+        "acpitz" => "System",
+        _ => controller
+    };
+
+    private void AddTemperatureCard(TempDevice temp)
+    {
+        var value = new MarqueeTextBlock
+        {
+            Text = double.IsNaN(temp.Celsius) ? "—" : FormatCelsius(temp.Celsius),
+            FontSize = 18,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = Voltrix.Shared.AccentTheme.Solid(),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        var details = new StackPanel { Spacing = 3 };
+        details.Children.Add(new MarqueeTextBlock { Text = temp.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#F4F0FA")), TextTrimming = TextTrimming.CharacterEllipsis });
+        details.Children.Add(value);
+        details.Children.Add(new MarqueeTextBlock { Text = temp.Controller, FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#AAA7B1")), TextTrimming = TextTrimming.CharacterEllipsis });
+        AddAnimatedQuickPanelRow(new Border
+        {
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            Padding = new Thickness(7, 5),
+            Opacity = 0,
+            RenderTransform = new TranslateTransform(0, 10),
+            Transitions = QuickPanelRowTransitions(),
+            Child = details
+        });
+        _tempReadouts.Add(new TempReadout(temp.InputPath, value));
     }
 
     private static bool CanOpenForWrite(string path)
@@ -9233,6 +9337,8 @@ public partial class MainWindow : Window
 
     private static string QuoteShellArgument(string value) => "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
+    private sealed record TempDevice(string Name, string Controller, string InputPath, double Celsius);
+    private sealed record TempReadout(string InputPath, TextBlock Value);
     private sealed record FanDevice(string Name, string Controller, string InputPath, string? PwmPath, string? EnablePath, bool CanControl, int Rpm);
     private sealed class FanReadout(string inputPath, TextBlock speed, FanRotor rotor, int rpm)
     {

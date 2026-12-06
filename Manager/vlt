@@ -35,6 +35,7 @@ HELP = """Usage:
   vlt convert zip-to-xcurs "/path/to/zip" "/path/to/xcurs"   # convert a cursor .zip into .xcurs
   vlt boot status|list|theme install|theme remove|logo PATH|timeout S|default ENTRY|next ENTRY|menu show|hide|splash on|off|backups|restore   # VoltBtr, see `vlt boot help`
   vlt afx open|status|power|presets|preset|reset|outputs|output|effect|eq|eqfreq|bands|audio|route   # VoltAfx Ariasphere Audio FX, see `vlt afx help`
+  vlt raven inspect|run-headless|doctor   # RAVEN Android compatibility layer (alias: `vlt android`)
   vlt set connection wifi max
   vlt set connection wifi capped "100mbps"
   vlt scan applications [refresh|force]
@@ -1405,6 +1406,11 @@ def main():
         return subprocess.call(([] if read_only or os.geteuid() == 0 else ["sudo"]) + ["/usr/local/bin/vlt.btr", *args[1:]])
     if args[:1] == ["afx"]:
         return subprocess.call(["/usr/local/bin/vlt.afx", *args[1:]])
+    if args[:1] in (["raven"], ["android"]):
+        raven_cli = "/usr/local/bin/vlt.raven"
+        if not os.path.exists(raven_cli):
+            raven_cli = str(Path(__file__).resolve().parent.parent / "Raven" / "vlt.raven")
+        return subprocess.call([raven_cli, *args[1:]])
     if args[:3] == ["set", "application", "new"]:
         executable = "/usr/lib/voltrix-app-registry/Voltrix.AppRegistry"
         os.execv(executable, [executable, *args])
