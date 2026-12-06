@@ -7009,6 +7009,12 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Escape && _modeConfigPanel is { IsVisible: true })
+        {
+            HideModeConfigPanel();
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape && NotificationPanel.IsVisible)
         {
             SetNotificationPanelVisible(false);

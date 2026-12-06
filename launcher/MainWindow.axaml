@@ -68,11 +68,11 @@
           <!-- Zenith (Maximum Overclock): directly below the workspace group. -->
           <Border Name="ZenithGroup" BorderBrush="Transparent" BorderThickness="0" Margin="0,8,0,0" Padding="0,3"
                   HorizontalAlignment="Stretch" Background="Transparent" ClipToBounds="False">
-            <Grid ClipToBounds="False" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid ClipToBounds="False" HorizontalAlignment="Stretch" VerticalAlignment="Center">
               <local:ZenithFireControl Name="ZenithFireVfx" Width="36" Height="36"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-              <Button Name="ZenithButton" Classes="sidebar-nav-button" Width="34" Height="34" MinHeight="34" Margin="0" Padding="0"
-                      HorizontalAlignment="Center" VerticalAlignment="Center"
+              <Button Name="ZenithButton" Classes="sidebar-nav-button"
+                      VerticalAlignment="Center"
                       ToolTip.Tip="Zenith · Maximum Overclock" Click="ZenithButton_Click"
                       PointerEntered="ZenithButton_PointerEntered" PointerExited="ZenithButton_PointerExited">
                 <local:SvgIcon Name="ZenithIcon" Source="Assets/quick-settings/xoeris_power_zenith.svg" Width="24" Height="24"
