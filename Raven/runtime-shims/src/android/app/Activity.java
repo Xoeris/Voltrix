@@ -16,6 +16,24 @@ public class Activity extends com.xoeris.raven.gen.ActivityBase {
     }
 
     private Application application;
+    private final com.xoeris.raven.runtime.RavenFragmentManager fragmentManager = new com.xoeris.raven.runtime.RavenFragmentManager();
+
+    @Override
+    public FragmentManager getFragmentManager() { return fragmentManager; }
+
+    @Override
+    public android.content.ComponentName getComponentName() { return new android.content.ComponentName(getPackageName(), getClass().getName()); }
+    private com.xoeris.raven.runtime.RavenWindow window;
+
+    @Override
+    public android.view.Window getWindow() {
+        if (window == null) {
+            window = new com.xoeris.raven.runtime.RavenWindow(this);
+            window.setCallback(this);
+            window.setContentChangedListener(() -> { View v = window.getContentView(); if (v != null) setContentView(v); });
+        }
+        return window;
+    }
 
     public final void attachRavenContext(Context base) {
         attachBaseContext(base);

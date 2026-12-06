@@ -1,6 +1,7 @@
 package com.xoeris.raven.runtime;
 
 import android.content.ComponentName;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -33,6 +34,18 @@ public final class RavenPackageManager extends PackageManagerBase {
         ai.packageName = packageName;
         ai.name = null;
         ai.enabled = true;
+        return ai;
+    }
+
+    @Override
+    public ActivityInfo getActivityInfo(ComponentName component, int flags) throws NameNotFoundException {
+        if (component == null || !packageName.equals(component.getPackageName())) throw new NameNotFoundException(String.valueOf(component));
+        ActivityInfo ai = new ActivityInfo();
+        ai.packageName = packageName;
+        ai.name = component.getClassName();
+        ai.applicationInfo = getApplicationInfo(packageName, flags);
+        ai.enabled = true;
+        ai.exported = true;
         return ai;
     }
 

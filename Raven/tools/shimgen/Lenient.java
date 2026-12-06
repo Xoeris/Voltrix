@@ -67,14 +67,46 @@ public class Lenient {
                         target.visitCode();
                         if (n.equals("<clinit>")) { target.visitInsn(Opcodes.RETURN); }
                         else if (n.equals("<init>")) { emitCtor(target, className, d); }
+                        else if (className.equals("android/view/Window") && emitWindow(target, n, d)) { }
                         else emitDefault(target, Type.getReturnType(d));
                         target.visitMaxs(0, 0);
                         target.visitEnd();
                     }
                 };
             }
+            @Override public void visitEnd() {
+                if (className.equals("android/view/Window")) {
+                    super.visitField(Opcodes.ACC_PRIVATE, "ravenCallback", "Landroid/view/Window$Callback;", null, null).visitEnd();
+                    super.visitField(Opcodes.ACC_PRIVATE, "ravenAttrs", "Landroid/view/WindowManager$LayoutParams;", null, null).visitEnd();
+                }
+                super.visitEnd();
+            }
         }, ClassReader.SKIP_FRAMES);
         return cw.toByteArray();
+    }
+
+    /** Window keeps its Callback and attributes (real fields), because those methods are final and apps rely on them. */
+    static boolean emitWindow(MethodVisitor mv, String n, String d) {
+        String W = "android/view/Window", CB = "Landroid/view/Window$Callback;", LP = "Landroid/view/WindowManager$LayoutParams;";
+        if (n.equals("getCallback") && d.equals("()" + CB)) {
+            mv.visitVarInsn(Opcodes.ALOAD, 0); mv.visitFieldInsn(Opcodes.GETFIELD, W, "ravenCallback", CB); mv.visitInsn(Opcodes.ARETURN); return true;
+        }
+        if (n.equals("setCallback") && d.equals("(" + CB + ")V")) {
+            mv.visitVarInsn(Opcodes.ALOAD, 0); mv.visitVarInsn(Opcodes.ALOAD, 1); mv.visitFieldInsn(Opcodes.PUTFIELD, W, "ravenCallback", CB); mv.visitInsn(Opcodes.RETURN); return true;
+        }
+        if (n.equals("getAttributes") && d.equals("()" + LP)) {
+            Label has = new Label();
+            mv.visitVarInsn(Opcodes.ALOAD, 0); mv.visitFieldInsn(Opcodes.GETFIELD, W, "ravenAttrs", LP); mv.visitJumpInsn(Opcodes.IFNONNULL, has);
+            mv.visitVarInsn(Opcodes.ALOAD, 0); mv.visitTypeInsn(Opcodes.NEW, "android/view/WindowManager$LayoutParams"); mv.visitInsn(Opcodes.DUP);
+            mv.visitMethodInsn(Opcodes.INVOKESPECIAL, "android/view/WindowManager$LayoutParams", "<init>", "()V", false);
+            mv.visitFieldInsn(Opcodes.PUTFIELD, W, "ravenAttrs", LP);
+            mv.visitLabel(has);
+            mv.visitVarInsn(Opcodes.ALOAD, 0); mv.visitFieldInsn(Opcodes.GETFIELD, W, "ravenAttrs", LP); mv.visitInsn(Opcodes.ARETURN); return true;
+        }
+        if (n.equals("setAttributes") && d.equals("(" + LP + ")V")) {
+            mv.visitVarInsn(Opcodes.ALOAD, 0); mv.visitVarInsn(Opcodes.ALOAD, 1); mv.visitFieldInsn(Opcodes.PUTFIELD, W, "ravenAttrs", LP); mv.visitInsn(Opcodes.RETURN); return true;
+        }
+        return false;
     }
 
     static void pushDefault(MethodVisitor mv, Type t) {

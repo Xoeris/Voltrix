@@ -14,4 +14,9 @@ public abstract class Context extends ContextLenient {
     public static final int CONTEXT_INCLUDE_CODE = 0x0001;
     public static final int CONTEXT_IGNORE_SECURITY = 0x0002;
     public static final int CONTEXT_RESTRICTED = 0x0004;
+
+    @Override public android.content.res.TypedArray obtainStyledAttributes(int[] attrs) { return android.content.res.RavenTypedArrays.empty(); }
+    @Override public android.content.res.TypedArray obtainStyledAttributes(int resid, int[] attrs) { return android.content.res.RavenTypedArrays.empty(); }
+    @Override public android.content.res.TypedArray obtainStyledAttributes(android.util.AttributeSet set, int[] attrs) { return android.content.res.RavenTypedArrays.empty(); }
+    @Override public android.content.res.TypedArray obtainStyledAttributes(android.util.AttributeSet set, int[] attrs, int defStyleAttr, int defStyleRes) { return android.content.res.RavenTypedArrays.empty(); }
 }
