@@ -4792,12 +4792,13 @@ public partial class MainWindow : Window
                 if (panel.ChamferBottomCorners)
                 {
                     // Upper popups (Dynamic Island, Notiland): fill top 18px strip squarely so top corners are 0,0.
-                    lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {Math.Min(radius, bottom - top):0.#} -1 0 0 0 0\n"));
+                    lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {Math.Min(radius + 14, bottom - top):0.#} -1 0 0 0 0\n"));
                 }
                 else if (panel.ChamferTopCorners || panel.Name is "DockPanel" or "MiniDock" or "FavDock" or "FavDockPanel" or "FavDockShell")
                 {
                     // Lower popups (Dock, MiniDock, FavDock): fill bottom 18px strip squarely so bottom corners are 0,0.
-                    var stripH = Math.Min(radius, bottom - top);
+                    // Taller than the corner radius: the body's edge glow reaches ~14px in, and must not end at a visible step above the strip.
+                    var stripH = Math.Min(radius + 14, bottom - top);
                     lines.Append(FormattableString.Invariant($"{left:0.#} {bottom - stripH:0.#} {right - left:0.#} {stripH:0.#} -1 0 0 0 0\n"));
                 }
             }
