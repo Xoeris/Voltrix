@@ -92,8 +92,8 @@ void main() {
     vec3 color = texture2D(tex, src_box.xy + warped_local * src_box.zw).rgb;
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(vec3(luma), color, 1.18);
-    // Weaker blur: pull the blurred picture toward the panel's dark tint colour (18,17,24), so less of the desktop shows.
-    color = mix(color, vec3(18.0, 17.0, 24.0) / 255.0, 0.35);
+    // Lighter glass: pull only slightly toward the panel dark tint colour (18,17,24), so the desktop shows through more.
+    color = mix(color, vec3(18.0, 17.0, 24.0) / 255.0, mix(0.35, 0.18, crystal));
     float rim = exp(-abs(dist + 1.5) * 0.58) * crystal;
     float bevel = exp(-abs(dist + 4.0) * 0.42) * crystal;
     float edge_light = max(dot(normal, normalize(vec2(-0.55, -0.84))), 0.0);
