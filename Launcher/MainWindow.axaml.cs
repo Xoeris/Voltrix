@@ -4768,7 +4768,7 @@ public partial class MainWindow : Window
             var bottom = Math.Max(Math.Max(c0.Y, c1.Y), Math.Max(c2.Y, c3.Y));
             if (right <= 0 || bottom <= 0 || right - left < 2 || bottom - top < 2) continue;
             var isChamfered = panel.Chamfered && !GlassPanel.RoundedTheme;
-            var radius = isChamfered ? 0 : (GlassPanel.RoundedTheme ? (panel.Name == "SidebarShell" ? 0 : 18) : panel.CornerRadius.TopLeft);
+            var radius = isChamfered ? 0 : (GlassPanel.RoundedTheme ? (panel.Name == "SidebarShell" ? -1 : 18) : panel.CornerRadius.TopLeft);
             // The compositor's blur edge is anti-aliased and darker than the wallpaper; at the panel's exact outer
             // edge it landed under the outline's soft edge as a thin dark line. Keep it 1.5px inside the outline.
             if (GlassPanel.RoundedTheme && panel.Name != "SidebarShell" && panel.BorderThickness.Top > 0 && right - left > 6 && bottom - top > 6)
@@ -4792,13 +4792,13 @@ public partial class MainWindow : Window
                 if (panel.ChamferBottomCorners)
                 {
                     // Upper popups (Dynamic Island, Notiland): fill top 18px strip squarely so top corners are 0,0.
-                    lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {Math.Min(radius, bottom - top):0.#} 0 0 0 0 0\n"));
+                    lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {Math.Min(radius, bottom - top):0.#} -1 0 0 0 0\n"));
                 }
                 else if (panel.ChamferTopCorners || panel.Name is "DockPanel" or "MiniDock" or "FavDock" or "FavDockPanel" or "FavDockShell")
                 {
                     // Lower popups (Dock, MiniDock, FavDock): fill bottom 18px strip squarely so bottom corners are 0,0.
                     var stripH = Math.Min(radius, bottom - top);
-                    lines.Append(FormattableString.Invariant($"{left:0.#} {bottom - stripH:0.#} {right - left:0.#} {stripH:0.#} 0 0 0 0 0\n"));
+                    lines.Append(FormattableString.Invariant($"{left:0.#} {bottom - stripH:0.#} {right - left:0.#} {stripH:0.#} -1 0 0 0 0\n"));
                 }
             }
             if (panel.Name == "SidebarShell" && GlassPanel.RoundedTheme)
@@ -4809,8 +4809,8 @@ public partial class MainWindow : Window
                     var dy = cornerR - (y + 0.5);
                     var wStrip = cornerR - Math.Sqrt(Math.Max(0, cornerR * cornerR - dy * dy));
                     if (wStrip < 1.0) continue;
-                    lines.Append(FormattableString.Invariant($"{right:0.#} {top + y:0.#} {wStrip:0.#} 1 0 0 0 0 0\n"));
-                    lines.Append(FormattableString.Invariant($"{right:0.#} {bottom - 1 - y:0.#} {wStrip:0.#} 1 0 0 0 0 0\n"));
+                    lines.Append(FormattableString.Invariant($"{right:0.#} {top + y:0.#} {wStrip:0.#} 1 -1 0 0 0 0\n"));
+                    lines.Append(FormattableString.Invariant($"{right:0.#} {bottom - 1 - y:0.#} {wStrip:0.#} 1 -1 0 0 0 0\n"));
                 }
             }
         }

@@ -744,7 +744,7 @@ impl GpuBlur {
                     (src.loc.x / f64::from(blurred_size.w)) as f32, (src.loc.y / f64::from(blurred_size.h)) as f32,
                     (src.size.w / f64::from(blurred_size.w)) as f32, (src.size.h / f64::from(blurred_size.h)) as f32,
                 )),
-                Uniform::new("crystal", if crystal_style() { 1.0f32 } else { 0.0f32 }),
+                Uniform::new("crystal", if *radius < 0.0 { 0.0f32 } else if crystal_style() { 1.0f32 } else { 0.0f32 }),
             ];
             if frame.render_texture_from_to(&blurred, src, dest, &[Rectangle::from_size(dest.size)], &[], Transform::Normal, 1.0, Some(&self.mask), &uniforms).is_err() {
                 return false;
