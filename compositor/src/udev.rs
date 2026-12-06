@@ -1971,7 +1971,20 @@ impl AnvilState<UdevData> {
         let start = Instant::now();
 
         // TODO get scale from the rendersurface when supporting HiDPI
-        let cursor_icon = match &self.cursor_status {
+        if let CursorImageStatus::Surface(surface) = &self.cursor_status {
+            if !surface.alive() {
+                self.cursor_status = CursorImageStatus::default_named();
+            }
+        }
+        // Small client cursors (Avalonia loads the 24 px artwork) are redrawn from the theme at the
+        // configured size, so they look identical to the compositor's own cursor.
+        let mut effective_cursor = match &self.cursor_status {
+            CursorImageStatus::Surface(surface) => crate::drawing::match_client_cursor(surface, &mut self.backend_data.pointer_image)
+                .map(CursorImageStatus::Named)
+                .unwrap_or_else(|| self.cursor_status.clone()),
+            other => other.clone(),
+        };
+        let cursor_icon = match &effective_cursor {
             CursorImageStatus::Named(icon) => *icon,
             _ => CursorIcon::Default,
         };
@@ -2025,7 +2038,7 @@ impl AnvilState<UdevData> {
             named_cursor_hotspot,
             &mut self.backend_data.pointer_element,
             &self.dnd_icon,
-            &mut self.cursor_status,
+            &mut effective_cursor,
             self.show_window_preview,
             self.snap_preview,
             true,
@@ -2231,9 +2244,7 @@ fn render_surface<'a>(
         custom_elements.extend(
             pointer_element.render_elements(
                 renderer,
-                (cursor_pos - cursor_hotspot.to_f64())
-                    .to_physical(scale)
-                    .to_i32_round(),
+                pointer_element.origin(cursor_pos, cursor_hotspot, scale),
                 scale,
                 1.0,
             ),

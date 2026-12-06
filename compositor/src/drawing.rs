@@ -59,6 +59,17 @@ impl Default for PointerElement {
 }
 
 impl PointerElement {
+    /// Physical top-left of the cursor image at its natural size; client cursors are then resized about
+    /// the click point in `render_elements`.
+    pub fn origin(
+        &self,
+        cursor_pos: Point<f64, Logical>,
+        hotspot: Point<i32, Logical>,
+        scale: Scale<f64>,
+    ) -> Point<i32, Physical> {
+        (cursor_pos - hotspot.to_f64()).to_physical(scale).to_i32_round()
+    }
+
     pub fn set_status(&mut self, status: CursorImageStatus) {
         self.status = status;
     }
@@ -164,6 +175,7 @@ render_elements! {
     pub PointerRenderElement<R> where R: ImportAll + ImportMem;
     Surface=WaylandSurfaceRenderElement<R>,
     Memory=MemoryRenderBufferRenderElement<R>,
+    Rescaled=smithay::backend::renderer::element::utils::RescaleRenderElement<WaylandSurfaceRenderElement<R>>,
 }
 
 impl<R: Renderer> std::fmt::Debug for PointerRenderElement<R> {
@@ -171,6 +183,7 @@ impl<R: Renderer> std::fmt::Debug for PointerRenderElement<R> {
         match self {
             Self::Surface(arg0) => f.debug_tuple("Surface").field(arg0).finish(),
             Self::Memory(arg0) => f.debug_tuple("Memory").field(arg0).finish(),
+            Self::Rescaled(arg0) => f.debug_tuple("Rescaled").field(arg0).finish(),
             Self::_GenericCatcher(arg0) => f.debug_tuple("_GenericCatcher").field(arg0).finish(),
         }
     }
@@ -229,7 +242,35 @@ where
                         alpha,
                         Kind::Cursor,
                     );
-                elements
+                // Apps pick their own cursor image size (Avalonia: 24 px), so the cursor changed size from
+                // window to window. Smithay sizes a surface element with the draw-time output scale, so resize it
+                // about the click point to the configured physical size, like the compositor's own cursor.
+                let factor = client_cursor_factor(surface, scale.x);
+                if (factor - 1.0).abs() < 1e-3 {
+                    elements
+                } else {
+                    let hotspot = smithay::wayland::compositor::with_states(surface, |states| {
+                        states
+                            .data_map
+                            .get::<std::sync::Mutex<smithay::input::pointer::CursorImageAttributes>>()
+                            .map(|attrs| attrs.lock().unwrap().hotspot)
+                            .unwrap_or_default()
+                    });
+                    let anchor = location + hotspot.to_f64().to_physical(scale).to_i32_round();
+                    elements
+                        .into_iter()
+                        .filter_map(|element| match element {
+                            PointerRenderElement::Surface(surface_element) => Some(PointerRenderElement::Rescaled(
+                                smithay::backend::renderer::element::utils::RescaleRenderElement::from_element(
+                                    surface_element,
+                                    anchor,
+                                    factor,
+                                ),
+                            )),
+                            other => Some(other),
+                        })
+                        .collect()
+                }
             }
         };
         if let Some(mut geometry) = self.preview {
@@ -394,6 +435,26 @@ where
     }
 }
 
+/// Resize factor that makes a square client cursor come out at the configured physical size. Other shapes
+/// (custom game cursors) stay untouched (1.0).
+fn client_cursor_factor(
+    surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
+    output_scale: f64,
+) -> f64 {
+    let logical = smithay::wayland::compositor::with_states(surface, |states| {
+        states
+            .data_map
+            .get::<smithay::backend::renderer::utils::RendererSurfaceStateUserData>()
+            .and_then(|data| data.lock().ok().and_then(|data| data.buffer_size()))
+    });
+    match logical {
+        Some(size) if size.w == size.h && (8..=128).contains(&size.w) && output_scale > 0.0 => {
+            cached_cursor_logical_size() as f64 / (size.w as f64 * output_scale)
+        }
+        _ => 1.0,
+    }
+}
+
 fn cached_cursor_logical_size() -> i32 {
     use std::sync::Mutex;
     static CACHE: Mutex<Option<(Instant, i32)>> = Mutex::new(None);
@@ -409,4 +470,45 @@ fn cached_cursor_logical_size() -> i32 {
         return sz;
     }
     24
+}
+
+/// Theme icon a small square client cursor surface is a copy of, cached until the client attaches a new buffer.
+pub fn match_client_cursor(
+    surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
+    theme: &mut crate::cursor::Cursor,
+) -> Option<smithay::input::pointer::CursorIcon> {
+    use smithay::reexports::wayland_server::Resource;
+    use std::sync::Mutex;
+    static CACHE: Mutex<Option<(smithay::reexports::wayland_server::backend::ObjectId, smithay::reexports::wayland_server::backend::ObjectId, Option<smithay::input::pointer::CursorIcon>)>> = Mutex::new(None);
+
+    let (buffer, size) = smithay::wayland::compositor::with_states(surface, |states| {
+        let data = states.data_map.get::<smithay::backend::renderer::utils::RendererSurfaceStateUserData>()?;
+        let data = data.lock().ok()?;
+        Some((data.buffer()?.clone(), data.buffer_size()?))
+    })?;
+    if size.w != size.h || !(8..=64).contains(&size.w) {
+        return None;
+    }
+    let key = (surface.id(), buffer.id());
+    if let Some((s, b, icon)) = CACHE.lock().unwrap().as_ref() {
+        if *s == key.0 && *b == key.1 {
+            return *icon;
+        }
+    }
+    let icon = smithay::wayland::shm::with_buffer_contents(&buffer, |ptr, len, data| {
+        let (w, h, stride) = (data.width as usize, data.height as usize, data.stride as usize);
+        if w == 0 || len < stride * h || stride < w * 4 {
+            return None;
+        }
+        // Rows may be padded; compare tightly packed pixels.
+        let mut argb = Vec::with_capacity(w * h * 4);
+        for row in 0..h {
+            argb.extend_from_slice(unsafe { std::slice::from_raw_parts(ptr.add(row * stride), w * 4) });
+        }
+        theme.match_icon(w as u32, h as u32, &argb)
+    })
+    .ok()
+    .flatten();
+    *CACHE.lock().unwrap() = Some((key.0, key.1, icon));
+    icon
 }

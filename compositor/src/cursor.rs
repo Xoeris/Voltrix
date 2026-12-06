@@ -117,6 +117,35 @@ impl Cursor {
         )
     }
 
+    /// Theme icon whose artwork is pixel-identical to a client's cursor buffer (premultiplied ARGB, as the
+    /// client loaded it from the same theme). Lets small client cursors be redrawn from the sharp configured size.
+    pub fn match_icon(&mut self, width: u32, height: u32, argb: &[u8]) -> Option<CursorIcon> {
+        use CursorIcon::*;
+        for icon in [
+            Default, Pointer, Text, Wait, Progress, Help, Crosshair, Move, NotAllowed, Grab, Grabbing, EwResize,
+            NsResize, NeswResize, NwseResize, ColResize, RowResize, AllScroll, ContextMenu, Cell, Alias, Copy,
+            NoDrop, ZoomIn, ZoomOut, VerticalText, NResize, SResize, EResize, WResize, NeResize, NwResize,
+            SeResize, SwResize,
+        ] {
+            self.get_image_for(icon, 1, Duration::ZERO);
+            let hit = self.icons.get(&icon).is_some_and(|images| {
+                images
+                    .iter()
+                    .any(|i| {
+                    // xcursor's pixels_argb is a,b,g,r per pixel; shm Argb8888 is b,g,r,a in memory (one byte rotation).
+                    i.width == width
+                        && i.height == height
+                        && i.pixels_argb.len() == argb.len()
+                        && i.pixels_argb.chunks_exact(4).zip(argb.chunks_exact(4)).all(|(c, p)| c[1] == p[0] && c[2] == p[1] && c[3] == p[2] && c[0] == p[3])
+                })
+            });
+            if hit {
+                return Some(icon);
+            }
+        }
+        None
+    }
+
     pub fn active_frame_delay_ms(&self, icon: CursorIcon, scale: u32) -> Option<u32> {
         let images = self.icons.get(&icon).or_else(|| self.icons.get(&CursorIcon::Default))?;
         let size = self.size * scale;

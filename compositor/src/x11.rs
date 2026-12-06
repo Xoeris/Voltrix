@@ -392,9 +392,7 @@ pub fn run_x11() {
             elements.extend(
                 pointer_element.render_elements(
                     &mut backend_data.renderer,
-                    (cursor_pos - cursor_hotspot.to_f64())
-                        .to_physical(scale)
-                        .to_i32_round(),
+                    pointer_element.origin(cursor_pos, cursor_hotspot, scale),
                     scale,
                     1.0,
                 ),
