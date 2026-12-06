@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <AssemblyName>Voltrix.Settings</AssemblyName>
+    <RootNamespace>Voltrix.Settings</RootNamespace>
+    <Product>Settings</Product>
+    <Version>0.2.0</Version>
+    <ApplicationIcon>Assets/logo.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Previous implementation, kept on disk for reference only. -->
+    <Compile Remove="legacy/**" />
+    <AvaloniaXaml Remove="legacy/**" />
+    <None Remove="legacy/**" />
+    <EmbeddedResource Remove="legacy/**" />
+    <Compile Remove="SharedManualDpiSettings.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../shared/MarqueeTextBlock.cs" Link="Shared/MarqueeTextBlock.cs" />
+    <Compile Include="../shared/VoltrixVolume.cs" Link="Shared/VoltrixVolume.cs" />
+    <Compile Include="../shared/AccentTheme.cs" Link="Shared/AccentTheme.cs" />
+    <Compile Include="../shared/TitlebarMenu.cs" Link="Shared/TitlebarMenu.cs" />
+    <Compile Include="../shared/VoltrixCursorTheme.cs" Link="Shared/VoltrixCursorTheme.cs" />
+    <Compile Include="../shared/AriasphereControl.cs" Link="Shared/AriasphereControl.cs" />
+    <Compile Include="../shared/X11Display.cs" Link="Shared/X11Display.cs" />
+    <Compile Include="../Launcher/VoltrixProgressBar.cs" Link="Shared/VoltrixProgressBar.cs" />
+    <AvaloniaResource Include="Assets/**" />
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
+  </ItemGroup>
+</Project>

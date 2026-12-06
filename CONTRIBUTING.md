@@ -50,7 +50,7 @@ Please include:
 ## Code guidelines
 
 - Match the style of the code around your change.
-- Rust: run `cargo fmt` and `cargo clippy` in `compositor/` when possible, and avoid blocking calls (file I/O, process waits) on the compositor's render or input path.
+- Rust: run `cargo fmt` and `cargo clippy` in `Compositor/` when possible, and avoid blocking calls (file I/O, process waits) on the compositor's render or input path.
 - C# / Avalonia: keep slow work (file reads, process calls, decoding) off the UI thread.
 - Don't commit build output, logs, or personal files.
 - Don't add dependencies, assets, or fonts without checking their license.
@@ -59,7 +59,7 @@ Please include:
 
 To add support for a keyboard or laptop:
 
-1. Add `manager/device-profiles/<stable-device-name>.json`, using the existing Lenovo profile as an example.
+1. Add `Manager/device-profiles/<stable-device-name>.json`, using the existing Lenovo profile as an example.
 2. Get exact input device names from `/proc/bus/input/devices`.
 3. Verify what each key emits, including Fn and firmware modes.
 4. Document the device and its limitations in the README.

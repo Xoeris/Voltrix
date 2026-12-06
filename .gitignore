@@ -62,6 +62,6 @@ __pycache__/
 
 # Fonts that may not be redistributed
 branding/fonts/mont/*.otf
-hide/resources/fonts/J Audio Cassette.otf
-hide/resources/fonts/StoryMasterDisplay-*.otf
-hide/resources/fonts/Toronto-*.otf
+HIDE/resources/fonts/J Audio Cassette.otf
+HIDE/resources/fonts/StoryMasterDisplay-*.otf
+HIDE/resources/fonts/Toronto-*.otf

@@ -2,7 +2,7 @@ using System;
 
 namespace Voltrix.Shared;
 
-/// <summary>Voltrix volume scale: 50 = 0 dB, 100 = +12 dB, 200 = +24 dB, below 50 follows PulseAudio. Mirrors manager/vlt.hardware.</summary>
+/// <summary>Voltrix volume scale: 50 = 0 dB, 100 = +12 dB, 200 = +24 dB, below 50 follows PulseAudio. Mirrors Manager/vlt.hardware.</summary>
 public static class VoltrixVolume
 {
     /// <summary>Slider level to a pactl percentage. basePercent is the device's 0 dB point (10 for the laptop mic).</summary>

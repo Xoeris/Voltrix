@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Xoeris.Raven.Pkg</AssemblyName>
+    <RootNamespace>Xoeris.Raven.Pkg</RootNamespace>
+    <Product>Xoeris RAVEN Package Library</Product>
+    <Version>0.1.0</Version>
+    <Description>APK, AXML, resources.arsc, DEX, signature, and compatibility analysis library for RAVEN (Reliability Android Vendor ENvironment).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xoeris.Raven.Pkg.Tests" />
+  </ItemGroup>
+</Project>

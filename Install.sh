@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-COMPOSITOR_DIR="$ROOT_DIR/compositor"
+COMPOSITOR_DIR="$ROOT_DIR/Compositor"
 BUILD_DIR="$ROOT_DIR/build"
 RECOVERY_DIR="${VOLTRIX_RECOVERY_SOURCE:-$ROOT_DIR/recovery}"
 MODE="install"
@@ -105,34 +105,34 @@ fi
 printf '%s\n' 'Building and installing Voltrix as a direct systemd PAM session on tty1.'
 "$ROOT_DIR/Build.sh" --components "$COMPONENTS"
 VOLTRIX_RECOVERY_SKIP_BUILD=1 VOLTRIX_RECOVERY_BUILD_DIR="$BUILD_DIR/recovery" VOLTRIX_SOURCE_DIR="$ROOT_DIR" VOLTRIX_NO_RESTART="$NO_RESTART" bash "$RECOVERY_DIR/Install.sh"
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.config" /usr/local/bin/vlt.config
-for device_profile in "$ROOT_DIR"/manager/device-profiles/*.json; do
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.config" /usr/local/bin/vlt.config
+for device_profile in "$ROOT_DIR"/Manager/device-profiles/*.json; do
     "${INSTALL_PRIV[@]}" install -Dm644 "$device_profile" "/usr/share/voltrix/device-profiles/$(basename "$device_profile")"
 done
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.hardware" /usr/local/bin/vlt.hardware
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.hardware" /usr/local/bin/vlt.hardware
 if [[ ! -e /etc/modprobe.d/voltrix-bluetooth.conf ]]; then
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/voltrix-bluetooth.conf" /etc/modprobe.d/voltrix-bluetooth.conf
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/voltrix-bluetooth.conf" /etc/modprobe.d/voltrix-bluetooth.conf
 fi
 if [[ ! -e /etc/modprobe.d/voltrix-lenovo-fans.conf ]]; then
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/voltrix-lenovo-fans.conf" /etc/modprobe.d/voltrix-lenovo-fans.conf
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/voltrix-lenovo-fans.conf" /etc/modprobe.d/voltrix-lenovo-fans.conf
 fi
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.radio" /usr/local/bin/vlt.radio
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.usb" /usr/local/bin/vlt.usb
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.power" /usr/local/bin/vlt.power
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.memory" /usr/local/bin/vlt.memory
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.cursor" /usr/local/bin/vlt.cursor
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.audio" /usr/local/bin/vlt.audio
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.radio" /usr/local/bin/vlt.radio
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.usb" /usr/local/bin/vlt.usb
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.power" /usr/local/bin/vlt.power
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.memory" /usr/local/bin/vlt.memory
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.cursor" /usr/local/bin/vlt.cursor
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.audio" /usr/local/bin/vlt.audio
 # VoltBtr (Bootrunner): installs the helper and theme files only. It never touches GRUB/Plymouth until `vlt boot ...` is run.
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/bootrunner/vlt.btr" /usr/local/bin/vlt.btr
-"${INSTALL_PRIV[@]}" bash -c 'rm -rf /usr/share/voltbtr && mkdir -p /usr/share/voltbtr && cp -r "$1"/. /usr/share/voltbtr/' bash "$ROOT_DIR/bootrunner/theme"
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/voltrix-radio.service" /etc/systemd/system/voltrix-radio.service
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/voltrix-usb.service" /etc/systemd/system/voltrix-usb.service
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/voltrix-external-mount" /usr/local/sbin/voltrix-external-mount
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/voltrix-external-mount@.service" /etc/systemd/system/voltrix-external-mount@.service
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/udisks2-mount-options.conf" /etc/udisks2/mount_options.conf
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/90-voltrix-radio" /etc/NetworkManager/dispatcher.d/90-voltrix-radio
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/90-voltrix-radio.rules" /etc/udev/rules.d/90-voltrix-radio.rules
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/90-voltrix-usb.rules" /etc/udev/rules.d/90-voltrix-usb.rules
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Bootrunner/vlt.btr" /usr/local/bin/vlt.btr
+"${INSTALL_PRIV[@]}" bash -c 'rm -rf /usr/share/voltbtr && mkdir -p /usr/share/voltbtr && cp -r "$1"/. /usr/share/voltbtr/' bash "$ROOT_DIR/Bootrunner/theme"
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/voltrix-radio.service" /etc/systemd/system/voltrix-radio.service
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/voltrix-usb.service" /etc/systemd/system/voltrix-usb.service
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/voltrix-external-mount" /usr/local/sbin/voltrix-external-mount
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/voltrix-external-mount@.service" /etc/systemd/system/voltrix-external-mount@.service
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/udisks2-mount-options.conf" /etc/udisks2/mount_options.conf
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/90-voltrix-radio" /etc/NetworkManager/dispatcher.d/90-voltrix-radio
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/90-voltrix-radio.rules" /etc/udev/rules.d/90-voltrix-radio.rules
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/90-voltrix-usb.rules" /etc/udev/rules.d/90-voltrix-usb.rules
 "${INSTALL_PRIV[@]}" systemctl daemon-reload
 "${INSTALL_PRIV[@]}" systemctl enable voltrix-radio.service
 "${INSTALL_PRIV[@]}" systemctl enable voltrix-usb.service
@@ -140,20 +140,20 @@ fi
 if "${INSTALL_PRIV[@]}" systemctl is-active --quiet udisks2.service 2>/dev/null; then
     "${INSTALL_PRIV[@]}" systemctl restart udisks2.service || true
 fi
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/start-desktop.sh" /usr/local/bin/voltrix-session-start
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/voltrix-supervisor" /usr/local/bin/voltrix-supervisor
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/voltrix-hardware-watch.service" /usr/lib/systemd/user/voltrix-hardware-watch.service
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/90-voltrix-audio-defaults.conf" /etc/wireplumber/wireplumber.conf.d/90-voltrix-audio-defaults.conf
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/90-voltrix-pipewire-stability.conf" /etc/pipewire/pipewire.conf.d/90-voltrix-pipewire-stability.conf
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/start-desktop.sh" /usr/local/bin/voltrix-session-start
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/voltrix-supervisor" /usr/local/bin/voltrix-supervisor
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/voltrix-hardware-watch.service" /usr/lib/systemd/user/voltrix-hardware-watch.service
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/90-voltrix-audio-defaults.conf" /etc/wireplumber/wireplumber.conf.d/90-voltrix-audio-defaults.conf
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/90-voltrix-pipewire-stability.conf" /etc/pipewire/pipewire.conf.d/90-voltrix-pipewire-stability.conf
 # File chooser for the whole session: a portal backend that opens Filewave, so browsers (Opera GX, Chrome, Firefox) and
 # GTK/Qt apps get the same chooser as Settings, with no GTK/zenity/KDE dialog.
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/voltrix-portal" /usr/local/bin/voltrix-portal
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/portal/voltrix.portal" /usr/share/xdg-desktop-portal/portals/voltrix.portal
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/portal/voltrix-portals.conf" /usr/share/xdg-desktop-portal/voltrix-portals.conf
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/portal/org.freedesktop.impl.portal.desktop.voltrix.service" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.voltrix.service
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/portal/xdg-desktop-portal-voltrix.service" /usr/lib/systemd/user/xdg-desktop-portal-voltrix.service
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/voltrix-portal" /usr/local/bin/voltrix-portal
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/voltrix.portal" /usr/share/xdg-desktop-portal/portals/voltrix.portal
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/voltrix-portals.conf" /usr/share/xdg-desktop-portal/voltrix-portals.conf
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/org.freedesktop.impl.portal.desktop.voltrix.service" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.voltrix.service
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/xdg-desktop-portal-voltrix.service" /usr/lib/systemd/user/xdg-desktop-portal-voltrix.service
 # Folders: "Show in folder" from browsers/Electron/Telegram (org.freedesktop.FileManager1) and xdg-open of a folder open Filewave.
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/voltrix-filemanager" /usr/local/bin/voltrix-filemanager
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/voltrix-filemanager" /usr/local/bin/voltrix-filemanager
 # Mont is the Voltrix interface font: every app asks for it by name, so it is installed before any of them start.
 # The Mont files are not redistributed with the source; add your own licensed copies to branding/fonts/mont/ to install them.
 for font in "$ROOT_DIR"/branding/fonts/mont/*.otf; do
@@ -167,35 +167,35 @@ for wp in "$ROOT_DIR"/assets/wallpaper0*.png; do
     [[ -e "$wp" ]] || continue
     "${INSTALL_PRIV[@]}" install -Dm644 "$wp" "/usr/share/voltrix/wallpapers/$(basename "$wp")"
 done
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/voltrix-default-filemanager" /usr/local/bin/voltrix-default-filemanager
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/portal/org.freedesktop.FileManager1.service" /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
-"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/portal/voltrix-filewave.desktop" /usr/share/applications/voltrix-filewave.desktop
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/voltrix-default-filemanager" /usr/local/bin/voltrix-default-filemanager
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/org.freedesktop.FileManager1.service" /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
+"${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/voltrix-filewave.desktop" /usr/share/applications/voltrix-filewave.desktop
 if selected filewave; then
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/filewave.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-filewave.svg
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/filewave.png" /usr/share/icons/hicolor/256x256/apps/voltrix-filewave.png
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/filewave.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-filewave.svg
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/filewave.png" /usr/share/icons/hicolor/256x256/apps/voltrix-filewave.png
 fi
 if selected arx; then
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/xoarx/voltrix-arx.desktop" /usr/share/applications/voltrix-arx.desktop
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/xoarx/xoarx-mime.xml" /usr/share/mime/packages/voltrix-xoarx.xml
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/XoArx/voltrix-arx.desktop" /usr/share/applications/voltrix-arx.desktop
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/XoArx/xoarx-mime.xml" /usr/share/mime/packages/voltrix-xoarx.xml
     "${INSTALL_PRIV[@]}" update-mime-database /usr/share/mime
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/arx.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-arx.svg
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/arx.png" /usr/share/icons/hicolor/256x256/apps/voltrix-arx.png
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/arx.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-arx.svg
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/arx.png" /usr/share/icons/hicolor/256x256/apps/voltrix-arx.png
 fi
 # HIDE replaces the old VoltDoc "IDE": its desktop entry and icons go, HIDE's come in.
 if selected hide; then
     "${INSTALL_PRIV[@]}" rm -f /usr/share/applications/voltide.desktop /usr/local/bin/vlt.ide /usr/share/icons/hicolor/scalable/apps/voltide.svg /usr/share/icons/hicolor/256x256/apps/voltide.png
     "${INSTALL_PRIV[@]}" rm -f /usr/share/applications/voltrix-ide.desktop /usr/share/icons/hicolor/scalable/apps/voltrix-ide.svg /usr/share/icons/hicolor/256x256/apps/voltrix-ide.png
     "${INSTALL_PRIV[@]}" rm -rf /usr/lib/voltrix/ide /usr/lib/voltrix/doc
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/hide/voltrix-hide.desktop" /usr/share/applications/voltrix-hide.desktop
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/hide/voltrix-hide-lite.desktop" /usr/share/applications/voltrix-hide-lite.desktop
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/hide.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-hide.svg
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/hide.png" /usr/share/icons/hicolor/256x256/apps/voltrix-hide.png
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/hide-lite.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-hide-lite.svg
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/hide-lite.png" /usr/share/icons/hicolor/256x256/apps/voltrix-hide-lite.png
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/HIDE/voltrix-hide.desktop" /usr/share/applications/voltrix-hide.desktop
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/HIDE/voltrix-hide-lite.desktop" /usr/share/applications/voltrix-hide-lite.desktop
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/hide.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-hide.svg
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/hide.png" /usr/share/icons/hicolor/256x256/apps/voltrix-hide.png
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/hide-lite.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-hide-lite.svg
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/hide-lite.png" /usr/share/icons/hicolor/256x256/apps/voltrix-hide-lite.png
 fi
 "${INSTALL_PRIV[@]}" bash "$COMPOSITOR_DIR/install-tree.sh" "$BUILD_DIR/app-registry" /usr/lib/voltrix-app-registry
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt.scanner" /usr/local/bin/vlt.scanner
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/vlt" /usr/local/bin/vlt
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt.scanner" /usr/local/bin/vlt.scanner
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/vlt" /usr/local/bin/vlt
 # The command used to be called `voltrix`; remove the old name so only `vlt` exists.
 "${INSTALL_PRIV[@]}" rm -f /usr/local/bin/voltrix
 # Subproject commands are now vlt.<name>; remove the old names so only the new ones exist (keep `xcu` merged with Terminal).
@@ -203,45 +203,45 @@ fi
     /usr/local/bin/voltrix-scanner /usr/local/bin/voltbtr /usr/local/bin/musify
 # The Musify command (musify play, pause, status ...): built with VoltMsc, which Install.sh installs below with the rest of the shell.
 if selected msc; then
-    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/musify/vlt.msc" /usr/local/bin/vlt.msc
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/musify/voltrix-musify.desktop" /usr/share/applications/voltrix-musify.desktop
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/musify.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-musify.svg
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/musify.png" /usr/share/icons/hicolor/256x256/apps/voltrix-musify.png
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Musify/vlt.msc" /usr/local/bin/vlt.msc
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Musify/voltrix-musify.desktop" /usr/share/applications/voltrix-musify.desktop
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/musify.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-musify.svg
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/musify.png" /usr/share/icons/hicolor/256x256/apps/voltrix-musify.png
 fi
 if selected aur; then
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/manager/portal/voltrix-mimeapps.list" /etc/xdg/voltrix-mimeapps.list
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/aurevia/voltrix-aurevia.desktop" /usr/share/applications/voltrix-aurevia.desktop
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/aurevia.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-aurevia.svg
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/aurevia.png" /usr/share/icons/hicolor/256x256/apps/voltrix-aurevia.png
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/voltrix-mimeapps.list" /etc/xdg/voltrix-mimeapps.list
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Aurevia/voltrix-aurevia.desktop" /usr/share/applications/voltrix-aurevia.desktop
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/aurevia.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-aurevia.svg
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/aurevia.png" /usr/share/icons/hicolor/256x256/apps/voltrix-aurevia.png
 fi
 if selected medialux; then
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/medialux/voltrix-medialux.desktop" /usr/share/applications/voltrix-medialux.desktop
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Medialux/voltrix-medialux.desktop" /usr/share/applications/voltrix-medialux.desktop
     # Refresh the file-type cache so "Open with" and default-app pickers list Medialux for photos and videos.
     "${INSTALL_PRIV[@]}" update-desktop-database -q /usr/share/applications 2>/dev/null || true
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/medialux.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-medialux.svg
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/medialux.png" /usr/share/icons/hicolor/256x256/apps/voltrix-medialux.png
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/medialux.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-medialux.svg
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/medialux.png" /usr/share/icons/hicolor/256x256/apps/voltrix-medialux.png
 fi
 if selected afx; then
-    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/ariasphere/native/build/voltrix-ariasphere" /usr/local/bin/voltrix-ariasphere
-    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/ariasphere/native/ariasphere-rt-priority.sh" /usr/local/bin/voltrix-ariasphere-rt
-    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/ariasphere/vlt.afx" /usr/local/bin/vlt.afx
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/ariasphere/voltrix-ariasphere.service" /usr/lib/systemd/user/voltrix-ariasphere.service
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/ariasphere/voltrix-ariasphere.desktop" /usr/share/applications/voltrix-ariasphere.desktop
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/ariasphere.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-ariasphere.svg
-    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/launcher/Assets/app-icons/ariasphere.png" /usr/share/icons/hicolor/256x256/apps/voltrix-ariasphere.png
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Ariasphere/native/build/voltrix-ariasphere" /usr/local/bin/voltrix-ariasphere
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Ariasphere/native/ariasphere-rt-priority.sh" /usr/local/bin/voltrix-ariasphere-rt
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Ariasphere/vlt.afx" /usr/local/bin/vlt.afx
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Ariasphere/voltrix-ariasphere.service" /usr/lib/systemd/user/voltrix-ariasphere.service
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Ariasphere/voltrix-ariasphere.desktop" /usr/share/applications/voltrix-ariasphere.desktop
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/ariasphere.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-ariasphere.svg
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/ariasphere.png" /usr/share/icons/hicolor/256x256/apps/voltrix-ariasphere.png
     "${INSTALL_PRIV[@]}" rm -f /usr/share/voltrix/ariasphere/presets/*.fac
-    for preset_file in "$ROOT_DIR"/ariasphere/native/presets/*.xafx; do
+    for preset_file in "$ROOT_DIR"/Ariasphere/native/presets/*.xafx; do
         "${INSTALL_PRIV[@]}" install -Dm644 "$preset_file" "/usr/share/voltrix/ariasphere/presets/$(basename "$preset_file")"
     done
     CHANGES+=("Installed VoltAfx (Ariasphere Audio FX) GUI, PipeWire DfxDsp daemon, factory presets, and vlt.afx CLI.")
 fi
 # Merged XCU Terminal component: xcu CLI (installed as both `xcu` and `vlt.xcu`), xalme AI CLI, and voltrix-terminal launcher.
 if selected terminal; then
-    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/xcu/xcu/target/release/xcu" /usr/local/bin/xcu
-    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/xcu/xcu/target/release/xcu" /usr/local/bin/vlt.xcu
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/XCU/xcu/target/release/xcu" /usr/local/bin/xcu
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/XCU/xcu/target/release/xcu" /usr/local/bin/vlt.xcu
     "${INSTALL_PRIV[@]}" ln -sfn /usr/lib/voltrix/terminal/Voltrix.Terminal /usr/local/bin/voltrix-terminal
     xalme_wrapper="$(mktemp)"
-    printf '#!/bin/sh\nPYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" exec python3 -c "import sys; from xalme_cli.cli import main; sys.exit(main())" "$@"\n' "$ROOT_DIR/xcu/xalme-cli" > "$xalme_wrapper"
+    printf '#!/bin/sh\nPYTHONPATH="%s${PYTHONPATH:+:$PYTHONPATH}" exec python3 -c "import sys; from xalme_cli.cli import main; sys.exit(main())" "$@"\n' "$ROOT_DIR/XCU/xalme-cli" > "$xalme_wrapper"
     "${INSTALL_PRIV[@]}" install -Dm755 "$xalme_wrapper" /usr/local/bin/xalme
     rm -f "$xalme_wrapper"
 fi
@@ -267,10 +267,10 @@ fi
 if selected launcher; then
     "${INSTALL_PRIV[@]}" bash "$COMPOSITOR_DIR/install-tree.sh" "$BUILD_DIR/launcher" /usr/lib/voltrix-launcher
 fi
-"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/manager/voltrix-service-prepare" /usr/local/libexec/voltrix-service-prepare
+"${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Manager/voltrix-service-prepare" /usr/local/libexec/voltrix-service-prepare
 "${INSTALL_PRIV[@]}" install -o root -g root -Dm4755 "$BUILD_DIR/voltrix-session-switch" /usr/local/libexec/voltrix-session-switch
 unit_tmp="$(mktemp)"
-sed "s/@VOLTRIX_SESSION_USER@/$SESSION_USER/g" "$ROOT_DIR/manager/voltrix.service" > "$unit_tmp"
+sed "s/@VOLTRIX_SESSION_USER@/$SESSION_USER/g" "$ROOT_DIR/Manager/voltrix.service" > "$unit_tmp"
 "${INSTALL_PRIV[@]}" install -Dm644 "$unit_tmp" /etc/systemd/system/voltrix.service
 rm -f "$unit_tmp"
 user_tmp="$(mktemp)"

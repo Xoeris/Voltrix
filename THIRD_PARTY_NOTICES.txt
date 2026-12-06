@@ -23,7 +23,7 @@ SOFTWARE.
 ===============================================================================
 Summary of Third-Party Components (see THIRD_PARTY_NOTICES.md for details)
 ===============================================================================
-- Smithay / Anvil compositor adaptation: MIT (compositor/SMITHAY-LICENSE.txt)
+- Smithay / Anvil compositor adaptation: MIT (Compositor/SMITHAY-LICENSE.txt)
 - Avalonia / Tmds.DBus / SkiaSharp (.NET UI): MIT; Inter font: SIL OFL 1.1
 - VoltAfx native PipeWire DSP core (VoltAfx/native/): GNU AGPL-3.0-or-later,
   isolated in standalone process `voltrix-ariasphere` (VoltAfx/native/LICENSE)

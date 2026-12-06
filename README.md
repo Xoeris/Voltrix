@@ -90,8 +90,8 @@ To build only some apps, list them: `./Build.sh --components desktop,settings`. 
 `Install.sh` takes the same option, and `--no-restart` installs without restarting the session; run `vlt reload`
 afterwards to load it.
 
-The `recovery/` subproject provides the independent terminal recovery command
-and service, and is included in the normal build/install. See [Recovery](recovery/README.md)
+The `Recovery/` subproject provides the independent terminal recovery command
+and service, and is included in the normal build/install. See [Recovery](Recovery/README.md)
 for every recovery command. Set `VOLTRIX_RECOVERY_SOURCE` to use a different source location.
 
 Install Voltrix as a separate login session. The installer uses `sudo` when it is not run as root:
@@ -129,7 +129,7 @@ config file.
 After repeated service failures, systemd starts the static, authenticated
 `voltrix.recovery.service` on TTY8. It does not restart Voltrix automatically;
 use `voltrix.recovery start voltrix` to retry. Ctrl+Alt+F2 remains the text login
-fallback. See [direct session setup](manager/README.md) and [recovery](recovery/README.md).
+fallback. See [direct session setup](Manager/README.md) and [recovery](Recovery/README.md).
 
 ### Preview without replacing the current desktop
 
@@ -444,7 +444,7 @@ Device names match exactly; keys use XKB names such as `F1` or `Insert`. Binding
 
 ### Supported device keymap profiles
 
-Voltrix ships device profiles in `manager/device-profiles/`. These are repository-maintained JSON defaults installed under `/usr/share/voltrix/device-profiles/`; a profile can be selected without creating it first:
+Voltrix ships device profiles in `Manager/device-profiles/`. These are repository-maintained JSON defaults installed under `/usr/share/voltrix/device-profiles/`; a profile can be selected without creating it first:
 
 ```bash
 vlt set keymap list
@@ -469,9 +469,9 @@ Esc, Tab, Caps Lock, Shift, Super, Ctrl, Alt and navigation keys keep their norm
 
 To contribute another device:
 
-1. Add `manager/device-profiles/<stable-device-name>.json`, using the Lenovo profile as an example. Keep `format: "voltrix-keymap-v1"` and include XKB settings, a description, hardware metadata, exact input device names, bindings and known limitations.
+1. Add `Manager/device-profiles/<stable-device-name>.json`, using the Lenovo profile as an example. Keep `format: "voltrix-keymap-v1"` and include XKB settings, a description, hardware metadata, exact input device names, bindings and known limitations.
 2. Obtain input device names from `/proc/bus/input/devices` or `/sys/class/input/event*/device/name`. Verify each physical key's emitted event, including Fn and firmware mode differences. Use XKB symbol names such as `F1` and `Insert` in bindings.
-3. Use actions supported by `apply_keymap` in `manager/vlt.config` and `configured_device_action` in `compositor/src/input_handler.rs`. New actions must be implemented in both places. Never map ordinary letters to firmware actions without distinguishing the actual firmware chord.
+3. Use actions supported by `apply_keymap` in `Manager/vlt.config` and `configured_device_action` in `Compositor/src/input_handler.rs`. New actions must be implemented in both places. Never map ordinary letters to firmware actions without distinguishing the actual firmware chord.
 4. Document the device and limitations here, run the installer, then verify the profile on the real hardware and check that other keyboards and modified shortcuts are unaffected.
 
 The installer includes all JSON files in this directory. Built-in defaults are imported into `~/voltrix/keymap.conf` when selected or edited; existing local profiles with the same name are preserved. Profile activation replaces the active bindings rather than merging profiles. Keep an external keyboard's bindings in your local copy if you want both device sets active together. A compositor built before device-binding support requires a new login session once; subsequent binding changes are read on key presses.
@@ -489,25 +489,25 @@ Run this inside Voltrix after editing the active keymap profile in `~/voltrix/ke
 Voltrix and its subprojects build on open-source SDKs, libraries, and third-party APIs. Full license texts and distribution notices are tracked in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 - **XIME** — by **Xoeris** ([`https://github.com/Xoeris/XIME`](https://github.com/Xoeris/XIME)). Shared native C++ and .NET media, lyrics, track-matching, graphics, and utilities library used by `musify`, `medialux`, and `launcher`.
-- **Wayland Compositor (`compositor/`)**:
-  - **Smithay** (including Anvil-derived compositor code; see [`compositor/SMITHAY-LICENSE.txt`](compositor/SMITHAY-LICENSE.txt)) — by **The Smithay Developers** ([`https://github.com/Smithay/smithay`](https://github.com/Smithay/smithay), MIT).
+- **Wayland Compositor (`Compositor/`)**:
+  - **Smithay** (including Anvil-derived compositor code; see [`Compositor/SMITHAY-LICENSE.txt`](Compositor/SMITHAY-LICENSE.txt)) — by **The Smithay Developers** ([`https://github.com/Smithay/smithay`](https://github.com/Smithay/smithay), MIT).
   - **Wayland / libinput / Pixman / Xwayland** — by **freedesktop.org & Contributors** ([`https://gitlab.freedesktop.org/wayland/wayland`](https://gitlab.freedesktop.org/wayland/wayland), [`https://gitlab.freedesktop.org/libinput/libinput`](https://gitlab.freedesktop.org/libinput/libinput)).
   - **libseat / seatd** — by **Kenny Levinsen & Contributors** ([`https://git.sr.ht/~kennylevinsen/seatd`](https://git.sr.ht/~kennylevinsen/seatd)).
-- **Desktop Shell & Avalonia Apps (`launcher/`, `drawer/`, `locker/`, `settings/`, `manager/`, `filewave/`, `hide/`, `musify/`, `medialux/`, `ariasphere/`, `aurevia/`, `xoarx/`, `xcu/`)**:
+- **Desktop Shell & Avalonia Apps (`Launcher/`, `Drawer/`, `Locker/`, `Settings/`, `Manager/`, `Filewave/`, `HIDE/`, `Musify/`, `Medialux/`, `Ariasphere/`, `Aurevia/`, `XoArx/`, `XCU/`)**:
   - **.NET Runtime & SDK** — by **Microsoft & .NET Foundation** ([`https://github.com/dotnet/runtime`](https://github.com/dotnet/runtime), MIT).
   - **Avalonia UI** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Wayland`) — by **AvaloniaUI OÜ & Contributors** ([`https://github.com/AvaloniaUI/Avalonia`](https://github.com/AvaloniaUI/Avalonia), MIT).
   - **Inter Font** (`Avalonia.Fonts.Inter`) — by **Rasmus Andersson** ([`https://github.com/rsms/inter`](https://github.com/rsms/inter), SIL OFL 1.1).
   - **SkiaSharp & HarfBuzzSharp** — by **Microsoft / Mono & Contributors** ([`https://github.com/mono/SkiaSharp`](https://github.com/mono/SkiaSharp), MIT).
   - **Tmds.DBus.Protocol** — by **Tom Deseyn** ([`https://github.com/tmds/Tmds.DBus`](https://github.com/tmds/Tmds.DBus), MIT).
-- **Media, Lyrics & Playback (`musify/`, `medialux/`, `hide/`)**:
+- **Media, Lyrics & Playback (`Musify/`, `Medialux/`, `HIDE/`)**:
   - **LibVLC & LibVLCSharp** — by **VideoLAN** ([`https://code.videolan.org/videolan/LibVLCSharp`](https://code.videolan.org/videolan/LibVLCSharp), [`https://code.videolan.org/videolan/vlc`](https://code.videolan.org/videolan/vlc), LGPL-2.1).
   - **FFmpeg** — by **The FFmpeg Developers** ([`https://github.com/FFmpeg/FFmpeg`](https://github.com/FFmpeg/FFmpeg)).
   - **TagLib#** — by **Mono / TagLib# Contributors** ([`https://github.com/mono/taglib-sharp`](https://github.com/mono/taglib-sharp), LGPL-2.1).
   - **Entity Framework Core** — by **Microsoft & .NET Foundation** ([`https://github.com/dotnet/efcore`](https://github.com/dotnet/efcore), MIT) and **SQLite** — by **D. Richard Hipp & Contributors** ([`https://github.com/sqlite/sqlite`](https://github.com/sqlite/sqlite)).
   - **yt-dlp** (optional downloader backend) — by **yt-dlp Contributors** ([`https://github.com/yt-dlp/yt-dlp`](https://github.com/yt-dlp/yt-dlp), Unlicense).
   - **Third-Party Metadata & Lyrics APIs** — **LRCLIB** by **tranxuanthang** ([`https://github.com/tranxuanthang/lrclib`](https://github.com/tranxuanthang/lrclib)), **MusicBrainz** by **MetaBrainz Foundation** ([`https://github.com/metabrainz/musicbrainz-server`](https://github.com/metabrainz/musicbrainz-server)), and **Deezer API** by **Deezer** ([`https://developers.deezer.com/`](https://developers.deezer.com/)).
-- **Audio DSP (`ariasphere/`)**:
-  - **FxSound `DfxDsp` Engine & Factory Presets** — originally by **FxSound LLC** ([`https://github.com/fxsound2/fxsound-app`](https://github.com/fxsound2/fxsound-app)) and adapted via **`fxsound-linux-macos`** (GNU AGPL-3.0-or-later; see `ariasphere/native/LICENSE`).
+- **Audio DSP (`Ariasphere/`)**:
+  - **FxSound `DfxDsp` Engine & Factory Presets** — originally by **FxSound LLC** ([`https://github.com/fxsound2/fxsound-app`](https://github.com/fxsound2/fxsound-app)) and adapted via **`fxsound-linux-macos`** (GNU AGPL-3.0-or-later; see `Ariasphere/native/LICENSE`).
 - **System & Platform Services**:
   - **systemd / logind** — by **systemd Contributors** ([`https://github.com/systemd/systemd`](https://github.com/systemd/systemd)).
   - **PipeWire** — by **Wim Taymans & PipeWire Contributors** ([`https://gitlab.freedesktop.org/pipewire/pipewire`](https://gitlab.freedesktop.org/pipewire/pipewire)).

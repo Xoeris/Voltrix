@@ -1,10 +1,10 @@
 # Third-party software and asset notices
 
-Voltrix is a mixed Rust and .NET application. Its direct and transitive dependencies are resolved from `compositor/Cargo.toml`, `compositor/Cargo.lock`, and the .NET project files (`*.csproj`). This file records major components reviewed for this repository; it is not a complete generated software bill of materials. Dependency versions, native runtime packages, and licenses can change, so distributors should produce and review a version-specific dependency inventory for each release.
+Voltrix is a mixed Rust and .NET application. Its direct and transitive dependencies are resolved from `Compositor/Cargo.toml`, `Compositor/Cargo.lock`, and the .NET project files (`*.csproj`). This file records major components reviewed for this repository; it is not a complete generated software bill of materials. Dependency versions, native runtime packages, and licenses can change, so distributors should produce and review a version-specific dependency inventory for each release.
 
 ## Smithay and Anvil-derived compositor code
 
-The compositor contains code adapted from the Smithay project's Anvil example at commit [`f581531d479cf2e3307bafb913c5d2bb12860bb3`](https://github.com/Smithay/smithay/tree/f581531d479cf2e3307bafb913c5d2bb12860bb3/anvil). Smithay is MIT-licensed. The upstream copyright and license text for the adapted code is preserved in [`compositor/SMITHAY-LICENSE.txt`](compositor/SMITHAY-LICENSE.txt), and the adaptation is described in [`compositor/THIRD_PARTY_NOTICES.md`](compositor/THIRD_PARTY_NOTICES.md).
+The compositor contains code adapted from the Smithay project's Anvil example at commit [`f581531d479cf2e3307bafb913c5d2bb12860bb3`](https://github.com/Smithay/smithay/tree/f581531d479cf2e3307bafb913c5d2bb12860bb3/anvil). Smithay is MIT-licensed. The upstream copyright and license text for the adapted code is preserved in [`Compositor/SMITHAY-LICENSE.txt`](Compositor/SMITHAY-LICENSE.txt), and the adaptation is described in [`Compositor/THIRD_PARTY_NOTICES.md`](Compositor/THIRD_PARTY_NOTICES.md).
 
 ## .NET dependencies
 
@@ -18,7 +18,7 @@ The Avalonia dependency graph may also include graphics and text components such
 
 ## Rust dependencies
 
-The compositor uses Smithay and smithay-drm-extras, plus crates resolved in `compositor/Cargo.lock`. Smithay is MIT-licensed. Individual crates in the lockfile may use MIT, Apache-2.0, BSD, or other licenses. Review the exact metadata for the resolved release and enabled features; do not assume that the root MIT license replaces dependency licenses.
+The compositor uses Smithay and smithay-drm-extras, plus crates resolved in `Compositor/Cargo.lock`. Smithay is MIT-licensed. Individual crates in the lockfile may use MIT, Apache-2.0, BSD, or other licenses. Review the exact metadata for the resolved release and enabled features; do not assume that the root MIT license replaces dependency licenses.
 
 ## System-provided components
 
@@ -34,4 +34,4 @@ Artwork, logos, icons, wallpapers, and other media in the repository may have te
 
 ## Distribution guidance
 
-When redistributing Voltrix, include this notice and all applicable upstream license texts. Keep `compositor/SMITHAY-LICENSE.txt`, and preserve dependency notices and font-license text from packages included in the distributed payload. This summary is informational and does not replace the license text distributed with each component.
+When redistributing Voltrix, include this notice and all applicable upstream license texts. Keep `Compositor/SMITHAY-LICENSE.txt`, and preserve dependency notices and font-license text from packages included in the distributed payload. This summary is informational and does not replace the license text distributed with each component.

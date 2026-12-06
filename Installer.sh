@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 VOLTRIX_BIN="$(command -v vlt || true)"
-[[ -n "$VOLTRIX_BIN" ]] || VOLTRIX_BIN="$ROOT_DIR/manager/vlt"
+[[ -n "$VOLTRIX_BIN" ]] || VOLTRIX_BIN="$ROOT_DIR/Manager/vlt"
 
 # Dependency checks run before the interactive wizard, and can be used in
 # non-interactive CI with --check-deps. Package installation is Arch/pacman-only.

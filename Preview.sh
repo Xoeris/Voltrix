@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-COMPOSITOR_DIR="$ROOT_DIR/compositor"
+COMPOSITOR_DIR="$ROOT_DIR/Compositor"
 COMPOSITOR="$COMPOSITOR_DIR/target/release/voltrix-compositor"
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-}"
 PREVIEW_FULLSCREEN="${VOLTRIX_PREVIEW_FULLSCREEN:-0}"
@@ -102,17 +102,17 @@ build_preview_payload() {
     UPDATE_LOCK_STAGE="$(mktemp -d "$instance_dir/.lockscreen-update.XXXXXX")"
 
     printf 'Building Voltrix shell, lockscreen, and session selector…\n'
-    dotnet publish "$ROOT_DIR/launcher/VoltDsk.csproj" \
+    dotnet publish "$ROOT_DIR/Launcher/VoltDsk.csproj" \
         -c Release -r linux-x64 --self-contained false -p:UseAppHost=true -o "$UPDATE_SHELL_STAGE"
-    dotnet publish "$ROOT_DIR/locker/VoltLck.csproj" \
+    dotnet publish "$ROOT_DIR/Locker/VoltLck.csproj" \
         -c Release -r linux-x64 --self-contained false -p:UseAppHost=true -o "$UPDATE_LOCK_STAGE"
-    dotnet publish "$ROOT_DIR/settings/Voltrix.Settings.csproj" \
+    dotnet publish "$ROOT_DIR/Settings/Voltrix.Settings.csproj" \
         -c Release -r linux-x64 --self-contained false -p:AllowMissingPrunePackageData=true -p:UseAppHost=true -o "$UPDATE_SHELL_STAGE/settings"
-    dotnet publish "$ROOT_DIR/filewave/Filewave.csproj" \
+    dotnet publish "$ROOT_DIR/Filewave/Filewave.csproj" \
         -c Release -r linux-x64 --self-contained false -p:UseAppHost=true -o "$UPDATE_SHELL_STAGE/filewave"
-    dotnet publish "$ROOT_DIR/xcu/terminal/Voltrix.Terminal.csproj" \
+    dotnet publish "$ROOT_DIR/XCU/terminal/Voltrix.Terminal.csproj" \
         -c Release -r linux-x64 --self-contained false -p:UseAppHost=true -o "$UPDATE_SHELL_STAGE/terminal"
-    dotnet publish "$ROOT_DIR/manager/VoltMgr.csproj" \
+    dotnet publish "$ROOT_DIR/Manager/VoltMgr.csproj" \
         -c Release -r linux-x64 --self-contained false -p:UseAppHost=true -o "$UPDATE_SHELL_STAGE/session"
     if [[ -z "$CARGO_BIN" || ! -x "$CARGO_BIN" ]]; then
         printf 'Rust Cargo was not found. Run ./Installer.sh --install-deps or set CARGO to its executable path.\n' >&2
@@ -122,7 +122,7 @@ build_preview_payload() {
 
     local required
     for required in "$COMPOSITOR" "$UPDATE_SHELL_STAGE/VoltDsk" \
-        "$UPDATE_LOCK_STAGE/VoltLck" "$UPDATE_SHELL_STAGE/filewave/Filewave" \
+        "$UPDATE_LOCK_STAGE/VoltLck" "$UPDATE_SHELL_STAGE/Filewave/Filewave" \
         "$UPDATE_SHELL_STAGE/terminal/Voltrix.Terminal" "$UPDATE_SHELL_STAGE/session/VoltMgr"; do
         if [[ ! -x "$required" ]]; then
             printf 'Build did not produce the preview executable: %s\n' "$required" >&2
@@ -184,7 +184,7 @@ if [[ "${1:-}" == "--stop-preview" ]]; then
     # Stop selector previews only when both their executable and explicit
     # VOLTRIX_INIT_SESSION marker match this source tree. Never touch the
     # installed /usr/lib/voltrix-session selector or the real PAM session.
-    SELECTOR="$ROOT_DIR/manager/publish/VoltMgr"
+    SELECTOR="$ROOT_DIR/Manager/publish/VoltMgr"
     for proc in /proc/[0-9]*; do
         [[ -r "$proc/environ" && -e "$proc/exe" ]] || continue
         [[ "$(stat -c '%u' "$proc" 2>/dev/null || true)" == "$(id -u)" ]] || continue

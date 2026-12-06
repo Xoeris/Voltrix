@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>raven-inspect</AssemblyName>
+    <RootNamespace>Xoeris.Raven.Tools.Inspect</RootNamespace>
+    <Product>RAVEN APK Inspector</Product>
+    <Version>0.1.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../pkg/Xoeris.Raven.Pkg.csproj" />
+  </ItemGroup>
+</Project>
