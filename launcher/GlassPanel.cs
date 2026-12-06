@@ -150,6 +150,14 @@ public sealed class GlassPanel : Decorator
             InvalidateVisual();
     }
 
+    // Fills stop at the middle of the outline so their anti-aliased edge never sits under the stroke's own
+    // anti-aliased outer edge (that blend showed as a thin dark line outside the yellow).
+    private double FillInset => (GoldGradientBorder || BorderBrush is not null) && BorderThickness.Top > 0 ? BorderThickness.Top / 2 : 0;
+
+    private RoundedRect FillShape(Rect r) => FillInset > 0
+        ? new RoundedRect(r.Deflate(FillInset), InsetCorners(EffectiveCornerRadius, FillInset))
+        : new RoundedRect(r, EffectiveCornerRadius);
+
     private static CornerRadius InsetCorners(CornerRadius r, double d) => new(
         Math.Max(0, r.TopLeft - d), Math.Max(0, r.TopRight - d),
         Math.Max(0, r.BottomRight - d), Math.Max(0, r.BottomLeft - d));
@@ -161,14 +169,14 @@ public sealed class GlassPanel : Decorator
             var area = new Rect(Bounds.Size);
             var tint = new SolidColorBrush(Color.FromArgb(BackdropTintOpacity, 18, 17, 24));
             if (EffectiveChamfered) context.DrawGeometry(tint, null, CreateChamferGeometry(area, 48));
-            else context.DrawRectangle(tint, null, new RoundedRect(area, EffectiveCornerRadius));
+            else context.DrawRectangle(tint, null, FillShape(area));
         }
         if (SolidMode && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var solid = new Rect(Bounds.Size);
             var fill = new SolidColorBrush(Color.FromArgb(0xF0, 24, 23, 32));
             if (EffectiveChamfered) context.DrawGeometry(fill, null, CreateChamferGeometry(solid, 48));
-            else context.DrawRectangle(fill, null, new RoundedRect(solid, EffectiveCornerRadius));
+            else context.DrawRectangle(fill, null, FillShape(solid));
         }
         if (!RealtimeMode && Wallpaper is not null && Desktop is not null && Bounds.Width > 0 && Bounds.Height > 0)
         {
@@ -232,7 +240,7 @@ public sealed class GlassPanel : Decorator
                         PaintBackdrop();
                     }
                 }
-                else using (context.PushClip(new RoundedRect(destination, EffectiveCornerRadius)))
+                else using (context.PushClip(FillShape(destination)))
                 {
                     PaintBackdrop();
                 }
@@ -252,7 +260,7 @@ public sealed class GlassPanel : Decorator
         }
         else
         {
-            context.DrawRectangle(Background, null, new RoundedRect(bounds, EffectiveCornerRadius));
+            context.DrawRectangle(Background, null, FillShape(bounds));
             if (outlineBrush is not null && BorderThickness.Top > 0)
                 context.DrawRectangle(null, new Pen(outlineBrush, BorderThickness.Top),
                     // Concentric with the fill: the stroke sits half a width inside, so its radius shrinks by the
