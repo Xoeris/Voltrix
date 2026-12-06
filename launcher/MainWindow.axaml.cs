@@ -4665,6 +4665,13 @@ public partial class MainWindow : Window
             if (right <= 0 || bottom <= 0 || right - left < 2 || bottom - top < 2) continue;
             var isChamfered = panel.Chamfered && !GlassPanel.RoundedTheme;
             var radius = isChamfered ? 0 : (GlassPanel.RoundedTheme ? (panel.Name == "SidebarShell" ? 0 : 18) : panel.CornerRadius.TopLeft);
+            // The compositor's blur edge is anti-aliased and darker than the wallpaper; at the panel's exact outer
+            // edge it landed under the outline's soft edge as a thin dark line. Keep it 1.5px inside the outline.
+            if (GlassPanel.RoundedTheme && panel.Name != "SidebarShell" && panel.BorderThickness.Top > 0 && right - left > 6 && bottom - top > 6)
+            {
+                left += 1.5; top += 1.5; right -= 1.5; bottom -= 1.5;
+                radius = Math.Max(0, radius - 1.5);
+            }
             // Chamfered panels cut 48 units (at most half the shorter side) off two corners, like GlassPanel draws them:
             // top corners for the Dock, bottom corners for the notification panel, otherwise top-left and bottom-right.
             double cutTopLeft = 0, cutTopRight = 0, cutBottomRight = 0, cutBottomLeft = 0;
