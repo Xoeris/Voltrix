@@ -85,12 +85,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        // Fullscreen when running as the Wayland first-run compositor surface (or inside Preview.sh --welcomer).
-        var isManagedPreview = Environment.GetEnvironmentVariable("VOLTRIX_MANAGED_PREVIEW") == "1";
-        if ((!Program.PreviewMode || isManagedPreview) && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY")))
-        {
-            WindowState = WindowState.FullScreen;
-        }
+        // Like the session selector, lock screen and desktop, the Welcomer stays a Normal toplevel: the compositor sizes
+        // shell surfaces itself. Asking Wayland for fullscreen sent it down the generic app-fullscreen path (restore
+        // animation, shell fullscreen registration) which left the first-run screen blank after unlocking.
+        WindowState = WindowState.Normal;
 
         _steps = [StepAppearance, StepPersonalize, StepNetwork, StepAccounts, StepUpdates, StepDisplay, StepApps, StepFinish];
         _stepDots = [StepDot0, StepDot1, StepDot2, StepDot3, StepDot4, StepDot5, StepDot6, StepDot7];

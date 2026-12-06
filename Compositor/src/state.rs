@@ -2404,6 +2404,26 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
     fn update_desktop_ready(&mut self) {
         let Some(marker) = self.frame_asset_dir.as_ref().map(|dir| dir.join("desktop-ready")) else { return; };
         if self.session_selector_active || self.locked { return; }
+        if self.welcomer_active {
+            // Diagnostics for "blank after unlocking into the Welcomer": which surfaces exist and what is registered fullscreen.
+            static LAST_DIAG: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+            let mut last = LAST_DIAG.lock().unwrap();
+            if last.is_none_or(|at| at.elapsed() >= Duration::from_secs(2)) {
+                *last = Some(Instant::now());
+                for window in self.space.elements() {
+                    tracing::info!(
+                        title = %window.window_title(), role = ?window.role(), alive = window.alive(),
+                        bbox = ?window.bbox(), location = ?self.space.element_location(window),
+                        "welcomer diagnostics: window"
+                    );
+                }
+                for output in self.space.outputs() {
+                    let registered = output.user_data().get::<crate::shell::FullscreenSurface>()
+                        .and_then(|fs| fs.get().map(|w| (w.window_title(), fs.is_shell())));
+                    tracing::info!(output = %output.name(), ?registered, ready = self.desktop_ready_since.is_some(), "welcomer diagnostics: fullscreen");
+                }
+            }
+        }
         let outputs = self.space.outputs().count();
         let committed = |role: crate::shell::WindowRole| self.space.elements()
             .filter(|window| window.alive() && window.role() == role && window.bbox().size.w > 0 && window.bbox().size.h > 0)
@@ -4681,7 +4701,13 @@ fn should_run_welcomer(welcomer_command: Option<&PathBuf>) -> bool {
         .filter(|p| !p.as_os_str().is_empty())
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
     let Some(config_root) = config_root else { return false; };
-    !config_root.join("voltrix/welcomer-completed.json").exists()
+    let voltrix = config_root.join("voltrix");
+    if voltrix.join("welcomer-completed.json").exists() { return false; }
+    // An existing install that predates the marker already has a configured desktop: it is not a first run, so go
+    // straight to the desktop instead of showing the Welcomer on every sign-in.
+    let configured = ["desktop-preferences.json", "theme.json", "dock-pins.json", "accent.json"]
+        .iter().any(|name| voltrix.join(name).exists());
+    !configured
 }
 
 fn zoom_rect(rect: Rectangle<i32, Logical>, centre: Point<f64, Logical>, factor: f64) -> Rectangle<i32, Logical> {
