@@ -41,7 +41,7 @@ selector checks your password with PAM, then turns into the desktop. `Super+L` l
 selector. If the session keeps failing, a recovery terminal starts on tty8.
 
 **Apps.** Settings, Filewave (file manager, also used as the file picker for browsers and GTK/Qt apps through
-`xdg-desktop-portal`), a terminal, HIDE (code and text editor), Xoarx (zip, tar.gz and iso archives), Musify (music),
+`xdg-desktop-portal`), a terminal, HIDE (code and text editor), XoArx (zip, tar.gz and iso archives), Musify (music),
 Medialux (video), Aurevia (web browser), Ariasphere (system-wide equaliser and audio effects on PipeWire, using
 FxSound's DSP), a keychain that implements the Secret Service API, and a
 GRUB theme and Plymouth boot logo.
@@ -74,7 +74,7 @@ Runtime integrations are optional and depend on the feature being used. These ca
 
 The desktop hardware watcher uses `pactl` for audio sink hotplug. NetworkManager and BlueZ manage Wi-Fi and Bluetooth connections directly; Voltrix does not issue reconnect or radio-power commands during transient link drops. The watcher starts with the desktop shell; an already running shell loads an installed update on its next start.
 
-The supplied scripts and package-installation guidance are primarily oriented toward Arch Linux. On other distributions, install equivalent SDKs, development libraries, and runtime utilities with that distribution's package manager.
+The scripts are written for Arch Linux. On other distributions, install the equivalent SDKs, libraries and tools with your package manager.
 
 ## Build and install
 
@@ -486,7 +486,7 @@ Run this inside Voltrix after editing the active keymap profile in `~/voltrix/ke
 
 ## Credits
 
-Voltrix and its subprojects build on open-source SDKs, libraries, and third-party APIs. Full license texts and distribution notices are tracked in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Voltrix and its subprojects use open-source SDKs, libraries and third-party APIs. License texts and notices are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 - **XIME**, by **Xoeris** ([`https://github.com/Xoeris/XIME`](https://github.com/Xoeris/XIME)). Shared native C++ and .NET media, lyrics, track-matching, graphics, and utilities library used by `musify`, `medialux`, and `launcher`.
 - **Wayland Compositor (`Compositor/`)**:
@@ -526,7 +526,7 @@ Voltrix and its subprojects build on open-source SDKs, libraries, and third-part
 
 ## Contributing
 
-Bug reports, fixes, features, documentation and device keymap profiles are all welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to report problems, build and test with the nested preview, and submit pull requests. When reporting a bug, include your distribution, GPU and driver, display backend, steps to reproduce, and relevant session logs, and avoid attaching logs that contain private information.
+Bug reports, fixes, features, documentation and device keymap profiles are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to report problems, build and test with the nested preview, and submit pull requests. When reporting a bug, include your distribution, GPU and driver, display backend, steps to reproduce, and relevant session logs, and avoid attaching logs that contain private information.
 
 By contributing, you agree that your contribution is licensed under the BSD 3-Clause License.
 
@@ -534,7 +534,7 @@ By contributing, you agree that your contribution is licensed under the BSD 3-Cl
 
 Original Voltrix code is licensed under the BSD 3-Clause License; see [`LICENSE`](LICENSE). Copyright (c) 2026 Xoeris.
 
-Voltrix incorporates or uses third-party software and assets under their own licenses. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and the notices distributed with dependencies. The project license does not relicense those materials.
+Voltrix uses third-party software and assets under their own licenses. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and the notices distributed with dependencies. The project license does not relicense those materials.
 
 ### Forks and credit
 
