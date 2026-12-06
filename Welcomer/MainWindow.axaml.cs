@@ -107,6 +107,7 @@ public partial class MainWindow : Window
         BuildAccentSwatches();
         BuildWallpaperGallery();
         BuildAppChoices();
+        WireChamferedControls();
         BuildLivingBackground();
         WireSelectionPop();
         _greetingTimer.Tick += (_, _) => CycleGreeting();
@@ -429,6 +430,7 @@ public partial class MainWindow : Window
             Application.Current.Resources["CardCornerRadius"] = new CornerRadius(16);
         WizardShell.CornerRadius = new CornerRadius(22);
         WizardShell.InvalidateVisual();
+        RefreshChamfers();
         WelcomerConfig.SaveTheme(_selectedTheme);
     }
 
@@ -442,6 +444,7 @@ public partial class MainWindow : Window
             Application.Current.Resources["CardCornerRadius"] = new CornerRadius(3);
         WizardShell.CornerRadius = new CornerRadius(3);
         WizardShell.InvalidateVisual();
+        RefreshChamfers();
         WelcomerConfig.SaveTheme(_selectedTheme);
     }
 

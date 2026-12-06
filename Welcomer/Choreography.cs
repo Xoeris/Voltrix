@@ -8,6 +8,8 @@ using Avalonia.Animation;
 using Avalonia.Controls.Shapes;
 using Avalonia.Threading;
 using Voltrix.Shared;
+using Avalonia.VisualTree;
+using VoltDsk;
 using XIME.Animation;
 
 namespace VoltWlc;
@@ -383,4 +385,30 @@ public partial class MainWindow
 
     private void AppsSelectAll_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => SetAllApps(true);
     private void AppsSelectNone_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => SetAllApps(false);
+}
+
+public partial class MainWindow
+{
+    private static bool WantsChamfer(Control c) =>
+        c is Button b && (b.Classes.Contains("choice-card") || b.Classes.Contains("primary-cta") || b.Classes.Contains("secondary-cta") || b.Classes.Contains("pill-chip"));
+
+    private static void ApplyChamfer(Control c)
+    {
+        if (GlassPanel.RoundedTheme || c.Bounds.Width < 12 || c.Bounds.Height < 12) { c.Clip = null; return; }
+        var cut = Math.Min(12, Math.Min(c.Bounds.Width, c.Bounds.Height) * 0.28);
+        c.Clip = ChamferGeometry.Create(new Rect(0, 0, c.Bounds.Width, c.Bounds.Height), cut);
+    }
+
+    /// <summary>Sharped theme: cards and buttons get the same cut corners as the shell.</summary>
+    private void WireChamferedControls()
+    {
+        AddHandler(SizeChangedEvent, (_, e) => { if (e.Source is Control c && WantsChamfer(c)) ApplyChamfer(c); },
+            Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    private void RefreshChamfers()
+    {
+        foreach (var c in this.GetVisualDescendants().OfType<Control>())
+            if (WantsChamfer(c)) ApplyChamfer(c);
+    }
 }

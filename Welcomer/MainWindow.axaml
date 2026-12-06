@@ -113,6 +113,7 @@
                      CornerRadius="22"
                      Background="#CC13141D"
                      BorderThickness="1.5"
+                     Chamfered="True"
                      GoldGradientBorder="True"
                      Padding="32,26">
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="20">
