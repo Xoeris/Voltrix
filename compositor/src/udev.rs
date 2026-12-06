@@ -1976,6 +1976,11 @@ impl AnvilState<UdevData> {
                 self.cursor_status = CursorImageStatus::default_named();
             }
         }
+        let configured_cursor_size = crate::drawing::cached_cursor_logical_size() as u32;
+        if self.backend_data.pointer_image.size() != configured_cursor_size {
+            self.backend_data.pointer_image.reload();
+            self.backend_data.pointer_images.clear();
+        }
         // Small client cursors (Avalonia loads the 24 px artwork) are redrawn from the theme at the
         // configured size, so they look identical to the compositor's own cursor.
         let mut effective_cursor = match &self.cursor_status {
@@ -1993,8 +1998,9 @@ impl AnvilState<UdevData> {
             1, /*scale*/
             self.clock.now().into(),
         );
-        let frame_width = frame.width;
-        let named_cursor_hotspot = crate::drawing::named_hotspot(frame.xhot, frame.yhot, frame.width);
+        let frame_size = (frame.width, frame.height);
+        let named_cursor_hotspot =
+            crate::drawing::named_hotspot(frame.xhot, frame.yhot, frame.width, frame.height);
 
         let primary_gpu = self.backend_data.primary_gpu;
         let render_node = surface.render_node.unwrap_or(primary_gpu);
@@ -2030,7 +2036,7 @@ impl AnvilState<UdevData> {
             self.pointer.current_location(),
             &pointer_image,
             named_cursor_hotspot,
-            frame_width,
+            frame_size,
             &mut self.backend_data.pointer_element,
             &self.dnd_icon,
             &mut effective_cursor,
@@ -2127,7 +2133,7 @@ impl AnvilState<UdevData> {
             let elapsed = start.elapsed();
             tracing::trace!(?elapsed, "rendered surface");
             if surface.repaint_timer.is_none()
-                && matches!(self.cursor_status, CursorImageStatus::Named(_))
+                && matches!(effective_cursor, CursorImageStatus::Named(_))
                 && self.space.output_geometry(&output).is_some_and(|geo| geo.to_f64().contains(self.pointer.current_location()))
             {
                 if let Some(delay_ms) = self.backend_data.pointer_image.active_frame_delay_ms(cursor_icon, 1) {
@@ -2170,7 +2176,7 @@ fn render_surface<'a>(
     pointer_location: Point<f64, Logical>,
     pointer_image: &MemoryRenderBuffer,
     named_cursor_hotspot: Point<i32, Logical>,
-    named_image_width: u32,
+    named_image_size: (u32, u32),
     pointer_element: &mut PointerElement,
     dnd_icon: &Option<DndIcon>,
     cursor_status: &mut CursorImageStatus,
@@ -2221,7 +2227,7 @@ fn render_surface<'a>(
         let cursor_pos = pointer_location - output_geometry.loc.to_f64();
 
         // set cursor
-        pointer_element.set_buffer(pointer_image.clone(), named_image_width);
+        pointer_element.set_buffer(pointer_image.clone(), named_image_size);
 
         // draw the cursor as relevant
         {

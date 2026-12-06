@@ -42,9 +42,8 @@ pub struct PointerElement {
     preview_slides_from_top: bool,
     preview_buffer: Option<MemoryRenderBuffer>,
     preview_buffer_size: (i32, i32),
-    /// (image width + 2 * CURSOR_PAD) / image width of the buffer last set, so the padded image is drawn
-    /// at the same on-screen scale as the unpadded one.
-    pad_ratio: f64,
+    /// Unpadded `(width, height)` of the theme cursor image last set via `set_buffer`.
+    image_size: (u32, u32),
 }
 
 impl Default for PointerElement {
@@ -57,7 +56,7 @@ impl Default for PointerElement {
             preview_slides_from_top: false,
             preview_buffer: None,
             preview_buffer_size: (0, 0),
-            pad_ratio: 1.0,
+            image_size: (24, 24),
         }
     }
 }
@@ -84,8 +83,8 @@ impl PointerElement {
         self.status = status;
     }
 
-    pub fn set_buffer(&mut self, buffer: MemoryRenderBuffer, image_width: u32) {
-        self.pad_ratio = (image_width + 2 * CURSOR_PAD) as f64 / image_width.max(1) as f64;
+    pub fn set_buffer(&mut self, buffer: MemoryRenderBuffer, image_size: (u32, u32)) {
+        self.image_size = (image_size.0.max(1), image_size.1.max(1));
         self.buffer = Some(buffer);
     }
 
@@ -186,6 +185,7 @@ render_elements! {
     pub PointerRenderElement<R> where R: ImportAll + ImportMem;
     Surface=WaylandSurfaceRenderElement<R>,
     Memory=MemoryRenderBufferRenderElement<R>,
+    RescaledMemory=smithay::backend::renderer::element::utils::RescaleRenderElement<MemoryRenderBufferRenderElement<R>>,
     Rescaled=smithay::backend::renderer::element::utils::RescaleRenderElement<WaylandSurfaceRenderElement<R>>,
 }
 
@@ -194,6 +194,7 @@ impl<R: Renderer> std::fmt::Debug for PointerRenderElement<R> {
         match self {
             Self::Surface(arg0) => f.debug_tuple("Surface").field(arg0).finish(),
             Self::Memory(arg0) => f.debug_tuple("Memory").field(arg0).finish(),
+            Self::RescaledMemory(arg0) => f.debug_tuple("RescaledMemory").field(arg0).finish(),
             Self::Rescaled(arg0) => f.debug_tuple("Rescaled").field(arg0).finish(),
             Self::_GenericCatcher(arg0) => f.debug_tuple("_GenericCatcher").field(arg0).finish(),
         }
@@ -220,25 +221,41 @@ where
             // Always render `Default` for a named shape.
             CursorImageStatus::Named(_) => {
                 if let Some(buffer) = self.buffer.as_ref() {
-                    // XCURSOR_SIZE / cursor-state.json size is in physical pixels (e.g. 48px at 1.5x = 32 logical px).
-                    // Convert to logical pixels so Named cursors match client cursor surfaces 1:1 at every display scale.
+                    // Scale the full padded buffer (`src` = full buffer, never cropped) so the inner theme
+                    // image measures exactly `phys_sz` physical pixels across at every output scale.
+                    let (img_w, img_h) = (self.image_size.0.max(1), self.image_size.1.max(1));
+                    let (nw, nh) = (img_w + 2 * CURSOR_PAD, img_h + 2 * CURSOR_PAD);
                     let phys_sz = cached_cursor_logical_size() as f64;
-                    let lw = (phys_sz * self.pad_ratio / scale.x).round().max(12.0) as i32;
-                    let lh = (phys_sz * self.pad_ratio / scale.y).round().max(12.0) as i32;
-                    vec![
-                        PointerRenderElement::<R>::from(
-                            MemoryRenderBufferRenderElement::from_buffer(
-                                renderer,
-                                location.to_f64(),
-                                buffer,
-                                None,
-                                None,
-                                Some(smithay::utils::Size::<i32, Logical>::from((lw, lh))),
-                                Kind::Cursor,
-                            )
-                            .expect("Lost system pointer buffer"),
-                        ),
-                    ]
+                    let k = phys_sz / img_w.max(img_h) as f64;
+                    let target_phys_w = (nw as f64 * k).round().max(12.0);
+                    let target_phys_h = (nh as f64 * k).round().max(12.0);
+
+                    let mem_element = MemoryRenderBufferRenderElement::from_buffer(
+                        renderer,
+                        location.to_f64(),
+                        buffer,
+                        None,
+                        None,
+                        None,
+                        Kind::Cursor,
+                    )
+                    .expect("Lost system pointer buffer");
+
+                    let natural_geo =
+                        smithay::backend::renderer::element::Element::geometry(&mem_element, scale);
+                    let factor_x = target_phys_w / natural_geo.size.w.max(1) as f64;
+                    let factor_y = target_phys_h / natural_geo.size.h.max(1) as f64;
+                    if (factor_x - 1.0).abs() < 1e-3 && (factor_y - 1.0).abs() < 1e-3 {
+                        vec![PointerRenderElement::Memory(mem_element)]
+                    } else {
+                        vec![PointerRenderElement::RescaledMemory(
+                            smithay::backend::renderer::element::utils::RescaleRenderElement::from_element(
+                                mem_element,
+                                location,
+                                Scale::from((factor_x, factor_y)),
+                            ),
+                        )]
+                    }
                 } else {
                     vec![]
                 }
@@ -467,8 +484,9 @@ fn client_cursor_factor(
 }
 
 /// Hotspot of a theme image that is drawn at the configured size, in physical pixels.
-pub(crate) fn named_hotspot(xhot: u32, yhot: u32, image_width: u32) -> Point<i32, Logical> {
-    let k = cached_cursor_logical_size() as f64 / image_width.max(1) as f64;
+pub(crate) fn named_hotspot(xhot: u32, yhot: u32, image_width: u32, image_height: u32) -> Point<i32, Logical> {
+    let base = image_width.max(image_height).max(1) as f64;
+    let k = cached_cursor_logical_size() as f64 / base;
     let pad = CURSOR_PAD;
     Point::from((((xhot + pad) as f64 * k).round() as i32, ((yhot + pad) as f64 * k).round() as i32))
 }
@@ -498,61 +516,85 @@ pub(crate) fn padded_cursor_buffer(pixels: &[u8], w: u32, h: u32) -> MemoryRende
     )
 }
 
-fn cached_cursor_logical_size() -> i32 {
+pub(crate) fn cached_cursor_logical_size() -> i32 {
     use std::sync::Mutex;
-    static CACHE: Mutex<Option<(Instant, i32)>> = Mutex::new(None);
+    static CACHE: Mutex<Option<(Instant, u64, i32)>> = Mutex::new(None);
     let now = Instant::now();
+    let generation = crate::cursor::cursor_generation();
     if let Ok(mut guard) = CACHE.lock() {
-        if let Some((last, sz)) = *guard {
-            if now.duration_since(last) < std::time::Duration::from_millis(500) {
+        if let Some((last, cached_gen, sz)) = *guard {
+            if cached_gen == generation && now.duration_since(last) < std::time::Duration::from_millis(500) {
                 return sz;
             }
         }
         let sz = crate::cursor::configured_cursor_env().1.unwrap_or(24).clamp(12, 96) as i32;
-        *guard = Some((now, sz));
+        *guard = Some((now, generation, sz));
         return sz;
     }
     24
 }
 
-/// Theme icon a small square client cursor surface is a copy of, cached until the client attaches a new buffer.
+/// Theme icon a client cursor surface is a copy of, cached until the client commits or the theme reloads.
 pub fn match_client_cursor(
     surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface,
     theme: &mut crate::cursor::Cursor,
 ) -> Option<smithay::input::pointer::CursorIcon> {
     use smithay::reexports::wayland_server::Resource;
     use std::sync::Mutex;
-    static CACHE: Mutex<Option<(smithay::reexports::wayland_server::backend::ObjectId, smithay::backend::renderer::utils::CommitCounter, Option<smithay::input::pointer::CursorIcon>)>> = Mutex::new(None);
+    static CACHE: Mutex<Option<(
+        smithay::reexports::wayland_server::backend::ObjectId,
+        smithay::backend::renderer::utils::CommitCounter,
+        u64,
+        Option<smithay::input::pointer::CursorIcon>,
+    )>> = Mutex::new(None);
 
-    let (buffer, size, commit) = smithay::wayland::compositor::with_states(surface, |states| {
+    let (buffer, commit) = smithay::wayland::compositor::with_states(surface, |states| {
         let data = states.data_map.get::<smithay::backend::renderer::utils::RendererSurfaceStateUserData>()?;
         let data = data.lock().ok()?;
-        Some((data.buffer()?.clone(), data.buffer_size()?, data.current_commit()))
+        Some((data.buffer()?.clone(), data.current_commit()))
     })?;
-    if size.w != size.h || !(8..=64).contains(&size.w) {
-        return None;
-    }
+    let generation = crate::cursor::cursor_generation();
     // Clients animate and swap cursors by re-committing (often into the same buffer), so key on the commit.
-    let key = (surface.id(), commit);
-    if let Some((s, b, icon)) = CACHE.lock().unwrap().as_ref() {
-        if *s == key.0 && *b == key.1 {
+    let key = (surface.id(), commit, generation);
+    if let Some((s, b, g, icon)) = CACHE.lock().unwrap().as_ref() {
+        if *s == key.0 && *b == key.1 && *g == key.2 {
             return *icon;
         }
     }
     let icon = smithay::wayland::shm::with_buffer_contents(&buffer, |ptr, len, data| {
-        let (w, h, stride) = (data.width as usize, data.height as usize, data.stride as usize);
-        if w == 0 || len < stride * h || stride < w * 4 {
+        if data.offset < 0 || data.width <= 0 || data.height <= 0 || data.stride < data.width * 4 {
             return None;
         }
-        // Rows may be padded; compare tightly packed pixels.
+        if !matches!(
+            data.format,
+            smithay::reexports::wayland_server::protocol::wl_shm::Format::Argb8888
+                | smithay::reexports::wayland_server::protocol::wl_shm::Format::Xrgb8888
+        ) {
+            return None;
+        }
+        let (offset, w, h, stride) = (
+            data.offset as usize,
+            data.width as usize,
+            data.height as usize,
+            data.stride as usize,
+        );
+        if !(8..=256).contains(&w) || !(8..=256).contains(&h) {
+            return None;
+        }
+        let end = offset.checked_add(stride.checked_mul(h)?)?;
+        if end > len {
+            return None;
+        }
+        // `ptr` points to the start of the `wl_shm_pool`; individual cursor images sit at `data.offset`.
         let mut argb = Vec::with_capacity(w * h * 4);
         for row in 0..h {
-            argb.extend_from_slice(unsafe { std::slice::from_raw_parts(ptr.add(row * stride), w * 4) });
+            let row_start = offset + row * stride;
+            argb.extend_from_slice(unsafe { std::slice::from_raw_parts(ptr.add(row_start), w * 4) });
         }
         theme.match_icon(w as u32, h as u32, &argb)
     })
     .ok()
     .flatten();
-    *CACHE.lock().unwrap() = Some((key.0, key.1, icon));
+    *CACHE.lock().unwrap() = Some((key.0, key.1, key.2, icon));
     icon
 }

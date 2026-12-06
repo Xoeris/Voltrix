@@ -1,4 +1,11 @@
-use std::{collections::HashMap, fs, io::Read, path::PathBuf, time::Duration};
+use std::{
+    collections::HashMap,
+    fs,
+    io::Read,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
+};
 
 use smithay::input::pointer::CursorIcon;
 use tracing::warn;
@@ -8,6 +15,11 @@ use xcursor::{
 };
 
 static FALLBACK_CURSOR_DATA: &[u8] = include_bytes!("../resources/cursor.rgba");
+static CURSOR_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+pub fn cursor_generation() -> u64 {
+    CURSOR_GENERATION.load(Ordering::Relaxed)
+}
 
 pub struct Cursor {
     theme: CursorTheme,
@@ -77,11 +89,16 @@ impl Cursor {
                 }]
             });
 
+        CURSOR_GENERATION.fetch_add(1, Ordering::Relaxed);
         Cursor {
             theme,
             icons: HashMap::from([(CursorIcon::Default, icons)]),
             size,
         }
+    }
+
+    pub fn size(&self) -> u32 {
+        self.size
     }
 
     pub fn reload(&mut self) {

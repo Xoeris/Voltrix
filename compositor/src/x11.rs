@@ -354,13 +354,26 @@ pub fn run_x11() {
             let scale = Scale::from(output.current_scale().fractional_scale());
             let cursor_pos = state.pointer.current_location();
 
-            pointer_element.set_status(state.cursor_status.clone());
-            let cursor_icon = match &state.cursor_status {
+            let configured_cursor_size = crate::drawing::cached_cursor_logical_size() as u32;
+            if pointer_image.size() != configured_cursor_size {
+                pointer_image.reload();
+                pointer_images.clear();
+            }
+            let effective_cursor = match &state.cursor_status {
+                CursorImageStatus::Surface(surface) => {
+                    crate::drawing::match_client_cursor(surface, &mut pointer_image)
+                        .map(CursorImageStatus::Named)
+                        .unwrap_or_else(|| state.cursor_status.clone())
+                }
+                other => other.clone(),
+            };
+            pointer_element.set_status(effective_cursor.clone());
+            let cursor_icon = match &effective_cursor {
                 CursorImageStatus::Named(icon) => *icon,
                 _ => smithay::input::pointer::CursorIcon::Default,
             };
             let cursor_frame = pointer_image.get_image_for(cursor_icon, 1, now.into());
-            let cursor_hotspot = if let CursorImageStatus::Surface(ref surface) = state.cursor_status {
+            let cursor_hotspot = if let CursorImageStatus::Surface(ref surface) = effective_cursor {
                 compositor::with_states(surface, |states| {
                     states
                         .data_map
@@ -371,9 +384,14 @@ pub fn run_x11() {
                         .hotspot
                 })
             } else {
-                crate::drawing::named_hotspot(cursor_frame.xhot, cursor_frame.yhot, cursor_frame.width)
+                crate::drawing::named_hotspot(
+                    cursor_frame.xhot,
+                    cursor_frame.yhot,
+                    cursor_frame.width,
+                    cursor_frame.height,
+                )
             };
-            let cursor_width = cursor_frame.width;
+            let cursor_size = (cursor_frame.width, cursor_frame.height);
             let cursor_buffer = pointer_images
                 .iter()
                 .find_map(|(image, buffer)| (image == &cursor_frame).then(|| buffer.clone()))
@@ -382,7 +400,7 @@ pub fn run_x11() {
                     pointer_images.push((cursor_frame, buffer.clone()));
                     buffer
                 });
-            pointer_element.set_buffer(cursor_buffer, cursor_width);
+            pointer_element.set_buffer(cursor_buffer, cursor_size);
             elements.extend(
                 pointer_element.render_elements(
                     &mut backend_data.renderer,
