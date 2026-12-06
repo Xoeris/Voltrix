@@ -136,7 +136,7 @@
     <local:GlassPanel Name="SystemQuickPanel" Chamfered="True" Grid.Column="0" Grid.ColumnSpan="2" Width="345" Height="500"
                       HorizontalAlignment="Left" VerticalAlignment="Top" Margin="52,15,0,0" ZIndex="999999"
                       IsVisible="False" Background="#3319181F" BorderBrush="#334C4854" BorderThickness="3"
-                      GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True"
+                      GoldGradientBorder="True"
                       CornerRadius="0" Padding="28" PointerEntered="QuickPanel_PointerEntered" PointerExited="QuickPanel_PointerExited"
                       RenderTransformOrigin="0%,50%">
       <local:GlassPanel.RenderTransform>
@@ -161,7 +161,7 @@
 
     <local:GlassPanel Name="WiFiLoginPanel" Grid.ColumnSpan="2" Width="{Binding #SystemQuickPanel.Width}" Height="{Binding #SystemQuickPanel.Height}" MaxHeight="{Binding #SystemQuickPanel.MaxHeight}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="437,16,0,0" ZIndex="1000001" IsVisible="False"
                       Background="#3319181F" BorderBrush="#334C4854" BorderThickness="3" Padding="{Binding #SystemQuickPanel.Padding}" Chamfered="True" CornerRadius="0"
-                      GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True" RenderTransformOrigin="0%,50%"
+                      GoldGradientBorder="True" RenderTransformOrigin="0%,50%"
                       PointerEntered="QuickPanel_PointerEntered" PointerExited="QuickPanel_PointerExited">
       <local:GlassPanel.RenderTransform><TranslateTransform X="-365"><TranslateTransform.Transitions>
         <Transitions><DoubleTransition Property="X" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions>
@@ -341,7 +341,7 @@
         </Grid>
       </local:GlassPanel>
 
-      <local:GlassPanel Name="HardwarePopup" Chamfered="True" GoldGradientBorder="True" Width="78" Height="390" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,0"
+      <local:GlassPanel Name="HardwarePopup" Chamfered="True" GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True" Width="78" Height="390" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,0"
                         IsVisible="False" Background="#3319181F" BorderBrush="#554C4854" BorderThickness="2"
                         CornerRadius="0" Padding="12,30,12,30" RenderTransformOrigin="100%,50%"
                         PointerEntered="HardwarePopup_PointerEntered" PointerExited="HardwarePopup_PointerExited"

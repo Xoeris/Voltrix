@@ -186,7 +186,7 @@
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="2,0,0,0" BorderBrush="#8A909E">
+          <Border Name="Bd" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="2,0,0,0" BorderBrush="#8A909E" CornerRadius="{DynamicResource SidebarItemCornerRadius}" ClipToBounds="True">
             <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
           </Border>
         </ControlTemplate>

@@ -425,6 +425,7 @@ public partial class MainWindow
                 BorderThickness = new Thickness(2),
                 ZIndex = 1000020,
                 IsVisible = false,
+                Focusable = true,
             };
             _modeConfigLeaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };
             _modeConfigLeaveTimer.Tick += (_, _) =>
@@ -460,18 +461,6 @@ public partial class MainWindow
 
         // Header
         var header = new Avalonia.Controls.DockPanel();
-        var closeBtn = new Button
-        {
-            Content = "✕",
-            Width = 28,
-            Height = 28,
-            Padding = new Thickness(0),
-            HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
-            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
-        };
-        Avalonia.Controls.DockPanel.SetDock(closeBtn, Dock.Right);
-        closeBtn.Click += (_, _) => HideModeConfigPanel();
-        header.Children.Add(closeBtn);
         var titleText = new TextBlock
         {
             Text = $"Configure {currentMode.Label}",
@@ -575,11 +564,29 @@ public partial class MainWindow
         };
         rootStack.Children.Add(addBtn);
 
+        if (!ModeSystemManager.IsBuiltIn(currentMode.Id))
+        {
+            var deleteBtn = new Button
+            {
+                Content = "Delete Mode",
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                Foreground = new SolidColorBrush(Color.Parse("#F87171")),
+            };
+            deleteBtn.Click += (_, _) =>
+            {
+                HideModeConfigPanel();
+                ModeSystemManager.DeleteMode(currentMode.Id);
+            };
+            rootStack.Children.Add(deleteBtn);
+        }
+
         _modeConfigPanel.Wallpaper = _backdropBitmap ?? _wallpaperBitmap;
         _modeConfigPanel.Child = rootStack;
         XIME.Animation.MorphAnimator.MorphOpen(anchor, _modeConfigPanel, DesktopRoot);
         Dispatcher.UIThread.Post(() =>
         {
+            _modeConfigPanel?.Focus();
             _overlayRegionSignature = "";
             PublishOverlayRegions();
             if (GlassPanel.RealtimeMode) PublishBlurRegions();

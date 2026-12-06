@@ -369,6 +369,23 @@ public static class ModeSystemManager
         return created;
     }
 
+    public static bool IsBuiltIn(string id) => Modes.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Removes a custom mode from the list. Its settings folder is kept on disk; built-in modes cannot be deleted.</summary>
+    public static bool DeleteMode(string id)
+    {
+        if (IsBuiltIn(id)) return false;
+        lock (Sync)
+        {
+            if (_resolvedModes is null) LoadCustomModesLocked();
+            if (_resolvedModes!.RemoveAll(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) == 0) return false;
+            SaveCustomModesLocked();
+        }
+        if (CurrentModeId.Equals(id, StringComparison.OrdinalIgnoreCase)) SwitchMode(Modes[0].Id);
+        ModesListChanged?.Invoke();
+        return true;
+    }
+
     public static DesktopModeDefinition GetDefinition(string? modeId)
     {
         var list = AllModes;

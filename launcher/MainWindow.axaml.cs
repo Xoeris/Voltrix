@@ -749,6 +749,9 @@ public partial class MainWindow : Window
         SystemQuickPanel.VerticalAlignment = kind is "hardware" or "audio" or "settings" or "power"
             ? Avalonia.Layout.VerticalAlignment.Bottom
             : Avalonia.Layout.VerticalAlignment.Top;
+        // Bottom-anchored flyouts keep the flipped gold edge; the upper ones start bright at the top.
+        SystemQuickPanel.GoldGradientBorderVerticalMirror = SystemQuickPanel.VerticalAlignment == Avalonia.Layout.VerticalAlignment.Bottom;
+        SystemQuickPanel.InvalidateVisual();
         SystemQuickPanel.Margin = kind == "hardware"
             ? new Thickness(76 + hardwarePanelWidth + 16, 0, 0, 16)
             : kind is "audio" or "settings" or "power"
