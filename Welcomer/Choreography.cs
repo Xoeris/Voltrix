@@ -298,6 +298,8 @@ public partial class MainWindow
             Canvas.SetTop(p.Shape, p.Y * h - _parY * (0.3 + p.Size * 0.1));
         }
 
+        SyncChamferStrokes();
+
         // Hello hero: rings counter-rotate, the glow and logo breathe.
         if (HelloStage.IsVisible)
         {
@@ -392,11 +394,55 @@ public partial class MainWindow
     private static bool WantsChamfer(Control c) =>
         c is Button b && (b.Classes.Contains("choice-card") || b.Classes.Contains("primary-cta") || b.Classes.Contains("secondary-cta") || b.Classes.Contains("pill-chip"));
 
-    private static void ApplyChamfer(Control c)
+    private readonly Dictionary<Control, Avalonia.Controls.Shapes.Path> _chamferStrokes = new();
+
+    private void ApplyChamfer(Control c)
     {
-        if (GlassPanel.RoundedTheme || c.Bounds.Width < 12 || c.Bounds.Height < 12) { c.Clip = null; return; }
+        if (GlassPanel.RoundedTheme || c.Bounds.Width < 12 || c.Bounds.Height < 12)
+        {
+            c.Clip = null;
+            if (c is Button rb) rb.ClearValue(Button.CornerRadiusProperty);
+            if (_chamferStrokes.Remove(c, out var old)) (old.Parent as Avalonia.Controls.Panel)?.Children.Remove(old);
+            return;
+        }
         var cut = Math.Min(12, Math.Min(c.Bounds.Width, c.Bounds.Height) * 0.28);
         c.Clip = ChamferGeometry.Create(new Rect(0, 0, c.Bounds.Width, c.Bounds.Height), cut);
+        if (c is Button sb) sb.CornerRadius = new CornerRadius(0);
+
+        var borderT = c is Button bb ? bb.BorderThickness.Top : 0;
+        if (borderT <= 0 || c.Classes.Contains("primary-cta"))
+        {
+            if (_chamferStrokes.Remove(c, out var stale)) (stale.Parent as Avalonia.Controls.Panel)?.Children.Remove(stale);
+            return;
+        }
+        // The clip removes the border along the cut corners, so a stroke follows the full chamfer outline on top.
+        var layer = Avalonia.Controls.Primitives.AdornerLayer.GetAdornerLayer(c);
+        if (layer is null) return;
+        if (!_chamferStrokes.TryGetValue(c, out var path))
+        {
+            path = new Avalonia.Controls.Shapes.Path { IsHitTestVisible = false, StrokeJoin = PenLineJoin.Miter };
+            _chamferStrokes[c] = path;
+            layer.Children.Add(path);
+            Avalonia.Controls.Primitives.AdornerLayer.SetAdornedElement(path, c);
+        }
+        var t = borderT;
+        var inner = new Rect(t / 2, t / 2, Math.Max(0, c.Bounds.Width - t), Math.Max(0, c.Bounds.Height - t));
+        path.Data = ChamferGeometry.Create(inner, Math.Max(0, cut - t / 2));
+        path.StrokeThickness = t;
+        path.Width = c.Bounds.Width;
+        path.Height = c.Bounds.Height;
+    }
+
+    private void SyncChamferStrokes()
+    {
+        if (GlassPanel.RoundedTheme) return;
+        foreach (var (c, path) in _chamferStrokes)
+        {
+            path.IsVisible = c.IsVisible && c.IsEffectivelyVisible;
+            var presenter = c.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().FirstOrDefault();
+            path.Stroke = presenter?.BorderBrush ?? (c as Button)?.BorderBrush;
+            path.Opacity = c.Opacity;
+        }
     }
 
     /// <summary>Sharped theme: cards and buttons get the same cut corners as the shell.</summary>
@@ -408,7 +454,7 @@ public partial class MainWindow
 
     private void RefreshChamfers()
     {
-        foreach (var c in this.GetVisualDescendants().OfType<Control>())
+        foreach (var c in this.GetVisualDescendants().OfType<Control>().Where(WantsChamfer).ToList())
             if (WantsChamfer(c)) ApplyChamfer(c);
     }
 }
