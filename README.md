@@ -3,6 +3,40 @@
 <img width="3840" height="2160" alt="Xoeris Voltrix Artwork (Compressed)" src="https://github.com/user-attachments/assets/32d0d369-6d35-4a33-8f32-06e02c8c8ed6" />
 
 
+<p align="center">
+  <a href="https://github.com/Xoeris/Voltrix"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Xoeris%2FVoltrix-181717?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://github.com/Xoeris/Voltrix/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Xoeris/Voltrix?style=for-the-badge&logo=github&color=FFDE00"></a>
+  <a href="LICENSE"><img alt="License: BSD 3-Clause" src="https://img.shields.io/badge/License-BSD%203--Clause-blue?style=for-the-badge"></a>
+  <a href="https://youtu.be/2_8ysb_g2s8"><img alt="Showcase on YouTube" src="https://img.shields.io/badge/Showcase-YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black">
+  <img alt="Arch Linux" src="https://img.shields.io/badge/Arch_Linux-1793D1?style=for-the-badge&logo=archlinux&logoColor=white">
+  <img alt="Wayland" src="https://img.shields.io/badge/Wayland-FFBC00?style=for-the-badge&logo=wayland&logoColor=black">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white">
+  <img alt=".NET 8" src="https://img.shields.io/badge/.NET_8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white">
+  <img alt="C#" src="https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white">
+  <img alt="Avalonia" src="https://img.shields.io/badge/Avalonia-8B44AC?style=for-the-badge&logo=avaloniaui&logoColor=white">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white">
+  <img alt="C++" src="https://img.shields.io/badge/C%2B%2B-00599C?style=for-the-badge&logo=cplusplus&logoColor=white">
+  <img alt="Smithay" src="https://img.shields.io/badge/Smithay-DEA584?style=for-the-badge&logo=rust&logoColor=black">
+  <img alt="OpenGL ES" src="https://img.shields.io/badge/OpenGL_ES-5586A4?style=for-the-badge&logo=opengl&logoColor=white">
+  <img alt="PipeWire" src="https://img.shields.io/badge/PipeWire-1F2430?style=for-the-badge&logo=pipewire&logoColor=white">
+  <img alt="systemd" src="https://img.shields.io/badge/systemd-FFFFFF?style=for-the-badge&logo=systemd&logoColor=black">
+  <img alt="Chromium" src="https://img.shields.io/badge/Chromium_(CEF)-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white">
+  <img alt="Bash" src="https://img.shields.io/badge/Bash-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white">
+  <img alt="XWayland" src="https://img.shields.io/badge/XWayland-FFBC00?style=for-the-badge&logo=xorg&logoColor=black">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Xoeris/Voltrix/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Xoeris/Voltrix?style=for-the-badge&logo=github"></a>
+  <a href="https://github.com/Xoeris/Voltrix/pulls"><img alt="Pull requests" src="https://img.shields.io/github/issues-pr/Xoeris/Voltrix?style=for-the-badge&logo=github"></a>
+  <a href="https://github.com/Xoeris/Voltrix/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/Xoeris/Voltrix?style=for-the-badge&logo=git&logoColor=white"></a>
+  <a href="https://github.com/Xoeris/Voltrix/fork"><img alt="Forks" src="https://img.shields.io/github/forks/Xoeris/Voltrix?style=for-the-badge&logo=github"></a>
+  <a href="https://github.com/Xoeris/Voltrix/watchers"><img alt="Watchers" src="https://img.shields.io/github/watchers/Xoeris/Voltrix?style=for-the-badge&logo=github"></a>
+</p>
+
 A Wayland desktop for Linux: its own compositor written in Rust on Smithay, a desktop shell and a set of apps
 written in C# with Avalonia. It replaces the display manager too, with its own session selector and lock screen.
 
