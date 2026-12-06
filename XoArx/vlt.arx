@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""vlt.arx: XoArx archive command line (list, info, test, extract, create, add, open). Installed by Install.sh."""
+import os, shutil, subprocess, sys
+
+HELP = """vlt.arx: XoArx archive manager
+
+  vlt.arx open [ARCHIVE...]          open the XoArx window
+  vlt.arx list ARCHIVE               list entries (size, name)
+  vlt.arx info ARCHIVE               type, size, entry count, packed/unpacked totals
+  vlt.arx test ARCHIVE               verify integrity
+  vlt.arx extract ARCHIVE [DIR]      extract (default: ./<archive name>)
+  vlt.arx create ARCHIVE PATH...     create from files (.zip .tar .tar.gz .tar.xz .tar.zst .7z)
+  vlt.arx add ARCHIVE PATH...        add files to an existing .zip or .7z
+  vlt.arx formats                    formats this machine can read and write
+"""
+
+def run(cmd, **kw):
+    try: return subprocess.run(cmd, **kw).returncode
+    except FileNotFoundError: print(f"vlt.arx: {cmd[0]} is not installed", file=sys.stderr); return 127
+
+def need(p):
+    if not os.path.exists(p): print(f"vlt.arx: no such file: {p}", file=sys.stderr); sys.exit(1)
+
+def cmd_open(a):
+    exe = "/usr/lib/voltrix/arx/VoltArx"
+    os.execv(exe, [exe, *a]) if os.path.exists(exe) else sys.exit("vlt.arx: XoArx is not installed")
+
+def cmd_list(a):
+    if not a: sys.exit(HELP)
+    need(a[0]); sys.exit(run(["bsdtar", "-tvf", a[0]]) if shutil.which("bsdtar") else run(["7z", "l", a[0]]))
+
+def cmd_info(a):
+    if not a: sys.exit(HELP)
+    need(a[0])
+    print(f"file     {os.path.abspath(a[0])}\npacked   {os.path.getsize(a[0])} bytes")
+    r = subprocess.run(["bsdtar", "-tvf", a[0]], capture_output=True, text=True)
+    if r.returncode == 0:
+        rows = [l.split(None, 5) for l in r.stdout.splitlines() if l.strip()]
+        total = sum(int(x[4]) for x in rows if len(x) > 5 and x[4].isdigit())
+        print(f"entries  {len(rows)}\nunpacked {total} bytes")
+    else:
+        sys.exit(run(["7z", "l", "-slt", a[0]]))
+
+def cmd_test(a):
+    if not a: sys.exit(HELP)
+    need(a[0]); rc = run(["7z", "t", a[0]], stdout=subprocess.DEVNULL) if shutil.which("7z") else run(["bsdtar", "-tf", a[0]], stdout=subprocess.DEVNULL)
+    print("OK" if rc == 0 else "FAILED"); sys.exit(rc)
+
+def cmd_extract(a):
+    if not a: sys.exit(HELP)
+    need(a[0]); name = os.path.basename(a[0]).split(".")[0]
+    dest = a[1] if len(a) > 1 else name
+    os.makedirs(dest, exist_ok=True)
+    rc = run(["bsdtar", "-xf", a[0], "-C", dest]) if shutil.which("bsdtar") else 127
+    if rc != 0: rc = run(["7z", "x", "-y", f"-o{dest}", a[0]], stdout=subprocess.DEVNULL)
+    print(f"extracted to {dest}" if rc == 0 else "extract failed"); sys.exit(rc)
+
+def cmd_create(a):
+    if len(a) < 2: sys.exit(HELP)
+    out, srcs = a[0], a[1:]
+    for s in srcs: need(s)
+    low = out.lower()
+    if low.endswith(".zip") or low.endswith(".7z"): rc = run(["7z", "a", out, *srcs], stdout=subprocess.DEVNULL)
+    else:
+        flag = {".tar.gz": "z", ".tgz": "z", ".tar.xz": "J", ".tar.zst": "--zstd", ".tar": ""}
+        f = next((v for k, v in flag.items() if low.endswith(k)), None)
+        if f is None: sys.exit("vlt.arx: unknown format, use .zip .7z .tar .tar.gz .tar.xz .tar.zst")
+        rc = run(["tar", "-c" + (f if len(f) == 1 else "") + "f", out, *([f] if len(f) > 1 else []), *srcs])
+    print(f"created {out}" if rc == 0 else "create failed"); sys.exit(rc)
+
+def cmd_add(a):
+    if len(a) < 2: sys.exit(HELP)
+    need(a[0]); sys.exit(run(["7z", "a", a[0], *a[1:]], stdout=subprocess.DEVNULL))
+
+def cmd_formats(a):
+    for t in ("bsdtar", "7z", "zip", "unzip", "zstd", "xz"): print(f"{t:8} {'yes' if shutil.which(t) else 'no'}")
+
+CMDS = {"open": cmd_open, "list": cmd_list, "ls": cmd_list, "info": cmd_info, "test": cmd_test, "extract": cmd_extract,
+        "create": cmd_create, "add": cmd_add, "formats": cmd_formats}
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"): print(HELP); sys.exit(0)
+if sys.argv[1] not in CMDS:
+    if os.path.exists(sys.argv[1]): cmd_open(sys.argv[1:])
+    sys.exit(f"vlt.arx: unknown command '{sys.argv[1]}'\n{HELP}")
+CMDS[sys.argv[1]](sys.argv[2:])

@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""vlt.hde: HIDE code and text editor command line. Installed by Install.sh."""
+import os, subprocess, sys, difflib, collections
+
+HELP = """vlt.hde: HIDE editor
+
+  vlt.hde open [FILE...]           open files in HIDE
+  vlt.hde lite [FILE...]           open HIDE Lite (fast viewer/editor)
+  vlt.hde new FILE                 create an empty file and open it
+  vlt.hde diff A B                 unified diff of two files
+  vlt.hde stats PATH               lines, words, characters, language by extension
+  vlt.hde grep PATTERN [PATH]      search text in files (regex, ignores .git/bin/obj)
+  vlt.hde count PATH               lines of code per file type under PATH
+"""
+SKIP = {".git", "bin", "obj", "node_modules", "target", "__pycache__"}
+def die(m, c=1): print(f"vlt.hde: {m}", file=sys.stderr); sys.exit(c)
+def launch(extra, files):
+    exe = "/usr/lib/voltrix/hide/HIDE"
+    if not os.path.exists(exe): die("HIDE is not installed")
+    os.execv(exe, [exe, *extra, *files])
+def cmd_open(a): launch([], a)
+def cmd_lite(a): launch(["--lite"], a)
+def cmd_new(a):
+    if not a: die("usage: new FILE")
+    if os.path.exists(a[0]): die(f"already exists: {a[0]}")
+    open(a[0], "w").close(); launch([], a)
+def _read(p):
+    if not os.path.isfile(p): die(f"no such file: {p}")
+    return open(p, errors="replace").read().splitlines(keepends=True)
+def cmd_diff(a):
+    if len(a) != 2: die("usage: diff A B")
+    out = list(difflib.unified_diff(_read(a[0]), _read(a[1]), a[0], a[1]))
+    sys.stdout.writelines(out); sys.exit(1 if out else 0)
+def _files(p):
+    if os.path.isfile(p): yield p; return
+    for r, ds, fs in os.walk(p):
+        ds[:] = [d for d in ds if d not in SKIP]
+        for f in fs: yield os.path.join(r, f)
+def cmd_stats(a):
+    if not a: die("usage: stats PATH")
+    l = w = c = n = 0
+    for f in _files(a[0]):
+        try: t = open(f, errors="strict").read()
+        except Exception: continue
+        n += 1; l += t.count("\n"); w += len(t.split()); c += len(t)
+    print(f"files {n}\nlines {l}\nwords {w}\nchars {c}")
+def cmd_grep(a):
+    if not a: die("usage: grep PATTERN [PATH]")
+    import re; rx = re.compile(a[0])
+    for f in _files(a[1] if len(a) > 1 else "."):
+        try:
+            for i, line in enumerate(open(f, errors="strict"), 1):
+                if rx.search(line): print(f"{f}:{i}:{line.rstrip()}")
+        except Exception: pass
+def cmd_count(a):
+    if not a: die("usage: count PATH")
+    by = collections.Counter()
+    for f in _files(a[0]):
+        try: by[os.path.splitext(f)[1] or "(none)"] += sum(1 for _ in open(f, errors="strict"))
+        except Exception: pass
+    for e, n in by.most_common(): print(f"{n:>8}  {e}")
+CMDS = {"open": cmd_open, "lite": cmd_lite, "new": cmd_new, "diff": cmd_diff, "stats": cmd_stats, "grep": cmd_grep, "count": cmd_count}
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"): print(HELP); sys.exit(0)
+if sys.argv[1] not in CMDS:
+    if os.path.exists(sys.argv[1].split(":")[0]): cmd_open(sys.argv[1:])
+    die(f"unknown command '{sys.argv[1]}'\n{HELP}", 2)
+CMDS[sys.argv[1]](sys.argv[2:])

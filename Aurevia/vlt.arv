@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""vlt.arv: Aurevia browser command line. Installed by Install.sh."""
+import json, os, subprocess, sys, urllib.parse
+
+HELP = """vlt.arv: Aurevia web browser
+
+  vlt.arv open [URL...]            open URLs (new tabs in the running window)
+  vlt.arv new-window [URL...]      open a new window
+  vlt.arv private [URL...]         open a private (incognito) window
+  vlt.arv search TEXT...           search with your search engine
+  vlt.arv history [N]              last N history entries (default 20)
+  vlt.arv bookmarks                list bookmarks
+  vlt.arv downloads                list downloads
+  vlt.arv status                   running? engine, ad block, tab restore
+  vlt.arv version                  Aurevia build info
+"""
+DATA = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "Aurevia", "data.json")
+EXE = "/usr/lib/voltrix/aurevia/Aurevia"
+ENGINES = {"google": "https://www.google.com/search?q=", "bing": "https://www.bing.com/search?q=", "duckduckgo": "https://duckduckgo.com/?q=",
+           "brave": "https://search.brave.com/search?q=", "yahoo": "https://search.yahoo.com/search?p=", "ecosia": "https://www.ecosia.org/search?q="}
+def die(m, c=1): print(f"vlt.arv: {m}", file=sys.stderr); sys.exit(c)
+def data():
+    try: return json.load(open(DATA))
+    except Exception: return {}
+def launch(flags, urls):
+    if not os.path.exists(EXE): die("Aurevia is not installed")
+    subprocess.Popen([EXE, *flags, *urls], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+def norm(u): return u if "://" in u or u.startswith(("about:", "file:")) else "https://" + u
+def cmd_open(a): launch([], [norm(u) for u in a])
+def cmd_new(a): launch(["--new-window"], [norm(u) for u in a])
+def cmd_private(a): launch(["--incognito"], [norm(u) for u in a])
+def cmd_search(a):
+    if not a: die("usage: search TEXT...")
+    base = ENGINES.get(str(data().get("SearchEngine", "Google")).lower(), ENGINES["google"])
+    launch([], [base + urllib.parse.quote_plus(" ".join(a))])
+def cmd_history(a):
+    n = int(a[0]) if a else 20
+    for h in sorted(data().get("History", []), key=lambda h: h.get("When", ""), reverse=True)[:n]: print(f"{h.get('When', '')[:16]}  {h.get('Title', '')[:50]:<50}  {h.get('Url', '')}")
+def cmd_bookmarks(a):
+    b = data().get("Bookmarks", [])
+    if not b: print("no bookmarks")
+    for x in b: print(f"{x.get('Title', '')[:50]:<50}  {x.get('Url', '')}")
+def cmd_downloads(a):
+    d = data().get("Downloads", [])
+    if not d: print("no downloads")
+    for x in d[::-1]: print(f"{x.get('When', '')[:16]}  {x.get('Size', 0):>10}  {x.get('Path', '')}")
+def cmd_status(a):
+    d = data(); run = subprocess.run(["pgrep", "-x", "Aurevia"], capture_output=True).returncode == 0
+    print(f"running        {'yes' if run else 'no'}\nsearch engine  {d.get('SearchEngine', '?')}\nad block       {d.get('AdBlock', '?')}\nrestore tabs   {d.get('RestoreTabs', '?')}\nbookmarks      {len(d.get('Bookmarks', []))}\nhistory        {len(d.get('History', []))}")
+def cmd_version(a):
+    p = "/usr/lib/voltrix/aurevia/VERSION.md"
+    print(open(p).read().strip().splitlines()[0] if os.path.exists(p) else "Aurevia (version file not installed)")
+CMDS = {"open": cmd_open, "new-window": cmd_new, "private": cmd_private, "incognito": cmd_private, "search": cmd_search, "history": cmd_history,
+        "bookmarks": cmd_bookmarks, "downloads": cmd_downloads, "status": cmd_status, "version": cmd_version}
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"): print(HELP); sys.exit(0)
+if sys.argv[1] not in CMDS:
+    if "." in sys.argv[1] or "://" in sys.argv[1]: cmd_open(sys.argv[1:]); sys.exit(0)
+    die(f"unknown command '{sys.argv[1]}'\n{HELP}", 2)
+CMDS[sys.argv[1]](sys.argv[2:])

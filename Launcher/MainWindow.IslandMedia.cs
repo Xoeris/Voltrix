@@ -157,10 +157,10 @@ public partial class MainWindow
         await RunMscAsync("seek", seconds.ToString(CultureInfo.InvariantCulture));   // Musify's command; other players keep playing as before
     }
 
-    /// <summary>Runs one `vlt.msc` command and returns what it printed (empty when it is not installed or fails).</summary>
+    /// <summary>Runs one `vlt.msf` command and returns what it printed (empty when it is not installed or fails).</summary>
     private static async Task<string> RunMscAsync(params string[] arguments)
     {
-        var start = new ProcessStartInfo("vlt.msc") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        var start = new ProcessStartInfo("vlt.msf") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         try
         {

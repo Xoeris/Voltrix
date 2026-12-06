@@ -171,10 +171,12 @@ done
 "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/org.freedesktop.FileManager1.service" /usr/share/dbus-1/services/org.freedesktop.FileManager1.service
 "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/voltrix-filewave.desktop" /usr/share/applications/voltrix-filewave.desktop
 if selected filewave; then
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Filewave/vlt.flw" /usr/local/bin/vlt.flw
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/filewave.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-filewave.svg
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/filewave.png" /usr/share/icons/hicolor/256x256/apps/voltrix-filewave.png
 fi
 if selected arx; then
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/XoArx/vlt.arx" /usr/local/bin/vlt.arx
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/XoArx/voltrix-arx.desktop" /usr/share/applications/voltrix-arx.desktop
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/XoArx/xoarx-mime.xml" /usr/share/mime/packages/voltrix-xoarx.xml
     "${INSTALL_PRIV[@]}" update-mime-database /usr/share/mime
@@ -183,6 +185,7 @@ if selected arx; then
 fi
 # HIDE replaces the old VoltDoc "IDE": its desktop entry and icons go, HIDE's come in.
 if selected hide; then
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/HIDE/vlt.hde" /usr/local/bin/vlt.hde
     "${INSTALL_PRIV[@]}" rm -f /usr/share/applications/voltide.desktop /usr/local/bin/vlt.ide /usr/share/icons/hicolor/scalable/apps/voltide.svg /usr/share/icons/hicolor/256x256/apps/voltide.png
     "${INSTALL_PRIV[@]}" rm -f /usr/share/applications/voltrix-ide.desktop /usr/share/icons/hicolor/scalable/apps/voltrix-ide.svg /usr/share/icons/hicolor/256x256/apps/voltrix-ide.png
     "${INSTALL_PRIV[@]}" rm -rf /usr/lib/voltrix/ide /usr/lib/voltrix/doc
@@ -203,18 +206,21 @@ fi
     /usr/local/bin/voltrix-scanner /usr/local/bin/voltbtr /usr/local/bin/musify
 # The Musify command (musify play, pause, status ...): built with VoltMsc, which Install.sh installs below with the rest of the shell.
 if selected msc; then
-    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Musify/vlt.msc" /usr/local/bin/vlt.msc
+    "${INSTALL_PRIV[@]}" rm -f /usr/local/bin/vlt.msc
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Musify/vlt.msf" /usr/local/bin/vlt.msf
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Musify/voltrix-musify.desktop" /usr/share/applications/voltrix-musify.desktop
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/musify.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-musify.svg
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/musify.png" /usr/share/icons/hicolor/256x256/apps/voltrix-musify.png
 fi
 if selected aur; then
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Aurevia/vlt.arv" /usr/local/bin/vlt.arv
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/voltrix-mimeapps.list" /etc/xdg/voltrix-mimeapps.list
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Aurevia/voltrix-aurevia.desktop" /usr/share/applications/voltrix-aurevia.desktop
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/aurevia.svg" /usr/share/icons/hicolor/scalable/apps/voltrix-aurevia.svg
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Launcher/Assets/app-icons/aurevia.png" /usr/share/icons/hicolor/256x256/apps/voltrix-aurevia.png
 fi
 if selected medialux; then
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Medialux/vlt.mlx" /usr/local/bin/vlt.mlx
     "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Medialux/voltrix-medialux.desktop" /usr/share/applications/voltrix-medialux.desktop
     # Refresh the file-type cache so "Open with" and default-app pickers list Medialux for photos and videos.
     "${INSTALL_PRIV[@]}" update-desktop-database -q /usr/share/applications 2>/dev/null || true
@@ -236,6 +242,9 @@ if selected afx; then
     CHANGES+=("Installed VoltAfx (Ariasphere Audio FX) GUI, PipeWire DfxDsp daemon, factory presets, and vlt.afx CLI.")
 fi
 # Merged XCU Terminal component: xcu CLI (installed as both `xcu` and `vlt.xcu`), xalme AI CLI, and voltrix-terminal launcher.
+if selected settings; then
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Settings/vlt.set" /usr/local/bin/vlt.set
+fi
 if selected terminal; then
     "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/XCU/xcu/target/release/xcu" /usr/local/bin/xcu
     "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/XCU/xcu/target/release/xcu" /usr/local/bin/vlt.xcu

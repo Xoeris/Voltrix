@@ -72,7 +72,7 @@ fi
     /usr/local/bin/voltrix-compositor /usr/local/bin/voltrix-session-start \
     /usr/local/bin/vlt /usr/local/bin/vlt.config \
     /usr/local/bin/vlt.hardware /usr/local/bin/vlt.scanner /usr/local/bin/vlt.power /usr/local/bin/vlt.memory /usr/local/bin/vlt.cursor /usr/local/bin/vlt.audio /usr/local/bin/vlt.radio \
-    /usr/local/bin/vlt.btr /usr/local/bin/vlt.msc /usr/local/bin/vlt.ide /usr/share/applications/voltide.desktop /usr/share/applications/voltrix-hide.desktop /usr/share/applications/voltrix-hide-lite.desktop /usr/share/icons/hicolor/scalable/apps/voltrix-hide.svg /usr/share/icons/hicolor/256x256/apps/voltrix-hide.png /usr/local/bin/vlt.xcu /usr/local/bin/xcu /usr/local/bin/xalme /usr/local/bin/voltrix-terminal \
+    /usr/local/bin/vlt.btr /usr/local/bin/vlt.msc /usr/local/bin/vlt.msf /usr/local/bin/vlt.arx /usr/local/bin/vlt.flw /usr/local/bin/vlt.mlx /usr/local/bin/vlt.hde /usr/local/bin/vlt.arv /usr/local/bin/vlt.set /usr/local/bin/vlt.ide /usr/share/applications/voltide.desktop /usr/share/applications/voltrix-hide.desktop /usr/share/applications/voltrix-hide-lite.desktop /usr/share/icons/hicolor/scalable/apps/voltrix-hide.svg /usr/share/icons/hicolor/256x256/apps/voltrix-hide.png /usr/local/bin/vlt.xcu /usr/local/bin/xcu /usr/local/bin/xalme /usr/local/bin/voltrix-terminal \
     /usr/local/libexec/voltrix-service-prepare \
     /usr/share/wayland-sessions/voltrix.desktop /etc/xdg/voltrix-mimeapps.list \
     /usr/lib/systemd/user/voltrix-hardware-watch.service \

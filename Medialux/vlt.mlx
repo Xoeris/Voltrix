@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""vlt.mlx: Medialux photo and video command line. Installed by Install.sh."""
+import json, os, shutil, subprocess, sys
+
+HELP = """vlt.mlx: Medialux photo and video player
+
+  vlt.mlx open [FILE...]                  open Medialux
+  vlt.mlx info FILE                       codec, resolution, duration, bitrate, tags
+  vlt.mlx list [DIR]                      photos and videos in a folder
+  vlt.mlx thumb FILE [OUT.jpg] [SECONDS]  save a still (video frame or scaled photo)
+  vlt.mlx convert FILE OUT                convert/transcode (format from OUT extension)
+  vlt.mlx trim FILE START END OUT         cut a clip, no re-encode (e.g. 00:10 00:25)
+  vlt.mlx audio FILE OUT                  extract the audio track (.mp3 .m4a .flac .wav)
+  vlt.mlx resize FILE WIDTH OUT           scale an image or video to WIDTH, keep ratio
+"""
+EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif", ".heic", ".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".flv", ".wmv"}
+def die(m, c=1): print(f"vlt.mlx: {m}", file=sys.stderr); sys.exit(c)
+def need(p):
+    if not os.path.isfile(p): die(f"no such file: {p}")
+def ff(args):
+    if not shutil.which("ffmpeg"): die("ffmpeg is not installed", 127)
+    sys.exit(subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args]).returncode)
+def cmd_open(a):
+    exe = "/usr/lib/voltrix/medialux/Medialux"
+    if not os.path.exists(exe): die("Medialux is not installed")
+    os.execv(exe, [exe, *a])
+def cmd_info(a):
+    if not a: die("usage: info FILE")
+    need(a[0])
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", a[0]], capture_output=True, text=True)
+    if r.returncode: die("not a readable media file")
+    j = json.loads(r.stdout); f = j.get("format", {})
+    print(f"file      {os.path.abspath(a[0])}\nformat    {f.get('format_long_name', '?')}\nsize      {int(f.get('size', 0))} bytes")
+    if "duration" in f: d = float(f["duration"]); print(f"duration  {int(d // 60)}:{d % 60:05.2f}")
+    if "bit_rate" in f: print(f"bitrate   {int(f['bit_rate']) // 1000} kb/s")
+    for s in j.get("streams", []):
+        if s["codec_type"] == "video": print(f"video     {s.get('codec_name')} {s.get('width')}x{s.get('height')} {s.get('r_frame_rate', '')}")
+        elif s["codec_type"] == "audio": print(f"audio     {s.get('codec_name')} {s.get('sample_rate', '')} Hz {s.get('channels', '')}ch")
+    for k, v in f.get("tags", {}).items(): print(f"tag       {k}={v}")
+def cmd_list(a):
+    d = a[0] if a else "."
+    if not os.path.isdir(d): die(f"no such folder: {d}")
+    for n in sorted(os.listdir(d), key=str.lower):
+        if os.path.splitext(n)[1].lower() in EXT: print(os.path.join(d, n))
+def cmd_thumb(a):
+    if not a: die("usage: thumb FILE [OUT.jpg] [SECONDS]")
+    need(a[0]); out = a[1] if len(a) > 1 else os.path.splitext(a[0])[0] + "_thumb.jpg"
+    t = a[2] if len(a) > 2 else "1"
+    ff(["-ss", t, "-i", a[0], "-frames:v", "1", "-vf", "scale=480:-2", out])
+def cmd_convert(a):
+    if len(a) != 2: die("usage: convert FILE OUT")
+    need(a[0]); ff(["-i", a[0], a[1]])
+def cmd_trim(a):
+    if len(a) != 4: die("usage: trim FILE START END OUT")
+    need(a[0]); ff(["-ss", a[1], "-to", a[2], "-i", a[0], "-c", "copy", a[3]])
+def cmd_audio(a):
+    if len(a) != 2: die("usage: audio FILE OUT")
+    need(a[0]); ff(["-i", a[0], "-vn", a[1]])
+def cmd_resize(a):
+    if len(a) != 3: die("usage: resize FILE WIDTH OUT")
+    need(a[0]); ff(["-i", a[0], "-vf", f"scale={int(a[1])}:-2", a[2]])
+CMDS = {"open": cmd_open, "play": cmd_open, "info": cmd_info, "list": cmd_list, "ls": cmd_list, "thumb": cmd_thumb,
+        "convert": cmd_convert, "trim": cmd_trim, "audio": cmd_audio, "resize": cmd_resize}
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"): print(HELP); sys.exit(0)
+if sys.argv[1] not in CMDS:
+    if os.path.exists(sys.argv[1]): cmd_open(sys.argv[1:])
+    die(f"unknown command '{sys.argv[1]}'\n{HELP}", 2)
+CMDS[sys.argv[1]](sys.argv[2:])

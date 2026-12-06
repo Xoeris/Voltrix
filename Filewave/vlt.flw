@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""vlt.flw: Filewave file manager command line. Installed by Install.sh."""
+import os, shutil, subprocess, sys, time, json
+
+HELP = """vlt.flw: Filewave file manager
+
+  vlt.flw open [PATH]            open Filewave at PATH
+  vlt.flw ls [PATH] [-a]         list a folder (type, size, modified, name)
+  vlt.flw info PATH              details: type, size, mode, owner, mime
+  vlt.flw size PATH              total size of a file or folder
+  vlt.flw find PATH PATTERN      find names matching a glob under PATH
+  vlt.flw mkdir PATH...          create folders
+  vlt.flw copy SRC... DEST       copy files or folders
+  vlt.flw move SRC... DEST       move files or folders
+  vlt.flw rename PATH NEWNAME    rename within the same folder
+  vlt.flw trash PATH...          move to the trash (restorable)
+  vlt.flw trash-list             list the trash
+  vlt.flw restore NAME           restore an item from the trash
+  vlt.flw devices                list drives and mount points
+  vlt.flw mount DEVICE           mount a drive (e.g. sdb1)
+  vlt.flw unmount DEVICE         unmount a drive
+  vlt.flw eject DEVICE           unmount and power off a drive
+"""
+def die(m, c=1): print(f"vlt.flw: {m}", file=sys.stderr); sys.exit(c)
+def human(n):
+    for u in ("B", "K", "M", "G", "T"):
+        if n < 1024 or u == "T": return f"{n:.0f}{u}" if u == "B" else f"{n:.1f}{u}"
+        n /= 1024
+def run(c, **k):
+    try: return subprocess.run(c, **k).returncode
+    except FileNotFoundError: die(f"{c[0]} is not installed", 127)
+def need(p):
+    if not os.path.lexists(p): die(f"no such file or folder: {p}")
+
+def cmd_open(a):
+    exe = "/usr/lib/voltrix/filewave/Filewave"
+    if not os.path.exists(exe): die("Filewave is not installed")
+    os.execv(exe, [exe, *a])
+def cmd_ls(a):
+    show = "-a" in a; a = [x for x in a if x != "-a"]; p = a[0] if a else "."; need(p)
+    for n in sorted(os.listdir(p), key=str.lower):
+        if n.startswith(".") and not show: continue
+        f = os.path.join(p, n); s = os.lstat(f)
+        t = "d" if os.path.isdir(f) else "l" if os.path.islink(f) else "-"
+        print(f"{t} {human(s.st_size) if t != 'd' else '-':>8}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(s.st_mtime))}  {n}{'/' if t == 'd' else ''}")
+def cmd_info(a):
+    if not a: die("usage: info PATH")
+    p = a[0]; need(p); s = os.lstat(p)
+    import pwd
+    mime = subprocess.run(["file", "-b", "--mime-type", p], capture_output=True, text=True).stdout.strip()
+    print(f"path     {os.path.realpath(p)}\nmime     {mime}\nsize     {s.st_size} bytes\nmode     {oct(s.st_mode & 0o7777)}\nowner    {pwd.getpwuid(s.st_uid).pw_name}\nmodified {time.ctime(s.st_mtime)}")
+def cmd_size(a):
+    if not a: die("usage: size PATH")
+    need(a[0]); run(["du", "-sh", a[0]])
+def cmd_find(a):
+    if len(a) < 2: die("usage: find PATH PATTERN")
+    import fnmatch
+    for r, ds, fs in os.walk(a[0]):
+        for n in ds + fs:
+            if fnmatch.fnmatch(n.lower(), a[1].lower()): print(os.path.join(r, n))
+def cmd_mkdir(a):
+    if not a: die("usage: mkdir PATH...")
+    for p in a: os.makedirs(p, exist_ok=True)
+def _into(a, op):
+    if len(a) < 2: die("usage: SRC... DEST")
+    *srcs, dest = a
+    for s in srcs: need(s)
+    if len(srcs) > 1 and not os.path.isdir(dest): die("destination must be a folder for several sources")
+    for s in srcs:
+        t = os.path.join(dest, os.path.basename(s.rstrip("/"))) if os.path.isdir(dest) else dest
+        if os.path.exists(t): die(f"already exists: {t} (nothing overwritten)")
+        if op == "copy": shutil.copytree(s, t, symlinks=True) if os.path.isdir(s) else shutil.copy2(s, t)
+        else: shutil.move(s, t)
+def cmd_rename(a):
+    if len(a) != 2: die("usage: rename PATH NEWNAME")
+    need(a[0]); t = os.path.join(os.path.dirname(os.path.abspath(a[0])), a[1])
+    if os.path.exists(t): die(f"already exists: {t}")
+    os.rename(a[0], t)
+def cmd_trash(a):
+    if not a: die("usage: trash PATH...")
+    for p in a: need(p); run(["gio", "trash", p])
+def cmd_trash_list(a): run(["gio", "list", "-a", "trash:///", "-h"]) if False else run(["gio", "list", "-h", "-a", "standard::display-name,trash::orig-path", "trash:///"])
+def cmd_restore(a):
+    if not a: die("usage: restore NAME")
+    r = subprocess.run(["gio", "list", "-a", "trash::orig-path", "trash:///"], capture_output=True, text=True).stdout
+    for line in r.splitlines():
+        n = line.split("\t")[0]
+        if n == a[0] or a[0] in line:
+            orig = line.split("trash::orig-path=")[-1].strip() if "orig-path=" in line else None
+            if orig: sys.exit(run(["gio", "move", f"trash:///{n}", orig]))
+    die(f"not in trash: {a[0]}")
+def cmd_devices(a): run(["lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS", "-e7"])
+def _dev(a):
+    if not a: die("usage: DEVICE (e.g. sdb1)")
+    return a[0] if a[0].startswith("/dev/") else "/dev/" + a[0]
+def cmd_mount(a): sys.exit(run(["udisksctl", "mount", "-b", _dev(a)]))
+def cmd_unmount(a): sys.exit(run(["udisksctl", "unmount", "-b", _dev(a)]))
+def cmd_eject(a):
+    d = _dev(a); run(["udisksctl", "unmount", "-b", d])
+    base = subprocess.run(["lsblk", "-no", "PKNAME", d], capture_output=True, text=True).stdout.strip() or d.split("/")[-1]
+    sys.exit(run(["udisksctl", "power-off", "-b", "/dev/" + base]))
+CMDS = {"open": cmd_open, "ls": cmd_ls, "list": cmd_ls, "info": cmd_info, "size": cmd_size, "find": cmd_find, "mkdir": cmd_mkdir,
+ "copy": lambda a: _into(a, "copy"), "move": lambda a: _into(a, "move"), "rename": cmd_rename, "trash": cmd_trash,
+ "trash-list": cmd_trash_list, "restore": cmd_restore, "devices": cmd_devices, "mount": cmd_mount, "unmount": cmd_unmount, "eject": cmd_eject}
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"): print(HELP); sys.exit(0)
+if sys.argv[1] not in CMDS:
+    if os.path.exists(sys.argv[1]): cmd_open(sys.argv[1:])
+    die(f"unknown command '{sys.argv[1]}'\n{HELP}", 2)
+CMDS[sys.argv[1]](sys.argv[2:])
