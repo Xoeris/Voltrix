@@ -37,3 +37,15 @@ Musify 1.02.325 release x86_64 (66 MB) via `vlt raven run-headless`. Progress, i
    Fragment and Kotlin coroutines need a far larger Android framework surface (ADR 002).
 
 Musify does not run on RAVEN yet.
+
+### Musify, continued (framework surface)
+
+- Classpath now falls back to the local SDK `android.jar` stubs (`$ANDROID_HOME/platforms/android-34`, default
+  `/opt/android-sdk`, never bundled) after the shims. Unimplemented classes load; their methods are `native` stubs and fail
+  with `UnsatisfiedLinkError`, which names the missing behaviour.
+- Added `android.os.SystemClock`. `SplashActivity`'s constructor chain (AppCompat, Fragment, ComponentActivity) now completes.
+- Current wall: `attachBaseContext` -> `NoSuchMethodError: Context.getPackageManager()`. A shim class replaces the stub
+  of the same name, so every shimmed framework class must be complete (the shim `Context` has 27 lines; the real one has
+  hundreds of methods). Next: a full `Context`/`ContextWrapper`/`Activity`, `PackageManager`, `Window`/`DecorView`,
+  theme + attribute resolution (`TypedArray`) before AppCompat can run `onCreate`.
+- Still does not run Musify. This is a large, incremental framework implementation, not a quick fix.

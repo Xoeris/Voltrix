@@ -46,7 +46,11 @@ public sealed class JvmExecutionEngine : IExecutionEngine
         }
         transSw.Stop();
 
-        string classpath = $"{shimsJar}:{translatedJar}";
+        // Unimplemented framework classes fall back to the SDK's stub android.jar (read from the local SDK, never bundled):
+        // they load, and any call that reaches a stub fails loudly with "Stub!" instead of NoClassDefFoundError.
+        string sdk = Environment.GetEnvironmentVariable("ANDROID_HOME") ?? "/opt/android-sdk";
+        string stubJar = Path.Combine(sdk, "platforms", "android-34", "android.jar");
+        string classpath = $"{shimsJar}:{translatedJar}" + (File.Exists(stubJar) ? $":{stubJar}" : "");
         var psi = new ProcessStartInfo("java")
         {
             UseShellExecute = false,
