@@ -10,8 +10,8 @@ Describe the technical problem, constraints, and forces at play.
 
 ## Options Considered
 
-1. **Option A** — summary, pros, cons
-2. **Option B** — summary, pros, cons
+1. **Option A**, summary, pros, cons
+2. **Option B**, summary, pros, cons
 
 ## Decision
 

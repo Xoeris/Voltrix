@@ -488,32 +488,32 @@ Run this inside Voltrix after editing the active keymap profile in `~/voltrix/ke
 
 Voltrix and its subprojects build on open-source SDKs, libraries, and third-party APIs. Full license texts and distribution notices are tracked in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-- **XIME** — by **Xoeris** ([`https://github.com/Xoeris/XIME`](https://github.com/Xoeris/XIME)). Shared native C++ and .NET media, lyrics, track-matching, graphics, and utilities library used by `musify`, `medialux`, and `launcher`.
+- **XIME**, by **Xoeris** ([`https://github.com/Xoeris/XIME`](https://github.com/Xoeris/XIME)). Shared native C++ and .NET media, lyrics, track-matching, graphics, and utilities library used by `musify`, `medialux`, and `launcher`.
 - **Wayland Compositor (`Compositor/`)**:
-  - **Smithay** (including Anvil-derived compositor code; see [`Compositor/SMITHAY-LICENSE.txt`](Compositor/SMITHAY-LICENSE.txt)) — by **The Smithay Developers** ([`https://github.com/Smithay/smithay`](https://github.com/Smithay/smithay), MIT).
-  - **Wayland / libinput / Pixman / Xwayland** — by **freedesktop.org & Contributors** ([`https://gitlab.freedesktop.org/wayland/wayland`](https://gitlab.freedesktop.org/wayland/wayland), [`https://gitlab.freedesktop.org/libinput/libinput`](https://gitlab.freedesktop.org/libinput/libinput)).
-  - **libseat / seatd** — by **Kenny Levinsen & Contributors** ([`https://git.sr.ht/~kennylevinsen/seatd`](https://git.sr.ht/~kennylevinsen/seatd)).
+  - **Smithay** (including Anvil-derived compositor code; see [`Compositor/SMITHAY-LICENSE.txt`](Compositor/SMITHAY-LICENSE.txt)), by **The Smithay Developers** ([`https://github.com/Smithay/smithay`](https://github.com/Smithay/smithay), MIT).
+  - **Wayland / libinput / Pixman / Xwayland**, by **freedesktop.org & Contributors** ([`https://gitlab.freedesktop.org/wayland/wayland`](https://gitlab.freedesktop.org/wayland/wayland), [`https://gitlab.freedesktop.org/libinput/libinput`](https://gitlab.freedesktop.org/libinput/libinput)).
+  - **libseat / seatd**, by **Kenny Levinsen & Contributors** ([`https://git.sr.ht/~kennylevinsen/seatd`](https://git.sr.ht/~kennylevinsen/seatd)).
 - **Desktop Shell & Avalonia Apps (`Launcher/`, `Drawer/`, `Locker/`, `Settings/`, `Manager/`, `Filewave/`, `HIDE/`, `Musify/`, `Medialux/`, `Ariasphere/`, `Aurevia/`, `XoArx/`, `XCU/`)**:
-  - **.NET Runtime & SDK** — by **Microsoft & .NET Foundation** ([`https://github.com/dotnet/runtime`](https://github.com/dotnet/runtime), MIT).
-  - **Avalonia UI** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Wayland`) — by **AvaloniaUI OÜ & Contributors** ([`https://github.com/AvaloniaUI/Avalonia`](https://github.com/AvaloniaUI/Avalonia), MIT).
-  - **Inter Font** (`Avalonia.Fonts.Inter`) — by **Rasmus Andersson** ([`https://github.com/rsms/inter`](https://github.com/rsms/inter), SIL OFL 1.1).
-  - **SkiaSharp & HarfBuzzSharp** — by **Microsoft / Mono & Contributors** ([`https://github.com/mono/SkiaSharp`](https://github.com/mono/SkiaSharp), MIT).
-  - **Tmds.DBus.Protocol** — by **Tom Deseyn** ([`https://github.com/tmds/Tmds.DBus`](https://github.com/tmds/Tmds.DBus), MIT).
+  - **.NET Runtime & SDK**, by **Microsoft & .NET Foundation** ([`https://github.com/dotnet/runtime`](https://github.com/dotnet/runtime), MIT).
+  - **Avalonia UI** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Wayland`), by **AvaloniaUI OÜ & Contributors** ([`https://github.com/AvaloniaUI/Avalonia`](https://github.com/AvaloniaUI/Avalonia), MIT).
+  - **Inter Font** (`Avalonia.Fonts.Inter`), by **Rasmus Andersson** ([`https://github.com/rsms/inter`](https://github.com/rsms/inter), SIL OFL 1.1).
+  - **SkiaSharp & HarfBuzzSharp**, by **Microsoft / Mono & Contributors** ([`https://github.com/mono/SkiaSharp`](https://github.com/mono/SkiaSharp), MIT).
+  - **Tmds.DBus.Protocol**, by **Tom Deseyn** ([`https://github.com/tmds/Tmds.DBus`](https://github.com/tmds/Tmds.DBus), MIT).
 - **Media, Lyrics & Playback (`Musify/`, `Medialux/`, `HIDE/`)**:
-  - **LibVLC & LibVLCSharp** — by **VideoLAN** ([`https://code.videolan.org/videolan/LibVLCSharp`](https://code.videolan.org/videolan/LibVLCSharp), [`https://code.videolan.org/videolan/vlc`](https://code.videolan.org/videolan/vlc), LGPL-2.1).
-  - **FFmpeg** — by **The FFmpeg Developers** ([`https://github.com/FFmpeg/FFmpeg`](https://github.com/FFmpeg/FFmpeg)).
-  - **TagLib#** — by **Mono / TagLib# Contributors** ([`https://github.com/mono/taglib-sharp`](https://github.com/mono/taglib-sharp), LGPL-2.1).
-  - **Entity Framework Core** — by **Microsoft & .NET Foundation** ([`https://github.com/dotnet/efcore`](https://github.com/dotnet/efcore), MIT) and **SQLite** — by **D. Richard Hipp & Contributors** ([`https://github.com/sqlite/sqlite`](https://github.com/sqlite/sqlite)).
-  - **yt-dlp** (optional downloader backend) — by **yt-dlp Contributors** ([`https://github.com/yt-dlp/yt-dlp`](https://github.com/yt-dlp/yt-dlp), Unlicense).
-  - **Third-Party Metadata & Lyrics APIs** — **LRCLIB** by **tranxuanthang** ([`https://github.com/tranxuanthang/lrclib`](https://github.com/tranxuanthang/lrclib)), **MusicBrainz** by **MetaBrainz Foundation** ([`https://github.com/metabrainz/musicbrainz-server`](https://github.com/metabrainz/musicbrainz-server)), and **Deezer API** by **Deezer** ([`https://developers.deezer.com/`](https://developers.deezer.com/)).
+  - **LibVLC & LibVLCSharp**, by **VideoLAN** ([`https://code.videolan.org/videolan/LibVLCSharp`](https://code.videolan.org/videolan/LibVLCSharp), [`https://code.videolan.org/videolan/vlc`](https://code.videolan.org/videolan/vlc), LGPL-2.1).
+  - **FFmpeg**, by **The FFmpeg Developers** ([`https://github.com/FFmpeg/FFmpeg`](https://github.com/FFmpeg/FFmpeg)).
+  - **TagLib#**, by **Mono / TagLib# Contributors** ([`https://github.com/mono/taglib-sharp`](https://github.com/mono/taglib-sharp), LGPL-2.1).
+  - **Entity Framework Core**, by **Microsoft & .NET Foundation** ([`https://github.com/dotnet/efcore`](https://github.com/dotnet/efcore), MIT) and **SQLite**, by **D. Richard Hipp & Contributors** ([`https://github.com/sqlite/sqlite`](https://github.com/sqlite/sqlite)).
+  - **yt-dlp** (optional downloader backend), by **yt-dlp Contributors** ([`https://github.com/yt-dlp/yt-dlp`](https://github.com/yt-dlp/yt-dlp), Unlicense).
+  - **Third-Party Metadata & Lyrics APIs**, **LRCLIB** by **tranxuanthang** ([`https://github.com/tranxuanthang/lrclib`](https://github.com/tranxuanthang/lrclib)), **MusicBrainz** by **MetaBrainz Foundation** ([`https://github.com/metabrainz/musicbrainz-server`](https://github.com/metabrainz/musicbrainz-server)), and **Deezer API** by **Deezer** ([`https://developers.deezer.com/`](https://developers.deezer.com/)).
 - **Audio DSP (`Ariasphere/`)**:
-  - **FxSound `DfxDsp` Engine & Factory Presets** — originally by **FxSound LLC** ([`https://github.com/fxsound2/fxsound-app`](https://github.com/fxsound2/fxsound-app)) and adapted via **`fxsound-linux-macos`** (GNU AGPL-3.0-or-later; see `Ariasphere/native/LICENSE`).
+  - **FxSound `DfxDsp` Engine & Factory Presets**, originally by **FxSound LLC** ([`https://github.com/fxsound2/fxsound-app`](https://github.com/fxsound2/fxsound-app)) and adapted via **`fxsound-linux-macos`** (GNU AGPL-3.0-or-later; see `Ariasphere/native/LICENSE`).
 - **System & Platform Services**:
-  - **systemd / logind** — by **systemd Contributors** ([`https://github.com/systemd/systemd`](https://github.com/systemd/systemd)).
-  - **PipeWire** — by **Wim Taymans & PipeWire Contributors** ([`https://gitlab.freedesktop.org/pipewire/pipewire`](https://gitlab.freedesktop.org/pipewire/pipewire)).
-  - **BlueZ** — by **The BlueZ Project** ([`https://github.com/bluez/bluez`](https://github.com/bluez/bluez)).
-  - **NetworkManager** — by **NetworkManager Contributors** ([`https://gitlab.freedesktop.org/NetworkManager/NetworkManager`](https://gitlab.freedesktop.org/NetworkManager/NetworkManager)).
-  - **UPower** — by **freedesktop.org / UPower Contributors** ([`https://gitlab.freedesktop.org/upower/upower`](https://gitlab.freedesktop.org/upower/upower)).
+  - **systemd / logind**, by **systemd Contributors** ([`https://github.com/systemd/systemd`](https://github.com/systemd/systemd)).
+  - **PipeWire**, by **Wim Taymans & PipeWire Contributors** ([`https://gitlab.freedesktop.org/pipewire/pipewire`](https://gitlab.freedesktop.org/pipewire/pipewire)).
+  - **BlueZ**, by **The BlueZ Project** ([`https://github.com/bluez/bluez`](https://github.com/bluez/bluez)).
+  - **NetworkManager**, by **NetworkManager Contributors** ([`https://gitlab.freedesktop.org/NetworkManager/NetworkManager`](https://gitlab.freedesktop.org/NetworkManager/NetworkManager)).
+  - **UPower**, by **freedesktop.org / UPower Contributors** ([`https://gitlab.freedesktop.org/upower/upower`](https://gitlab.freedesktop.org/upower/upower)).
 
 ## Troubleshooting
 

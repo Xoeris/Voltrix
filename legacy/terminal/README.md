@@ -14,13 +14,13 @@ Voltrix Terminal is the built-in terminal emulator, written with Avalonia only (
 Drag files or folders from Explorer (or any app that offers file URIs) onto a Terminal tab:
 
 - **Plain drop** inserts the path(s) at the cursor, quoted for the shell and followed by a space.
-- **Ctrl + drop** pastes the contents instead: text files (up to 1 MiB) are pasted like normal paste, images are put on the system clipboard — and when a program (not just the shell prompt) is running, Ctrl+V is sent to it so it can take the image — and anything else falls back to its path.
+- **Ctrl + drop** pastes the contents instead: text files (up to 1 MiB) are pasted like normal paste, images are put on the system clipboard, and when a program (not just the shell prompt) is running, Ctrl+V is sent to it so it can take the image, and anything else falls back to its path.
 
 While dragging, the pane is outlined and says what a release will do. A short notice reports the result.
 
 ## Keys
 
-`Shift+Enter` new line without running the command (a literal line break at a bash/zsh prompt, Esc+Enter — Alt+Enter — inside programs and fish), `Ctrl+Shift+T` new tab, `Ctrl+Shift+W` close tab, `Ctrl+Shift+N` new window, `Ctrl+Tab` / `Ctrl+Shift+Tab` or `Ctrl+Shift+PageUp/Down` switch tabs, `Alt+1…9` jump to a tab, `Ctrl+Left/Right` word left/right, `Ctrl+Backspace` delete previous word, `Ctrl+Delete` delete next word, `Ctrl+Up/Down` scroll history one line (full-screen apps get the xterm sequences instead), `Ctrl+Shift+C/V` copy/paste (also `Ctrl+Insert` / `Shift+Insert`), `Ctrl+Shift+A` select all, `Ctrl+Shift++/−/Backspace` or `Ctrl+scroll` text size.
+`Shift+Enter` new line without running the command (a literal line break at a bash/zsh prompt, Esc+Enter, Alt+Enter, inside programs and fish), `Ctrl+Shift+T` new tab, `Ctrl+Shift+W` close tab, `Ctrl+Shift+N` new window, `Ctrl+Tab` / `Ctrl+Shift+Tab` or `Ctrl+Shift+PageUp/Down` switch tabs, `Alt+1…9` jump to a tab, `Ctrl+Left/Right` word left/right, `Ctrl+Backspace` delete previous word, `Ctrl+Delete` delete next word, `Ctrl+Up/Down` scroll history one line (full-screen apps get the xterm sequences instead), `Ctrl+Shift+C/V` copy/paste (also `Ctrl+Insert` / `Shift+Insert`), `Ctrl+Shift+A` select all, `Ctrl+Shift++/−/Backspace` or `Ctrl+scroll` text size.
 
 ## Command line
 

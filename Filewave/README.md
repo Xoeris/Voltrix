@@ -11,11 +11,11 @@ Filewave is the Voltrix file manager (Avalonia). It uses the compositor's window
 - Opens files with `xdg-open` and can open the Voltrix Terminal in the current folder.
 - The folder refreshes itself when files change.
 - **Drag and drop**, in icon or details view, in any tab, with a search filter or hidden files shown, and with several items selected. Drop on a folder in the list, on the list itself, on a tab (hovering a tab switches to it), in the Trash, or into another Filewave window. Moves are the default on the same file system and copies across file systems; hold `Ctrl` to copy or `Shift` to move. Files dragged in from other apps that offer file URIs are accepted.
-- **Places**: one list in the sidebar where every entry, the defaults included, can be pinned and unpinned (right-click → *Unpin from Places*; *Reset Places to default* restores the originals). Drag a folder onto Places to **pin it where you drop it** — folders dropped there are never moved or trashed. Drag a place up or down to reorder. Plain files dropped on a place are transferred into it. Middle-click a place to open it in a new tab. The list is stored in `~/.config/voltrix/explorer.json`.
+- **Places**: one list in the sidebar where every entry, the defaults included, can be pinned and unpinned (right-click → *Unpin from Places*; *Reset Places to default* restores the originals). Drag a folder onto Places to **pin it where you drop it**, folders dropped there are never moved or trashed. Drag a place up or down to reorder. Plain files dropped on a place are transferred into it. Middle-click a place to open it in a new tab. The list is stored in `~/.config/voltrix/explorer.json`.
 
 ## File chooser (picker mode)
 
-Filewave is the file chooser for the rest of Voltrix — no GTK, Qt or portal dialogs are used:
+Filewave is the file chooser for the rest of Voltrix, no GTK, Qt or portal dialogs are used:
 
 ```sh
 Filewave --pick file|files|folder|save [--title TEXT] [--filter "*.png *.jpg"] [--filters "Images|*.png *.jpg;;All files|*" [--filter-index N]] [--start DIR] [--name FILE]
@@ -43,10 +43,10 @@ The DEVICES section lists every kind of storage that can be shown as a folder (`
 | Kind | How it is found | Click | Right-click |
 |---|---|---|---|
 | Mounted drives (system, USB disk, SD card, disc) | `/proc/self/mounts` + `lsblk` | open | Eject (unmount + power off USB disks) |
-| Unmounted drives/partitions | `lsblk` (filesystem, no mount point; small internal system partitions hidden) | `udisksctl mount`, then open | — |
-| Android phones (MTP) | USB interface named "MTP" in sysfs | `gio mount mtp://…` (needs **gvfs-mtp**) | — |
-| iPhone / iPad | Apple USB vendor `05ac` | `gio mount afc://…` (**gvfs-afc**) or `ifuse` | — |
-| Cameras (PTP) | USB still-image class `06` | `gio mount gphoto2://…` (**gvfs-gphoto2**) | — |
+| Unmounted drives/partitions | `lsblk` (filesystem, no mount point; small internal system partitions hidden) | `udisksctl mount`, then open |, |
+| Android phones (MTP) | USB interface named "MTP" in sysfs | `gio mount mtp://…` (needs **gvfs-mtp**) |, |
+| iPhone / iPad | Apple USB vendor `05ac` | `gio mount afc://…` (**gvfs-afc**) or `ifuse` |, |
+| Cameras (PTP) | USB still-image class `06` | `gio mount gphoto2://…` (**gvfs-gphoto2**) |, |
 | Mounted phones/cameras/shares | `$XDG_RUNTIME_DIR/gvfs/*`, FUSE mounts (jmtpfs, simple-mtpfs, ifuse, …) | open | Eject / Disconnect |
 | Network shares | mounted `cifs`, `nfs`, `sshfs`, `rclone`, `davfs` | open | Disconnect (FUSE) |
 

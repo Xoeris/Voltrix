@@ -2,7 +2,7 @@
 
 > PyPI package: **`xalme-cli`** · Command after install: **`xalme`**
 
-A terminal-based AI coding assistant — reads/writes files, runs shell commands, and chats
+A terminal-based AI coding assistant, reads/writes files, runs shell commands, and chats
 with you right inside your project directory. Powered by **OpenRouter** (so you can use
 free models). Installable via **pip** and works the same everywhere:
 **Windows, macOS, Linux, and Termux (Android)**.
@@ -48,7 +48,7 @@ On Windows, use `pip` or `python -m pip`:
 python -m pip install xalme-cli
 ```
 
-This registers the `xalme` command globally — it works from **any directory**, on any
+This registers the `xalme` command globally, it works from **any directory**, on any
 of the four platforms.
 
 To upgrade later:
@@ -66,7 +66,7 @@ pip install .
 
 > **Important:** use `pip install .` (not `pip install -e .`) unless you're actively
 > developing the CLI itself. The `-e` (editable) flag links the installed command back
-> to this exact source folder — if you later move, rename, or delete that folder, the
+> to this exact source folder, if you later move, rename, or delete that folder, the
 > `xalme` command breaks with an error like `No such file or directory`. A plain
 > `pip install .` copies the package into Python's site-packages, so it keeps working
 > no matter what you do with the original folder.
@@ -75,10 +75,10 @@ pip install .
 
 1. Go to https://openrouter.ai and sign up (free).
 2. Go to https://openrouter.ai/keys and create a key.
-3. OpenRouter has several models tagged `:free` (zero cost) — e.g.
+3. OpenRouter has several models tagged `:free` (zero cost), e.g.
    `meta-llama/llama-3.3-70b-instruct:free`, `deepseek/deepseek-chat-v3.1:free`,
    `qwen/qwen3-coder:free`. Check https://openrouter.ai/models?max_price=0 for the
-   current free lineup — it changes over time.
+   current free lineup, it changes over time.
 
 Set the key as an environment variable:
 
@@ -89,7 +89,7 @@ export OPENROUTER_API_KEY="sk-or-v1-..."     # macOS / Linux / Termux, add to ~/
 setx OPENROUTER_API_KEY "sk-or-v1-..."       # Windows (PowerShell), restart terminal after
 ```
 
-...or just run `xalme` and paste it when prompted — it'll be saved to
+...or just run `xalme` and paste it when prompted, it'll be saved to
 `~/.xalme/config.json` (`%USERPROFILE%\.xalme\config.json` on Windows) for next time.
 
 ## 5. Run it
@@ -115,13 +115,13 @@ xalme "list the files in this directory and summarize the project"
 
 ### Slash commands (type `/` to see autocomplete suggestions)
 
-- `/help` — show all commands
-- `/settings` — open the interactive settings panel (see below)
-- `/model <name>` — switch model directly
-- `/tools` — list the tools the model can use
-- `/clear` — clear conversation history
-- `/cwd` — print current working directory
-- `/exit` or `/quit` — quit
+- `/help`, show all commands
+- `/settings`, open the interactive settings panel (see below)
+- `/model <name>`, switch model directly
+- `/tools`, list the tools the model can use
+- `/clear`, clear conversation history
+- `/cwd`, print current working directory
+- `/exit` or `/quit`, quit
 
 ### Settings panel
 
@@ -139,7 +139,7 @@ Xalme CLI — Settings
 - **Option 1** lets you paste a new API key without leaving the CLI.
 - **Option 2** lets you type any model name directly.
 - **Option 3** shows a curated list of current free OpenRouter models you can pick by
-  number — no need to remember exact model ID strings.
+  number, no need to remember exact model ID strings.
 - **Option 4** wipes `~/.xalme/config.json` and resets to defaults.
 
 Your API key is partially masked (`sk-o...w9x2`) so it's safe to have on screen.
@@ -155,7 +155,7 @@ and shell:
 | `write_file` | Create or overwrite a file |
 | `edit_file` | Find-and-replace a unique snippet in a file |
 | `list_dir` | List a directory's contents |
-| `run_command` | Run a shell command — uses cmd.exe on Windows, sh on Unix/Termux automatically |
+| `run_command` | Run a shell command, uses cmd.exe on Windows, sh on Unix/Termux automatically |
 
 All tool calls and their results print to your terminal so you can see exactly what
 Xalme CLI is doing before it does more.
@@ -166,12 +166,12 @@ use on OpenRouter's model page (look for the "Tools" capability badge).
 
 ## Cross-platform details
 
-- **Config location:** `Path.home() / ".xalme"` resolves correctly on every OS —
+- **Config location:** `Path.home() / ".xalme"` resolves correctly on every OS,
   `~/.xalme` on Unix-like systems, `C:\Users\<you>\.xalme` on Windows.
 - **Colors:** uses `colorama` (auto-installed on Windows only) so ANSI colors render
   correctly in `cmd.exe` and PowerShell, not just Unix terminals.
 - **Shell commands:** `run_command` uses Python's `subprocess` with `shell=True`,
-  which automatically dispatches to `cmd.exe` on Windows and `/bin/sh` elsewhere —
+  which automatically dispatches to `cmd.exe` on Windows and `/bin/sh` elsewhere,
   no platform-specific code needed in your prompts.
 - **No hardcoded paths:** nothing in the codebase assumes Termux, a specific OS, or a
   specific install location.
@@ -196,7 +196,7 @@ your PATH, or reinstall inside a virtualenv.
 **`No such file or directory` when running `xalme`**
 You installed with `pip install -e .` and then moved/renamed/deleted the source
 folder. Reinstall with a plain `pip install .` from the current location of the
-source folder — this copies the code so the source folder's location no longer
+source folder, this copies the code so the source folder's location no longer
 matters afterward.
 
 **Colors look like garbled `\033[...]` text on Windows**

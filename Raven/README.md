@@ -1,16 +1,16 @@
-# RAVEN — Reliability Android Vendor ENvironment
+# RAVEN, Reliability Android Vendor ENvironment
 
-RAVEN (Reliability Android Vendor ENvironment) is the Xoeris Android compatibility environment integrated with Voltrix. It aims to install and run a curated subset of unmodified `.apk` files as native Voltrix Wayland windows—without an Android system image, VM, or Waydroid—following a modular, Wine-like compatibility-layer model.
+RAVEN (Reliability Android Vendor ENvironment) is the Xoeris Android compatibility environment integrated with Voltrix. It aims to install and run a curated subset of unmodified `.apk` files as native Voltrix Wayland windows, without an Android system image, VM, or Waydroid, following a modular, Wine-like compatibility-layer model.
 
 ## Status
 
-**Phase 0 — Foundations** (in progress)
+**Phase 0, Foundations** (in progress)
 
 - [x] Repository skeleton and initial Architecture Decision Records (`docs/adr/`)
-- [x] `pkg/` — C# APK/AXML/ARSC/DEX/Signature parsing & compatibility analysis library (`Xoeris.Raven.Pkg`)
-- [x] `tools/raven-inspect/` — APK inspector CLI (`raven-inspect`)
+- [x] `pkg/`, C# APK/AXML/ARSC/DEX/Signature parsing & compatibility analysis library (`Xoeris.Raven.Pkg`)
+- [x] `tools/raven-inspect/`, APK inspector CLI (`raven-inspect`)
 - [ ] Test corpus & API coverage tracking (`tools/raven-apicov/`, `docs/compat.md`)
-- [ ] Phase 1 — Headless execution (`IExecutionEngine`, dex-to-JVM pipeline, minimal `Looper`/`Handler`/`Context`)
+- [ ] Phase 1, Headless execution (`IExecutionEngine`, dex-to-JVM pipeline, minimal `Looper`/`Handler`/`Context`)
 
 ## Naming Conventions
 

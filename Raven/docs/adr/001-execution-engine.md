@@ -10,11 +10,11 @@ RAVEN must execute Dalvik bytecode (`classes.dex`, `classes2.dex`, …) from unm
 
 ## Options Considered
 
-1. **Option A — Host ART build (AOSP ART + libcore compiled for Linux x86_64)**
+1. **Option A, Host ART build (AOSP ART + libcore compiled for Linux x86_64)**
    - *Pros:* Highest Android semantic fidelity, real `libcore`, real verifier/JIT/AOT, native JNI semantics.
    - *Cons:* Very heavy build/storage footprint (~100+ GB AOSP checkout), complex Soong/build maintenance on Arch/Linux hosts.
 
-2. **Option B — DEX-to-JVM bytecode translation running on OpenJDK 21**
+2. **Option B, DEX-to-JVM bytecode translation running on OpenJDK 21**
    - *Pros:* Fast iteration using stock OpenJDK already present on developer machines, standard JVM tooling (`jdb`, JFR), proven feasible for framework subsets by `layoutlib` and Robolectric.
    - *Cons:* Translation edge cases, subtle `libcore` vs OpenJDK behavioral differences, reflection and hidden-API quirks.
 

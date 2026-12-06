@@ -10,9 +10,9 @@ The compositor contains code adapted from the Smithay project's Anvil example at
 
 The project references the following NuGet packages directly:
 
-- **Avalonia**, **Avalonia.Desktop**, **Avalonia.Themes.Fluent**, and **Avalonia.Wayland** — MIT. [Upstream license](https://github.com/AvaloniaUI/Avalonia/blob/main/licence.md)
-- **Avalonia.Fonts.Inter** — the package is part of Avalonia's NuGet distribution; the Inter font software itself is licensed under the SIL Open Font License 1.1. [Inter font metadata](https://github.com/google/fonts/tree/main/ofl/inter) and [OFL text](https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt)
-- **Tmds.DBus.Protocol** — MIT. [Upstream repository](https://github.com/tmds/Tmds.DBus)
+- **Avalonia**, **Avalonia.Desktop**, **Avalonia.Themes.Fluent**, and **Avalonia.Wayland**, MIT. [Upstream license](https://github.com/AvaloniaUI/Avalonia/blob/main/licence.md)
+- **Avalonia.Fonts.Inter**, the package is part of Avalonia's NuGet distribution; the Inter font software itself is licensed under the SIL Open Font License 1.1. [Inter font metadata](https://github.com/google/fonts/tree/main/ofl/inter) and [OFL text](https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt)
+- **Tmds.DBus.Protocol**, MIT. [Upstream repository](https://github.com/tmds/Tmds.DBus)
 
 The Avalonia dependency graph may also include graphics and text components such as SkiaSharp and HarfBuzzSharp. Check the resolved NuGet dependency metadata and preserve notices for all packages actually redistributed with a build. SkiaSharp's project license is MIT ([upstream license](https://github.com/mono/SkiaSharp/blob/main/LICENSE.md)); native graphics components and their bundled dependencies can have additional notices.
 

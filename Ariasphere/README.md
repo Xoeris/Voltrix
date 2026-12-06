@@ -1,8 +1,8 @@
-# VoltAfx — Ariasphere Audio FX
+# VoltAfx, Ariasphere Audio FX
 
 VoltAfx is Voltrix's real-time system-wide audio enhancement application ("Ariasphere Audio FX"), combining:
 - **Visual design (`VoltMsc` style):** Avalonia 12.1.2 desktop interface with `WindowDrawnDecorations`, animated ambient radial glow blobs, top-left gold gradient workspace borders, live `AccentTheme` support (`vlt set color accent`), and compact/full views.
-- **Audio processing engine (`fxsound-linux-macos` logic):** Out-of-process PipeWire realtime virtual sink (`ariasphere_sink` — *Ariasphere Audio FX*) running the upstream FxSound **DfxDsp** engine (`48 kHz` stereo float32) with:
+- **Audio processing engine (`fxsound-linux-macos` logic):** Out-of-process PipeWire realtime virtual sink (`ariasphere_sink`, *Ariasphere Audio FX*) running the upstream FxSound **DfxDsp** engine (`48 kHz` stereo float32) with:
   - 5 core effects (`Clarity`, `Ambience`, `Surround Sound`, `Dynamic Boost`, `Bass Boost`)
   - 5 / 10 / 15 / 20 / 31-band interactive graphic EQ with draggable curve, Alt+Drag band isolation (highlight mode), and rotary center-frequency sweep dials (in `<= 10`-band modes)
   - Flipped audio control deck (`Master Gain`, `Volume Leveling`, `Filter Q`, `Left/Right Balance`, optional `Peak Guard` limiter)

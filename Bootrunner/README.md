@@ -4,10 +4,10 @@ Voltrix boot menu theme and boot logo. VoltBtr works on top of the GRUB and Plym
 replace the bootloader, so Windows / other entries keep working.
 
 ## What it provides
-- `theme/grub/` — GRUB theme (Xoeris): near-black, Voltrix mark top-left, "Powered by XIME" over a wide XOERIS title and two pill buttons, **Linux** (filled when selected) and **Windows**. Nothing else is drawn.
-- `theme/grub.d/09_voltbtr` — GRUB generator (installed to `/etc/grub.d`) that writes the Linux entry (same kernel, initramfs and parameters as the generated one) and, when `EFI/Microsoft/Boot/bootmgfw.efi` is on the ESP, the Windows entry. GRUB's own entries (Advanced options, firmware settings) follow and stay reachable by scrolling down.
-- `theme/plymouth/` — Plymouth boot splash: the Voltrix logo with a slow pulse and a yellow progress bar.
-- `vlt.btr` — the root helper (installed to `/usr/local/bin/vlt.btr`; theme files go to `/usr/share/voltbtr`).
+- `theme/grub/`, GRUB theme (Xoeris): near-black, Voltrix mark top-left, "Powered by XIME" over a wide XOERIS title and two pill buttons, **Linux** (filled when selected) and **Windows**. Nothing else is drawn.
+- `theme/grub.d/09_voltbtr`, GRUB generator (installed to `/etc/grub.d`) that writes the Linux entry (same kernel, initramfs and parameters as the generated one) and, when `EFI/Microsoft/Boot/bootmgfw.efi` is on the ESP, the Windows entry. GRUB's own entries (Advanced options, firmware settings) follow and stay reachable by scrolling down.
+- `theme/plymouth/`, Plymouth boot splash: the Voltrix logo with a slow pulse and a yellow progress bar.
+- `vlt.btr`, the root helper (installed to `/usr/local/bin/vlt.btr`; theme files go to `/usr/share/voltbtr`).
 
 ## Commands (also available as `vlt boot ...`)
 ```
