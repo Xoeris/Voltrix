@@ -67,8 +67,9 @@ uniform vec2 size;      // destination rectangle in pixels of the final texture
 uniform float radius;   // corner radius in the same pixels
 uniform vec4 cuts;      // chamfer cut lengths in the same pixels: top-left, top-right, bottom-right, bottom-left
 uniform vec4 src_box;   // the sampled part of the blurred texture (x, y, w, h in texture coordinates 0..1)
-uniform float crystal;  // 1 = refractive Crystal edge, 0 = flat Glass
+uniform float crystal;  // 1 = refractive Crystal edge, 0 = flat Glass, -1 = flat panel inside Crystal (no edge, Crystal tint)
 void main() {
+    float fx = max(crystal, 0.0);
     // v_coords address the blurred texture, not the panel: map them to 0..1 across the panel first.
     vec2 local = (v_coords - src_box.xy) / src_box.zw;
     vec2 p = local * size;
@@ -88,14 +89,14 @@ void main() {
     if (max(qgrad.x, qgrad.y) > 0.0) normal = normalize(max(qgrad, 0.0) * sign(delta));
     // A few pixels of edge refraction bend the scene into the glass rim. The
     // dark annulus and opposing highlights create the lens/black-hole outline.
-    vec2 warped_local = clamp(local + normal * crystal * (2.2 / max(size, vec2(1.0))), vec2(0.0), vec2(1.0));
+    vec2 warped_local = clamp(local + normal * fx * (2.2 / max(size, vec2(1.0))), vec2(0.0), vec2(1.0));
     vec3 color = texture2D(tex, src_box.xy + warped_local * src_box.zw).rgb;
     float luma = dot(color, vec3(0.299, 0.587, 0.114));
     color = mix(vec3(luma), color, 1.18);
     // Lighter glass: pull only slightly toward the panel dark tint colour (18,17,24), so the desktop shows through more.
-    color = mix(color, vec3(18.0, 17.0, 24.0) / 255.0, mix(0.35, 0.18, crystal));
-    float rim = exp(-abs(dist + 1.5) * 0.58) * crystal;
-    float bevel = exp(-abs(dist + 4.0) * 0.42) * crystal;
+    color = mix(color, vec3(18.0, 17.0, 24.0) / 255.0, mix(0.35, 0.18, abs(crystal)));
+    float rim = exp(-abs(dist + 1.5) * 0.58) * fx;
+    float bevel = exp(-abs(dist + 4.0) * 0.42) * fx;
     float edge_light = max(dot(normal, normalize(vec2(-0.55, -0.84))), 0.0);
     color *= 1.0 - rim * 0.78;
     color += vec3(0.48, 0.57, 0.72) * bevel * (0.12 + 0.23 * edge_light);
@@ -744,7 +745,7 @@ impl GpuBlur {
                     (src.loc.x / f64::from(blurred_size.w)) as f32, (src.loc.y / f64::from(blurred_size.h)) as f32,
                     (src.size.w / f64::from(blurred_size.w)) as f32, (src.size.h / f64::from(blurred_size.h)) as f32,
                 )),
-                Uniform::new("crystal", if *radius < 0.0 { 0.0f32 } else if crystal_style() { 1.0f32 } else { 0.0f32 }),
+                Uniform::new("crystal", if !crystal_style() { 0.0f32 } else if *radius < 0.0 { -1.0f32 } else { 1.0f32 }),
             ];
             if frame.render_texture_from_to(&blurred, src, dest, &[Rectangle::from_size(dest.size)], &[], Transform::Normal, 1.0, Some(&self.mask), &uniforms).is_err() {
                 return false;
