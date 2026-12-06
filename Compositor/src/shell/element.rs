@@ -213,6 +213,7 @@ impl WindowElement {
     pub(crate) fn is_vfx_overlay(&self) -> bool { self.role() == WindowRole::VfxOverlay }
     pub(crate) fn is_session_selector(&self) -> bool { self.role() == WindowRole::SessionSelector }
     pub(crate) fn is_lockscreen(&self) -> bool { self.role() == WindowRole::Lockscreen }
+    pub(crate) fn is_welcomer(&self) -> bool { self.window_title().starts_with("Voltrix Welcomer") }
     pub(crate) fn is_authentication_surface(&self) -> bool {
         matches!(self.role(), WindowRole::SessionSelector | WindowRole::Lockscreen)
             || is_authentication_title(&self.window_title())

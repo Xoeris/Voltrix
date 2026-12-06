@@ -2408,9 +2408,13 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
         let committed = |role: crate::shell::WindowRole| self.space.elements()
             .filter(|window| window.alive() && window.role() == role && window.bbox().size.w > 0 && window.bbox().size.h > 0)
             .count();
-        let ready = outputs > 0
-            && committed(crate::shell::WindowRole::Overlay) >= outputs
-            && committed(crate::shell::WindowRole::Background) >= outputs;
+        // The first-run Welcomer is the whole screen and has no Overlay or Background surfaces; without this the
+        // session selector would sit opaque over it until its 10 second wait for the marker runs out.
+        let welcomer_committed = self.welcomer_active && self.space.elements()
+            .any(|window| window.alive() && window.is_welcomer() && window.bbox().size.w > 0 && window.bbox().size.h > 0);
+        let ready = outputs > 0 && (welcomer_committed
+            || (committed(crate::shell::WindowRole::Overlay) >= outputs
+                && committed(crate::shell::WindowRole::Background) >= outputs));
         if !ready { self.desktop_ready_since = None; return; }
         let since = *self.desktop_ready_since.get_or_insert_with(Instant::now);
         // Give Avalonia time to draw the first frames of both surfaces.
