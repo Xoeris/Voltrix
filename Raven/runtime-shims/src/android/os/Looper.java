@@ -1,6 +1,6 @@
 package android.os;
 
-public final class Looper {
+public final class Looper extends com.xoeris.raven.gen.LooperBase {
     private static final ThreadLocal<Looper> THREAD_LOCAL = new ThreadLocal<>();
     private static volatile Looper mainLooper;
 

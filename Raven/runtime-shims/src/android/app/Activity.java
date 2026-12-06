@@ -1,13 +1,12 @@
 package android.app;
 
 import android.content.Context;
-import android.content.ContextWrapper;
 import android.os.Bundle;
 import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 
-public class Activity extends ContextWrapper {
+public class Activity extends com.xoeris.raven.gen.ActivityBase {
     private volatile boolean finishing;
     private View contentView;
     private Runnable onInvalidate;
@@ -16,9 +15,16 @@ public class Activity extends ContextWrapper {
         super();
     }
 
+    private Application application;
+
     public final void attachRavenContext(Context base) {
         attachBaseContext(base);
     }
+
+    public final void attachRavenApplication(Application app) { this.application = app; }
+
+    @Override
+    public final Application getApplication() { return application; }
 
     public final void setRavenInvalidateCallback(Runnable cb) {
         this.onInvalidate = cb;

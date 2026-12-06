@@ -1,6 +1,6 @@
 package android.view;
 
-public final class KeyEvent {
+public final class KeyEvent extends com.xoeris.raven.gen.KeyEventBase {
     public static final int ACTION_DOWN = 0;
     public static final int ACTION_UP = 1;
 

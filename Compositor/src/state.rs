@@ -641,7 +641,9 @@ pub struct AnvilState<BackendData: Backend + 'static> {
     pub(crate) session_manager_mode: bool,
     session_selector_command: Option<PathBuf>,
     desktop_shell_command: Option<PathBuf>,
+    welcomer_command: Option<PathBuf>,
     session_selector_active: bool,
+    welcomer_active: bool,
     lock_command: Option<PathBuf>,
     vaulter_command: Option<PathBuf>,
     pub(crate) frame_asset_dir: Option<PathBuf>,
@@ -995,7 +997,8 @@ impl<BackendData: Backend> XdgDecorationHandler for AnvilState<BackendData> {
             .find(|window| window.wl_surface().as_deref() == Some(toplevel.wl_surface()))
             .is_some_and(|window| window.is_lockscreen() || window.is_session_selector()
                 || window.window_title().starts_with("Voltrix Session")
-                || window.window_title().starts_with("Voltrix Lock Screen"));
+                || window.window_title().starts_with("Voltrix Lock Screen")
+                || window.window_title().starts_with("Voltrix Welcomer"));
         // Authentication UIs explicitly opt out of client chrome. Negotiate
         // ClientSide for them so the compositor does not ask Avalonia to draw
         // a server title bar while its auth role is still being classified.
@@ -1010,7 +1013,8 @@ impl<BackendData: Backend> XdgDecorationHandler for AnvilState<BackendData> {
             .map(|window| {
                 let auth = window.is_lockscreen() || window.is_session_selector()
                     || window.window_title().starts_with("Voltrix Session")
-                    || window.window_title().starts_with("Voltrix Lock Screen");
+                    || window.window_title().starts_with("Voltrix Lock Screen")
+                    || window.window_title().starts_with("Voltrix Welcomer");
                 (window.role() != crate::shell::WindowRole::Application || auth, auth)
             })
             .unwrap_or((false, false));
@@ -1034,7 +1038,8 @@ impl<BackendData: Backend> XdgDecorationHandler for AnvilState<BackendData> {
             .map(|window| {
                 let auth = window.is_lockscreen() || window.is_session_selector()
                     || window.window_title().starts_with("Voltrix Session")
-                    || window.window_title().starts_with("Voltrix Lock Screen");
+                    || window.window_title().starts_with("Voltrix Lock Screen")
+                    || window.window_title().starts_with("Voltrix Welcomer");
                 (window.role() != crate::shell::WindowRole::Application || auth, auth)
             })
             .unwrap_or((false, false));
@@ -1297,8 +1302,20 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
             && std::env::var("VOLTRIX_SESSION_MANAGER").as_deref() == Ok("1");
         let session_selector_command = std::env::var_os("VOLTRIX_SESSION_SELECTOR").map(PathBuf::from);
         let desktop_shell_command = std::env::var_os("VOLTRIX_DESKTOP_SHELL").map(PathBuf::from);
+        let welcomer_command = std::env::var_os("VOLTRIX_WELCOMER").map(PathBuf::from).or_else(|| {
+            let installed = PathBuf::from("/usr/lib/voltrix/VoltWlc");
+            if installed.exists() { return Some(installed); }
+            let shell = desktop_shell_command.as_ref().or(shell_command.as_ref())?;
+            let sibling = shell.with_file_name("VoltWlc");
+            if sibling.exists() { return Some(sibling); }
+            let source_root = shell.ancestors().nth(5)?;
+            let development = source_root.join("Welcomer/bin/Release/net8.0/VoltWlc");
+            development.exists().then_some(development)
+        });
         let session_selector_active = session_manager_mode && !authenticated_handoff && (!BackendData::IS_NESTED
             || std::env::var("VOLTRIX_PREVIEW_SELECTOR").as_deref() == Ok("1"));
+        let welcomer_active = !session_selector_active && should_run_welcomer(welcomer_command.as_ref());
+        let shell_command = if welcomer_active { welcomer_command.clone() } else { shell_command };
         SESSION_SELECTOR_ACTIVE.store(session_selector_active, std::sync::atomic::Ordering::Relaxed);
         let recovery_status_path = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
@@ -1564,6 +1581,10 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
                                 }
                                 let _ = stream.write_all(if success { b"1" } else { b"0" });
                             }
+                            b"complete-welcomer" if credentials.uid == unsafe { libc::geteuid() } => {
+                                let success = data.complete_welcomer();
+                                let _ = stream.write_all(if success { b"1" } else { b"0" });
+                            }
                             b"unlock" if data.lock_process.as_ref().is_some_and(|lock| lock.id() == credentials.pid as u32) => {
                                 let _ = stream.write_all(b"1");
                                 if data.locked {
@@ -1686,7 +1707,9 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
             session_manager_mode,
             session_selector_command,
             desktop_shell_command,
+            welcomer_command,
             session_selector_active,
+            welcomer_active,
             shell_build_watch: shell_command.as_deref().map(ShellBuildWatch::new),
             lock_build_watch: lock_command.as_deref().map(ShellBuildWatch::new),
             shell_command,
@@ -2301,7 +2324,13 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
             tracing::warn!("start-desktop refused: no desktop shell command configured");
             return false;
         };
-        self.shell_command = Some(command);
+        let run_welcomer = self.preserved_desktop.is_none() && should_run_welcomer(self.welcomer_command.as_ref());
+        self.welcomer_active = run_welcomer;
+        self.shell_command = Some(if run_welcomer {
+            self.welcomer_command.clone().unwrap_or(command)
+        } else {
+            command
+        });
         self.session_selector_active = false;
         SESSION_SELECTOR_ACTIVE.store(false, std::sync::atomic::Ordering::Relaxed);
         self.publish_recovery_status(true);
@@ -2320,6 +2349,26 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
         for (window, location) in auth_surfaces { self.space.map_element(window, location, true); }
         if let Some(mut child) = outgoing { std::thread::spawn(move || { let _ = child.wait(); }); }
         for output in self.space.outputs() { self.backend_data.reset_buffers(output); }
+        true
+    }
+
+    pub fn complete_welcomer(&mut self) -> bool {
+        if !self.welcomer_active {
+            return false;
+        }
+        let (Some(command), Some(socket_name)) = (self.desktop_shell_command.clone(), self.socket_name.clone()) else {
+            return false;
+        };
+        self.welcomer_active = false;
+        self.shell_command = Some(command);
+        let outgoing = self.shell_process.take();
+        self.start_shell_process(&socket_name);
+        if let Some(mut child) = outgoing {
+            std::thread::spawn(move || { let _ = child.wait(); });
+        }
+        for output in self.space.outputs() {
+            self.backend_data.reset_buffers(output);
+        }
         true
     }
 
@@ -4616,6 +4665,19 @@ impl<BackendData: Backend> AnvilState<BackendData> {
             }
         }
     }
+}
+
+fn should_run_welcomer(welcomer_command: Option<&PathBuf>) -> bool {
+    let Some(cmd) = welcomer_command else { return false; };
+    if !cmd.exists() { return false; }
+    if std::env::var("VOLTRIX_SKIP_WELCOMER").as_deref() == Ok("1") { return false; }
+    if std::env::var("VOLTRIX_FORCE_WELCOMER").as_deref() == Ok("1") { return true; }
+    let config_root = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")));
+    let Some(config_root) = config_root else { return false; };
+    !config_root.join("voltrix/welcomer-completed.json").exists()
 }
 
 fn zoom_rect(rect: Rectangle<i32, Logical>, centre: Point<f64, Logical>, factor: f64) -> Rectangle<i32, Logical> {

@@ -1,0 +1,124 @@
+import jdk.internal.org.objectweb.asm.*;
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.jar.*;
+import java.util.zip.*;
+
+/**
+ * Rewrites the SDK stub android.jar into a "lenient" jar: every method body returns a default value and every constructor
+ * calls a super constructor with default arguments, instead of throwing "Stub!". Local build artifact, never bundled.
+ *
+ * Run: java --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED Lenient.java <in.jar> <out.jar>
+ */
+public class Lenient {
+    static final Map<String, byte[]> CLASSES = new HashMap<>();
+    static final Map<String, List<String>> CTORS = new HashMap<>();   // class -> constructor descriptors
+    static final Map<String, String> SUPER = new HashMap<>();
+
+    public static void main(String[] a) throws Exception {
+        List<String> order = new ArrayList<>();
+        try (ZipFile in = new ZipFile(a[0])) {
+            for (var e = in.entries(); e.hasMoreElements();) {
+                ZipEntry ze = e.nextElement();
+                if (!ze.getName().endsWith(".class")) continue;
+                byte[] b = in.getInputStream(ze).readAllBytes();
+                String name = ze.getName().substring(0, ze.getName().length() - 6);
+                CLASSES.put(name, b);
+                order.add(name);
+                ClassReader cr = new ClassReader(b);
+                SUPER.put(name, cr.getSuperName());
+                List<String> ctors = new ArrayList<>();
+                cr.accept(new ClassVisitor(Opcodes.ASM9) {
+                    @Override public MethodVisitor visitMethod(int acc, String n, String d, String s, String[] ex) {
+                        if (n.equals("<init>") && (acc & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED)) != 0) ctors.add(d);
+                        return null;
+                    }
+                }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                CTORS.put(name, ctors);
+            }
+        }
+        int done = 0, skipped = 0;
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(Path.of(a[1])))) {
+            for (String name : order) {
+                byte[] b = CLASSES.get(name);
+                byte[] r;
+                try { r = rewrite(name, b); } catch (RuntimeException ex) { r = null; if (skipped < 3) System.err.println(name + ": " + ex); }
+                if (r == null) { skipped++; r = b; }   // enums etc.: keep the original stub class
+                out.putNextEntry(new ZipEntry(name + ".class"));
+                out.write(r);
+                out.closeEntry();
+                done++;
+            }
+        }
+        System.out.println("lenient: " + done + " classes rewritten, " + skipped + " skipped");
+    }
+
+    static byte[] rewrite(String className, byte[] bytes) {
+        ClassReader cr = new ClassReader(bytes);
+        if ((cr.getAccess() & Opcodes.ACC_ENUM) != 0) return null;
+        ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_MAXS);
+        cr.accept(new ClassVisitor(Opcodes.ASM9, cw) {
+            @Override public MethodVisitor visitMethod(int acc, String n, String d, String sig, String[] ex) {
+                if ((acc & Opcodes.ACC_ABSTRACT) != 0) return super.visitMethod(acc, n, d, sig, ex);
+                final MethodVisitor target = super.visitMethod(acc & ~Opcodes.ACC_NATIVE, n, d, sig, ex);
+                return new MethodVisitor(Opcodes.ASM9, null) {   // discard the stub body, emit our own at visitEnd
+                    @Override public void visitEnd() {
+                        target.visitCode();
+                        if (n.equals("<clinit>")) { target.visitInsn(Opcodes.RETURN); }
+                        else if (n.equals("<init>")) { emitCtor(target, className, d); }
+                        else emitDefault(target, Type.getReturnType(d));
+                        target.visitMaxs(0, 0);
+                        target.visitEnd();
+                    }
+                };
+            }
+        }, ClassReader.SKIP_FRAMES);
+        return cw.toByteArray();
+    }
+
+    static void pushDefault(MethodVisitor mv, Type t) {
+        switch (t.getSort()) {
+            case Type.BOOLEAN, Type.BYTE, Type.CHAR, Type.SHORT, Type.INT -> mv.visitInsn(Opcodes.ICONST_0);
+            case Type.LONG -> mv.visitInsn(Opcodes.LCONST_0);
+            case Type.FLOAT -> mv.visitInsn(Opcodes.FCONST_0);
+            case Type.DOUBLE -> mv.visitInsn(Opcodes.DCONST_0);
+            default -> mv.visitInsn(Opcodes.ACONST_NULL);
+        }
+    }
+
+    static void emitDefault(MethodVisitor mv, Type ret) {
+        if (ret.getSort() == Type.VOID) { mv.visitInsn(Opcodes.RETURN); return; }
+        pushDefault(mv, ret);
+        mv.visitInsn(ret.getOpcode(Opcodes.IRETURN));
+    }
+
+    static void emitCtor(MethodVisitor mv, String cls, String desc) {
+        String sup = SUPER.get(cls);
+        if (sup == null) sup = "java/lang/Object";
+        String superDesc = pickSuperCtor(sup);
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        for (Type t : Type.getArgumentTypes(superDesc)) pushDefault(mv, t);
+        mv.visitMethodInsn(Opcodes.INVOKESPECIAL, sup, "<init>", superDesc, false);
+        mv.visitInsn(Opcodes.RETURN);
+    }
+
+    static String pickSuperCtor(String sup) {
+        List<String> list = CTORS.get(sup);
+        if (list == null) {   // JDK class
+            try {
+                Class<?> c = Class.forName(sup.replace('/', '.'), false, ClassLoader.getPlatformClassLoader());
+                String best = null; int bestN = 99;
+                for (var k : c.getDeclaredConstructors()) {
+                    int m = k.getModifiers();
+                    if (!java.lang.reflect.Modifier.isPublic(m) && !java.lang.reflect.Modifier.isProtected(m)) continue;
+                    if (k.getParameterCount() < bestN) { bestN = k.getParameterCount(); best = Type.getConstructorDescriptor(k); }
+                }
+                return best != null ? best : "()V";
+            } catch (Throwable t) { return "()V"; }
+        }
+        String best = "()V"; int bestN = 99;
+        for (String d : list) { int n = Type.getArgumentTypes(d).length; if (n < bestN) { bestN = n; best = d; } }
+        return best;
+    }
+}

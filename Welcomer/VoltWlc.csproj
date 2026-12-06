@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <EnableAvaloniaXamlCompilation>true</EnableAvaloniaXamlCompilation>
+    <AssemblyName>VoltWlc</AssemblyName>
+    <RootNamespace>VoltWlc</RootNamespace>
+    <Product>Voltrix Welcomer</Product>
+    <Version>0.1.0</Version>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <GarbageCollectionAdaptationMode>1</GarbageCollectionAdaptationMode>
+    <ConserveMemory>9</ConserveMemory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../libraries/XIME/linux/XIME/XIME.Animation/XIME.Animation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../shared/AccentTheme.cs" Link="Shared/AccentTheme.cs" />
+    <Compile Include="../shared/MarqueeTextBlock.cs" Link="Shared/MarqueeTextBlock.cs" />
+    <Compile Include="../shared/VoltrixCursorTheme.cs" Link="Shared/VoltrixCursorTheme.cs" />
+    <Compile Include="../shared/SystemTime.cs" Link="Shared/SystemTime.cs" />
+    <Compile Include="../shared/ManualDpiSettings.cs" Link="Shared/ManualDpiSettings.cs" />
+    <Compile Include="../Launcher/SvgIcon.cs" Link="Shared/SvgIcon.cs" />
+    <Compile Include="../Launcher/ChamferGeometry.cs" Link="Shared/ChamferGeometry.cs" />
+    <Compile Include="../Launcher/GlassPanel.cs" Link="Shared/GlassPanel.cs" />
+
+    <AvaloniaResource Include="../Locker/Assets/voltrix-mark.png" Link="Assets/voltrix-mark.png" />
+    <AvaloniaResource Include="../Launcher/Assets/quick-settings/xoeris_wifi_4_bar.svg" Link="Assets/icons/xoeris_wifi_4_bar.svg" />
+    <AvaloniaResource Include="../Launcher/Assets/quick-settings/xoeris_monitor.svg" Link="Assets/icons/xoeris_monitor.svg" />
+    <AvaloniaResource Include="../Launcher/Assets/quick-settings/xoeris_power_zenith.svg" Link="Assets/icons/xoeris_power_zenith.svg" />
+
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
+  </ItemGroup>
+</Project>

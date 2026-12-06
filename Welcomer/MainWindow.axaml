@@ -1,0 +1,454 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:volt="using:VoltDsk"
+        x:Class="VoltWlc.MainWindow"
+        Title="Voltrix Welcomer"
+        Width="1280" Height="800" MinWidth="920" MinHeight="620"
+        CanResize="False" WindowDecorations="None"
+        Background="#090A10" Foreground="#F3F0F7"
+        WindowStartupLocation="CenterScreen"
+        Opened="Window_Opened" KeyDown="Window_KeyDown">
+
+  <Grid Name="RootGrid" Background="#090A10" ClipToBounds="True">
+    <!-- Live wallpaper layer (fades in when a wallpaper is selected) -->
+    <Image Name="BackdropWallpaper" Stretch="UniformToFill" Opacity="0.34" IsHitTestVisible="False" />
+
+    <!-- Deep atmospheric vignette -->
+    <Border IsHitTestVisible="False">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+          <GradientStop Color="#E6090A10" Offset="0" />
+          <GradientStop Color="#B80D0F18" Offset="0.5" />
+          <GradientStop Color="#EA08090F" Offset="1" />
+        </LinearGradientBrush>
+      </Border.Background>
+    </Border>
+
+    <!-- VSync-animated ambient aurora blobs -->
+    <Canvas Name="AuroraCanvas" IsHitTestVisible="False" ClipToBounds="True">
+      <Ellipse Name="AuroraOrbA" Width="620" Height="620" Canvas.Left="-120" Canvas.Top="-140">
+        <Ellipse.Fill>
+          <RadialGradientBrush>
+            <GradientStop Color="{DynamicResource AccentColorA28}" Offset="0" />
+            <GradientStop Color="{DynamicResource AccentColorA0A}" Offset="0.55" />
+            <GradientStop Color="{DynamicResource AccentColorA00}" Offset="1" />
+          </RadialGradientBrush>
+        </Ellipse.Fill>
+      </Ellipse>
+      <Ellipse Name="AuroraOrbB" Width="540" Height="540" Canvas.Left="760" Canvas.Top="340">
+        <Ellipse.Fill>
+          <RadialGradientBrush>
+            <GradientStop Color="{DynamicResource AccentColorA20}" Offset="0" />
+            <GradientStop Color="#144860FF" Offset="0.52" />
+            <GradientStop Color="#00000000" Offset="1" />
+          </RadialGradientBrush>
+        </Ellipse.Fill>
+      </Ellipse>
+    </Canvas>
+
+    <!-- ================================================================ -->
+    <!-- STAGE 0: HELLO / WELCOME SPLASH (Windows Hello / Android Setup)  -->
+    <!-- ================================================================ -->
+    <Grid Name="HelloStage" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="48">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Top corner badge -->
+        <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Image Source="avares://VoltWlc/Assets/voltrix-mark.png" Width="28" Height="28" Stretch="Uniform" />
+            <TextBlock Text="VOLTRIX" FontSize="12" FontWeight="Bold" LetterSpacing="3" Foreground="{DynamicResource AccentAFF}" VerticalAlignment="Center" />
+          </StackPanel>
+          <Border Grid.Column="2" Background="#44181924" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="14" Padding="12,5">
+            <TextBlock Name="HostInfoBadge" Text="FIRST-TIME SETUP" FontSize="10.5" LetterSpacing="1.2" Foreground="#C4C5D6" />
+          </Border>
+        </Grid>
+
+        <!-- Center hero greeting -->
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20">
+          <Border Width="108" Height="108" CornerRadius="30" HorizontalAlignment="Center"
+                  Background="#33181924" BorderBrush="{DynamicResource AccentA66}" BorderThickness="1.5">
+            <Image Source="avares://VoltWlc/Assets/voltrix-mark.png" Width="62" Height="62" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+
+          <TextBlock Name="HelloGreetingText" Text="Hello" FontSize="68" FontWeight="Bold"
+                     HorizontalAlignment="Center" TextAlignment="Center" Foreground="#FFFFFF" />
+
+          <TextBlock Name="HelloSubtitleText" Text="Welcome to Voltrix. Let's make this workspace yours in a few quick steps."
+                     FontSize="16" Foreground="#B5B7C9" HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="540" TextWrapping="Wrap" />
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14" Margin="0,16,0,0">
+            <Button Name="StartSetupButton" Classes="primary-cta" Content="Get Started  →" MinWidth="210" Click="StartSetup_Click" />
+            <Button Name="SkipSetupButton" Classes="secondary-cta" Content="Skip for now" MinWidth="136" Click="SkipSetup_Click" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Bottom subtle footer -->
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+          <TextBlock Text="YOUR SPACE. YOUR RULES." FontSize="10" LetterSpacing="2.2" Foreground="#7A7E94" VerticalAlignment="Center" />
+          <TextBlock Name="PreviewModeHint" Grid.Column="2" Text="" FontSize="10.5" Foreground="{DynamicResource AccentA99}" VerticalAlignment="Center" />
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <!-- ================================================================ -->
+    <!-- STAGE 1: MORPHING GLASS WIZARD SHELL                             -->
+    <!-- ================================================================ -->
+    <volt:GlassPanel Name="WizardShell"
+                     IsVisible="False"
+                     Width="920" Height="640"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                     CornerRadius="22"
+                     Background="#CC13141D"
+                     BorderThickness="1.5"
+                     GoldGradientBorder="True"
+                     Padding="32,26">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="20">
+        <!-- Header: Brand + Morphing Step Pills + Counter -->
+        <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Image Source="avares://VoltWlc/Assets/voltrix-mark.png" Width="26" Height="26" Stretch="Uniform" />
+            <StackPanel Spacing="1">
+              <TextBlock Text="VOLTRIX WELCOMER" FontSize="11" FontWeight="Bold" LetterSpacing="2.2" Foreground="{DynamicResource AccentAFF}" />
+              <TextBlock Name="StepCategoryText" Text="APPEARANCE &amp; MATERIAL" FontSize="10" LetterSpacing="1.4" Foreground="#8C90A6" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Animated Morph Step Indicator Rail -->
+          <StackPanel Name="StepDotsPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+            <Border Name="StepDot0" Width="32" Height="7" CornerRadius="4" Background="{DynamicResource AccentAFF}" />
+            <Border Name="StepDot1" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
+            <Border Name="StepDot2" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
+            <Border Name="StepDot3" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
+            <Border Name="StepDot4" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
+            <Border Name="StepDot5" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
+            <Border Name="StepDot6" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
+          </StackPanel>
+
+          <TextBlock Name="StepCounterText" Grid.Column="2" Text="01 / 07" FontSize="12" FontWeight="Bold" LetterSpacing="1.6" Foreground="#A7AAC0" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Step Content Viewport -->
+        <Grid Grid.Row="1" ClipToBounds="True">
+
+          <!-- STEP 0: APPEARANCE & MATERIAL -->
+          <ScrollViewer Name="StepAppearance" IsVisible="True" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="20" Margin="0,4,4,4">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Choose your Voltrix style" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+                <TextBlock Text="Changes apply live so you can see how corners, glass, and blur feel right away." FontSize="13.5" Foreground="#A4A7BC" />
+              </StackPanel>
+
+              <!-- Panel Shape -->
+              <StackPanel Spacing="10">
+                <TextBlock Text="PANEL &amp; WINDOW SHAPE" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="#8E92A8" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                  <Button Name="ThemeRoundedCard" Classes="choice-card selected" Click="SelectRoundedTheme_Click">
+                    <StackPanel Spacing="8">
+                      <Border Height="52" CornerRadius="14" Background="#44242636" BorderBrush="{DynamicResource AccentA88}" BorderThickness="1.5" Padding="12,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <Border Width="14" Height="14" CornerRadius="7" Background="{DynamicResource AccentAFF}" />
+                          <Border Width="68" Height="8" CornerRadius="4" Background="#55FFFFFF" />
+                        </StackPanel>
+                      </Border>
+                      <TextBlock Text="Rounded" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF" />
+                      <TextBlock Text="Fluid 18px curves with soft concave sidebar arcs." FontSize="12" Foreground="#9EA1B6" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Name="ThemeSharpedCard" Grid.Column="1" Classes="choice-card" Click="SelectSharpedTheme_Click">
+                    <StackPanel Spacing="8">
+                      <Border Height="52" CornerRadius="2" Background="#44242636" BorderBrush="#55607088" BorderThickness="1.5" Padding="12,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                          <Border Width="14" Height="14" CornerRadius="0" Background="{DynamicResource AccentAFF}" />
+                          <Border Width="68" Height="8" CornerRadius="0" Background="#55FFFFFF" />
+                        </StackPanel>
+                      </Border>
+                      <TextBlock Text="Sharped" FontSize="15" FontWeight="Bold" Foreground="#FFFFFF" />
+                      <TextBlock Text="Precision chamfered edges with architectural geometry." FontSize="12" Foreground="#9EA1B6" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Button>
+                </Grid>
+              </StackPanel>
+
+              <!-- Material & Blur -->
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="GLASS MATERIAL" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="#8E92A8" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="MaterialCrystalBtn" Classes="pill-chip selected" Content="Crystal" Click="SelectCrystal_Click" />
+                    <Button Name="MaterialGlassBtn" Classes="pill-chip" Content="Glass" Click="SelectGlass_Click" />
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="10">
+                  <TextBlock Text="BLUR QUALITY" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="#8E92A8" />
+                  <WrapPanel Orientation="Horizontal">
+                    <Button Name="BlurRealtimeBtn" Classes="pill-chip" Content="Realtime" Margin="0,0,8,8" Click="SelectBlur_Click" Tag="realtime" />
+                    <Button Name="BlurHighBtn" Classes="pill-chip" Content="High" Margin="0,0,8,8" Click="SelectBlur_Click" Tag="high" />
+                    <Button Name="BlurBalancedBtn" Classes="pill-chip selected" Content="Balanced" Margin="0,0,8,8" Click="SelectBlur_Click" Tag="balanced" />
+                    <Button Name="BlurWallpaperBtn" Classes="pill-chip" Content="Wallpaper" Margin="0,0,8,8" Click="SelectBlur_Click" Tag="wallpaper" />
+                    <Button Name="BlurOffBtn" Classes="pill-chip" Content="Off" Margin="0,0,8,8" Click="SelectBlur_Click" Tag="off" />
+                  </WrapPanel>
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- STEP 1: ACCENT COLOR & WALLPAPER -->
+          <ScrollViewer Name="StepPersonalize" IsVisible="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="20" Margin="0,4,4,4">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Pick your accent &amp; wallpaper" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+                <TextBlock Text="Every Voltrix app — Launcher, Filewave, Musify, Settings, and HIDE — follows your accent live." FontSize="13.5" Foreground="#A4A7BC" />
+              </StackPanel>
+
+              <!-- Accent Swatches -->
+              <StackPanel Spacing="10">
+                <TextBlock Text="ACCENT COLOR" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="#8E92A8" />
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <StackPanel Name="AccentSwatchesPanel" Orientation="Horizontal" Spacing="10" />
+                  <TextBox Name="CustomAccentBox" Width="116" MaxLength="7" Text="#FFE600" PlaceholderText="#RRGGBB" KeyDown="CustomAccentBox_KeyDown" />
+                  <Button Classes="pill-chip" Content="Apply" Click="ApplyCustomAccent_Click" />
+                </StackPanel>
+              </StackPanel>
+
+              <!-- Wallpapers -->
+              <StackPanel Spacing="10">
+                <TextBlock Text="WALLPAPER" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="#8E92A8" />
+                <WrapPanel Name="WallpaperGallery" Orientation="Horizontal" />
+                <TextBlock Name="WallpaperStatusText" Text="" FontSize="12" Foreground="#9EA1B6" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- STEP 2: CONNECTIVITY (WI-FI) -->
+          <Grid Name="StepNetwork" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14" Margin="0,4,4,4">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="5">
+                <TextBlock Text="Connect to a network" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+                <TextBlock Text="Join Wi-Fi now for updates and apps, or skip to continue offline." FontSize="13.5" Foreground="#A4A7BC" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Name="RefreshWifiButton" Classes="pill-chip" Content="Scan Wi-Fi" Click="RefreshWifi_Click" />
+                <Button Name="SkipWifiButton" Classes="ghost-link" Content="Skip Wi-Fi →" Click="SkipWifi_Click" />
+              </StackPanel>
+            </Grid>
+
+            <Border Grid.Row="1" Background="#55181924" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="12" Padding="14,10">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <volt:SvgIcon Source="avares://VoltWlc/Assets/icons/xoeris_wifi_4_bar.svg" Width="20" Height="20" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" />
+                <TextBlock Name="NetworkStatusBanner" Grid.Column="1" Text="Checking network status..." FontSize="13" Foreground="#D8DAE8" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+              <StackPanel Name="WifiListPanel" Spacing="8" />
+            </ScrollViewer>
+
+            <!-- Morphing inline Wi-Fi password bar -->
+            <Border Name="WifiPasswordCard" Grid.Row="3" IsVisible="False"
+                    Background="#CC1A1B26" BorderBrush="{DynamicResource AccentA88}" BorderThickness="1.2"
+                    CornerRadius="14" Padding="16,12">
+              <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                <TextBlock Name="WifiSelectedSsidText" Grid.ColumnSpan="3" Text="Connect to Wi-Fi" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource AccentAFF}" />
+                <TextBox Name="WifiPasswordBox" Grid.Row="1" PasswordChar="●" PlaceholderText="Enter Wi-Fi password" KeyDown="WifiPasswordBox_KeyDown" />
+                <Button Name="WifiConnectBtn" Grid.Row="1" Grid.Column="1" Classes="primary-cta" Content="Connect" Padding="18,10" Click="WifiConnect_Click" />
+                <Button Grid.Row="1" Grid.Column="2" Classes="secondary-cta" Content="Cancel" Padding="14,10" Click="WifiCancel_Click" />
+              </Grid>
+            </Border>
+          </Grid>
+
+          <!-- STEP 3: USER & ROOT ACCOUNT SETUP -->
+          <ScrollViewer Name="StepAccounts" IsVisible="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="18" Margin="0,4,4,4">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="5">
+                  <TextBlock Text="User &amp; Root account setup" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+                  <TextBlock Text="Configure your Voltrix user profile and administrator (root) credentials, or keep your current system accounts." FontSize="13.5" Foreground="#A4A7BC" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="ghost-link" Content="Keep existing →" VerticalAlignment="Center" Click="SkipAccounts_Click" />
+              </Grid>
+
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                <!-- User Account Card -->
+                <Border Background="#55161722" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="14" Padding="18">
+                  <StackPanel Spacing="12">
+                    <TextBlock Text="USER ACCOUNT" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="{DynamicResource AccentAFF}" />
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="Display Name" FontSize="11.5" Foreground="#9EA1B6" />
+                      <TextBox Name="DisplayNameBox" PlaceholderText="Your full name" />
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="Username" FontSize="11.5" Foreground="#9EA1B6" />
+                      <TextBox Name="UsernameBox" PlaceholderText="linux username" />
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="New User Password (optional)" FontSize="11.5" Foreground="#9EA1B6" />
+                      <TextBox Name="UserPasswordBox" PasswordChar="●" PlaceholderText="Leave blank to keep current" />
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                      <TextBlock Text="Confirm User Password" FontSize="11.5" Foreground="#9EA1B6" />
+                      <TextBox Name="UserPasswordConfirmBox" PasswordChar="●" PlaceholderText="Confirm password" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <!-- Root Account Card -->
+                <Border Grid.Column="1" Background="#55161722" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="14" Padding="18">
+                  <StackPanel Spacing="12">
+                    <TextBlock Text="ROOT (ADMINISTRATOR)" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="{DynamicResource AccentAFF}" />
+                    <TextBlock Text="Root controls system-level updates, services, and hardware access." FontSize="12" Foreground="#9EA1B6" TextWrapping="Wrap" />
+                    <CheckBox Name="SamePasswordForRootCheck" Content="Use the same password for root" IsChecked="True" Foreground="#E6E6F2" Click="SamePasswordForRoot_Click" />
+                    <StackPanel Name="RootPasswordFields" Spacing="10" IsVisible="False">
+                      <StackPanel Spacing="5">
+                        <TextBlock Text="Root Password" FontSize="11.5" Foreground="#9EA1B6" />
+                        <TextBox Name="RootPasswordBox" PasswordChar="●" PlaceholderText="Enter root password" />
+                      </StackPanel>
+                      <StackPanel Spacing="5">
+                        <TextBlock Text="Confirm Root Password" FontSize="11.5" Foreground="#9EA1B6" />
+                        <TextBox Name="RootPasswordConfirmBox" PasswordChar="●" PlaceholderText="Confirm root password" />
+                      </StackPanel>
+                    </StackPanel>
+                    <Button Name="ApplyAccountBtn" Classes="pill-chip" Content="Apply Account Settings" HorizontalAlignment="Left" Margin="0,6,0,0" Click="ApplyAccount_Click" />
+                    <TextBlock Name="AccountStatusText" Text="" FontSize="12" Foreground="#B5B8CC" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- STEP 4: CHECK FOR UPDATES -->
+          <ScrollViewer Name="StepUpdates" IsVisible="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="20" Margin="0,4,4,4">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="5">
+                  <TextBlock Text="Check for Voltrix updates" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+                  <TextBlock Text="Make sure your compositor, shell, and native apps have the latest improvements." FontSize="13.5" Foreground="#A4A7BC" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="ghost-link" Content="Skip updates →" VerticalAlignment="Center" Click="SkipUpdates_Click" />
+              </Grid>
+
+              <Border Background="#55161722" BorderBrush="{DynamicResource AccentA66}" BorderThickness="1.2" CornerRadius="16" Padding="24,22">
+                <StackPanel Spacing="14">
+                  <TextBlock Name="UpdateStatusBadge" Text="READY TO CHECK" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="{DynamicResource AccentAFF}" />
+                  <TextBlock Name="UpdateStatusTitle" Text="Checking Voltrix update channel..." FontSize="20" FontWeight="Bold" Foreground="#FFFFFF" />
+                  <TextBlock Name="UpdateStatusDetail" Text="Inspecting installed version and repository status." FontSize="13" Foreground="#A9ACC0" TextWrapping="Wrap" />
+                  <ProgressBar Name="UpdateProgressBar" IsIndeterminate="True" Height="4" Foreground="{DynamicResource AccentAFF}" Background="#2AFFFFFF" CornerRadius="2" IsVisible="False" />
+                  <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+                    <Button Name="CheckUpdatesBtn" Classes="pill-chip" Content="Check Again" Click="CheckUpdates_Click" />
+                    <Button Name="InstallUpdatesBtn" Classes="primary-cta" Content="Pull Updates" Padding="18,10" IsVisible="False" Click="InstallUpdates_Click" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- STEP 5: DISPLAY & PREFERENCES -->
+          <ScrollViewer Name="StepDisplay" IsVisible="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="22" Margin="0,4,4,4">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Display, cursor &amp; time" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+                <TextBlock Text="Dial in comfortable scaling and clock preferences for your screen." FontSize="13.5" Foreground="#A4A7BC" />
+              </StackPanel>
+
+              <StackPanel Spacing="10">
+                <TextBlock Text="INTERFACE SCALE" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="#8E92A8" />
+                <StackPanel Name="ScaleOptionsPanel" Orientation="Horizontal" Spacing="10">
+                  <Button Classes="pill-chip selected" Content="100%" Tag="1.0" Click="SelectScale_Click" />
+                  <Button Classes="pill-chip" Content="125%" Tag="1.25" Click="SelectScale_Click" />
+                  <Button Classes="pill-chip" Content="150%" Tag="1.5" Click="SelectScale_Click" />
+                  <Button Classes="pill-chip" Content="175%" Tag="1.75" Click="SelectScale_Click" />
+                  <Button Classes="pill-chip" Content="200%" Tag="2.0" Click="SelectScale_Click" />
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Spacing="10">
+                <TextBlock Text="CURSOR SIZE" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="#8E92A8" />
+                <StackPanel Name="CursorOptionsPanel" Orientation="Horizontal" Spacing="10">
+                  <Button Classes="pill-chip selected" Content="24 px (Default)" Tag="24" Click="SelectCursor_Click" />
+                  <Button Classes="pill-chip" Content="32 px (Medium)" Tag="32" Click="SelectCursor_Click" />
+                  <Button Classes="pill-chip" Content="40 px (Large)" Tag="40" Click="SelectCursor_Click" />
+                  <Button Classes="pill-chip" Content="48 px (Extra Large)" Tag="48" Click="SelectCursor_Click" />
+                </StackPanel>
+              </StackPanel>
+
+              <StackPanel Spacing="10">
+                <TextBlock Text="CLOCK FORMAT" FontSize="10.5" FontWeight="Bold" LetterSpacing="1.8" Foreground="#8E92A8" />
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <Button Name="Clock24Btn" Classes="pill-chip selected" Content="24-Hour  (16:30)" Click="SelectClock24_Click" />
+                  <Button Name="Clock12Btn" Classes="pill-chip" Content="12-Hour  (4:30 PM)" Click="SelectClock12_Click" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- STEP 4: MEET VOLTRIX & FINISH -->
+          <ScrollViewer Name="StepFinish" IsVisible="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="20" Margin="0,4,4,4">
+              <StackPanel Spacing="6">
+                <TextBlock Text="You're all set for Voltrix" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+                <TextBlock Text="Here's a quick look at your workspace summary and signature gestures." FontSize="13.5" Foreground="#A4A7BC" />
+              </StackPanel>
+
+              <!-- Summary Banner -->
+              <Border Background="#55181924" BorderBrush="{DynamicResource AccentA66}" BorderThickness="1.2" CornerRadius="14" Padding="18,14">
+                <WrapPanel Name="SummaryChipsPanel" Orientation="Horizontal" />
+              </Border>
+
+              <!-- Quick Feature Highlights -->
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
+                <Border Background="#55161722" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="14" Padding="16">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="01 / SIDEBAR" FontSize="10" FontWeight="Bold" LetterSpacing="1.6" Foreground="{DynamicResource AccentAFF}" />
+                    <TextBlock Text="Quick Panels &amp; Modes" FontSize="14.5" FontWeight="Bold" Foreground="#FFFFFF" />
+                    <TextBlock Text="Hover the left rail for Wi-Fi, Bluetooth, Audio, Fans, and isolated Mode-System spaces." FontSize="12" Foreground="#9EA1B6" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Background="#55161722" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="14" Padding="16">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="02 / ISLAND" FontSize="10" FontWeight="Bold" LetterSpacing="1.6" Foreground="{DynamicResource AccentAFF}" />
+                    <TextBlock Text="Dynamic Island &amp; Morph" FontSize="14.5" FontWeight="Bold" Foreground="#FFFFFF" />
+                    <TextBlock Text="Live media controls, notifications, and VSync spring-physics overlays across the shell." FontSize="12" Foreground="#9EA1B6" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Background="#55161722" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="14" Padding="16">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="03 / CLI &amp; APPS" FontSize="10" FontWeight="Bold" LetterSpacing="1.6" Foreground="{DynamicResource AccentAFF}" />
+                    <TextBlock Text="vlt CLI &amp; Native Suite" FontSize="14.5" FontWeight="Bold" Foreground="#FFFFFF" />
+                    <TextBlock Text="Tune everything live with Settings or `vlt`, paired with Filewave, HIDE, Musify, and Aurevia." FontSize="12" Foreground="#9EA1B6" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+              </Grid>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+
+        <!-- Footer Navigation Bar -->
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+          <Button Name="BackButton" Classes="secondary-cta" Content="←  Back" MinWidth="112" IsVisible="False" Click="Back_Click" />
+
+          <TextBlock Name="FooterHintText" Grid.Column="1" Text="You can change any of these later in Voltrix Settings."
+                     FontSize="12" Foreground="#7E8298" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
+            <Button Name="NextButton" Classes="primary-cta" Content="Continue  →" MinWidth="154" Click="Next_Click" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </volt:GlassPanel>
+
+    <!-- ================================================================ -->
+    <!-- STAGE 2: FINALIZING ("Getting things ready..." Windows style)    -->
+    <!-- ================================================================ -->
+    <StackPanel Name="FinalizingStage" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="22">
+      <Border Width="96" Height="96" CornerRadius="26" HorizontalAlignment="Center"
+              Background="#33181924" BorderBrush="{DynamicResource AccentA88}" BorderThickness="1.5">
+        <Image Source="avares://VoltWlc/Assets/voltrix-mark.png" Width="56" Height="56" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+      <TextBlock Name="FinalizingTitleText" Text="Getting Voltrix ready..." FontSize="34" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" />
+      <TextBlock Name="FinalizingSubText" Text="Applying your theme, accent, and workspace preferences" FontSize="14.5" Foreground="#A9ACC0" HorizontalAlignment="Center" />
+      <ProgressBar IsIndeterminate="True" Width="260" Height="4" Foreground="{DynamicResource AccentAFF}" Background="#2AFFFFFF" CornerRadius="2" />
+    </StackPanel>
+  </Grid>
+</Window>

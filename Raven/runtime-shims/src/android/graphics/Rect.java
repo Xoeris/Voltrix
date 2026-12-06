@@ -1,6 +1,6 @@
 package android.graphics;
 
-public final class Rect {
+public final class Rect extends com.xoeris.raven.gen.RectBase {
     public int left, top, right, bottom;
 
     public Rect() {}

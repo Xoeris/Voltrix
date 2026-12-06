@@ -1,6 +1,6 @@
 package android.graphics;
 
-public final class RectF {
+public final class RectF extends com.xoeris.raven.gen.RectFBase {
     public float left, top, right, bottom;
 
     public RectF() {}

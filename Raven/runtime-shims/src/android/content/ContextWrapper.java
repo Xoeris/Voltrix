@@ -11,12 +11,13 @@ import java.io.FileOutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
-public class ContextWrapper extends Context {
+public class ContextWrapper extends com.xoeris.raven.gen.ContextWrapperBase {
     private Context base;
     private String packageName;
     private File dataDir;
     private Resources resources;
     private final Map<String, SharedPreferences> prefsCache = new HashMap<>();
+    private android.content.pm.PackageManager packageManager;
 
     public ContextWrapper() {}
 
@@ -38,6 +39,7 @@ public class ContextWrapper extends Context {
         this.base = base;
     }
 
+    @Override
     public Context getBaseContext() {
         return base;
     }
@@ -47,9 +49,15 @@ public class ContextWrapper extends Context {
         return base != null ? base.getPackageName() : packageName;
     }
 
+    private Context application;
+
+    /** Set by RavenBootstrap on the root context: the Application that getApplicationContext() returns. */
+    public final void setRavenApplication(Context app) { this.application = app; }
+
     @Override
     public Context getApplicationContext() {
-        return base != null ? base.getApplicationContext() : this;
+        if (base != null) return base.getApplicationContext();
+        return application != null ? application : this;
     }
 
     @Override
@@ -121,5 +129,29 @@ public class ContextWrapper extends Context {
             prefsDir.mkdirs();
             return new FileSharedPreferences(new File(prefsDir, n + ".xml"));
         });
+    }
+
+    @Override
+    public synchronized android.content.pm.PackageManager getPackageManager() {
+        if (base != null) return base.getPackageManager();
+        if (packageManager == null) packageManager = new com.xoeris.raven.runtime.RavenPackageManager(String.valueOf(packageName));
+        return packageManager;
+    }
+
+    @Override
+    public Context createConfigurationContext(android.content.res.Configuration overrideConfiguration) {
+        // RAVEN has one configuration. Delegate down to the root so a wrapper never answers with itself (AppCompat's
+        // ContextThemeWrapper asks this context for its Resources and would recurse forever).
+        return base != null ? base.createConfigurationContext(overrideConfiguration) : this;
+    }
+
+    @Override
+    public android.content.pm.ApplicationInfo getApplicationInfo() {
+        if (base != null) return base.getApplicationInfo();
+        android.content.pm.ApplicationInfo ai = new android.content.pm.ApplicationInfo();
+        ai.packageName = String.valueOf(packageName);
+        ai.enabled = true;
+        ai.dataDir = dataDir != null ? dataDir.getPath() : null;
+        return ai;
     }
 }

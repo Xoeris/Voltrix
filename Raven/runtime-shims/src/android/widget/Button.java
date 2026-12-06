@@ -7,7 +7,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.view.Gravity;
 
-public class Button extends TextView {
+public class Button extends com.xoeris.raven.gen.ButtonBase {
     private static final int NORMAL_BG = 0xFF3B82F6;
     private static final int PRESSED_BG = 0xFF2563EB;
 

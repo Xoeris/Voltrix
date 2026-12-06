@@ -4,7 +4,7 @@ import java.util.Comparator;
 import java.util.PriorityQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
-public final class MessageQueue {
+public final class MessageQueue extends com.xoeris.raven.gen.MessageQueueBase {
     private static final AtomicLong SEQ = new AtomicLong(0);
     private final PriorityQueue<Message> queue = new PriorityQueue<>(
             Comparator.comparingLong((Message m) -> m.when).thenComparingLong(m -> m.seq));
@@ -28,7 +28,7 @@ public final class MessageQueue {
         queue.removeIf(m -> m.target == h && m.what == what);
     }
 
-    synchronized boolean isIdle() {
+    public synchronized boolean isIdle() {
         return queue.isEmpty();
     }
 

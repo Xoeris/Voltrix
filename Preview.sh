@@ -19,16 +19,18 @@ if [[ -z "$CARGO_BIN" || ! -x "$CARGO_BIN" ]]; then
 fi
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
-    printf 'Usage: %s [--session | --stop-preview]\n  (default) Build and launch/refresh nested Voltrix preview.\n  --session Launch the session selector preview.\n  --stop-preview Stop only nested previews created by Preview.sh.\n' "$0"
+    printf 'Usage: %s [--session | --welcomer | --stop-preview]\n  (default) Build and launch/refresh nested Voltrix preview.\n  --session Launch the session selector preview.\n  --welcomer Build and launch only the Welcomer first-run setup flow.\n  --stop-preview Stop only nested previews created by Preview.sh.\n' "$0"
     exit 0
 fi
 if (($# > 1)); then printf 'Too many arguments.\n' >&2; exit 2; fi
-if [[ "${1:-}" != "" && "${1:-}" != "--session" && "${1:-}" != "--stop-preview" && "${1:-}" != "--launch-preview" ]]; then
+if [[ "${1:-}" != "" && "${1:-}" != "--session" && "${1:-}" != "--welcomer" && "${1:-}" != "--stop-preview" && "${1:-}" != "--launch-preview" ]]; then
     printf 'Unknown Preview.sh option: %s\n' "$1" >&2; exit 2
 fi
 
 PREVIEW_SELECTOR="${VOLTRIX_PREVIEW_SELECTOR:-0}"
+PREVIEW_WELCOMER=0
 if [[ "${1:-}" == "--session" ]]; then PREVIEW_SELECTOR=1; fi
+if [[ "${1:-}" == "--welcomer" ]]; then PREVIEW_WELCOMER=1; fi
 export VOLTRIX_PREVIEW_SELECTOR="$PREVIEW_SELECTOR"
 
 if [[ "$PREVIEW_FULLSCREEN" != "0" && "$PREVIEW_FULLSCREEN" != "1" ]]; then
@@ -147,6 +149,32 @@ build_preview_payload() {
     UPDATE_LOCK_STAGE=""
 }
 
+build_welcomer_preview_payload() {
+    local instance_dir="$1"
+    UPDATE_SHELL_STAGE="$(mktemp -d "$instance_dir/.shell-update.XXXXXX")"
+
+    printf 'Building Voltrix Welcomer and compositor…\n'
+    dotnet publish "$ROOT_DIR/Welcomer/VoltWlc.csproj" \
+        -c Release -r linux-x64 --self-contained false -nr:false -p:UseSharedCompilation=false -p:UseAppHost=true -o "$UPDATE_SHELL_STAGE"
+    if [[ -z "$CARGO_BIN" || ! -x "$CARGO_BIN" ]]; then
+        printf 'Rust Cargo was not found. Run ./Installer.sh --install-deps or set CARGO to its executable path.\n' >&2
+        return 127
+    fi
+    "$CARGO_BIN" build --release --manifest-path "$COMPOSITOR_DIR/Cargo.toml"
+
+    local required
+    for required in "$COMPOSITOR" "$UPDATE_SHELL_STAGE/VoltWlc"; do
+        if [[ ! -x "$required" ]]; then
+            printf 'Build did not produce the preview executable: %s\n' "$required" >&2
+            return 1
+        fi
+    done
+
+    rm -rf -- "$instance_dir/shell"
+    mv -- "$UPDATE_SHELL_STAGE" "$instance_dir/shell"
+    UPDATE_SHELL_STAGE=""
+}
+
 if [[ "${1:-}" == "--launch-preview" ]]; then
     INSTANCE_DIR="${VOLTRIX_PREVIEW_INSTANCE_DIR:?Missing detached preview directory}"
     SHELL_APP="$INSTANCE_DIR/shell/VoltDsk"
@@ -198,6 +226,34 @@ if [[ "${1:-}" == "--stop-preview" ]]; then
     exit 0
 fi
 
+# Welcomer-only preview: build only VoltWlc + Compositor and launch directly into the OOBE scene flow.
+if [[ "$PREVIEW_WELCOMER" == 1 ]]; then
+    while IFS= read -r pid; do
+        [[ -n "$pid" ]] && kill -TERM "$pid" 2>/dev/null || true
+    done < <(find_preview_pids || true)
+    INSTANCE_DIR="$(mktemp -d "$RUNTIME_DIR/voltrix-preview.XXXXXX")"
+    mkdir -p "$INSTANCE_DIR"
+    build_welcomer_preview_payload "$INSTANCE_DIR"
+    printf '%s\n' "$INSTANCE_DIR" > "$CURRENT_INSTANCE_FILE.tmp"
+    mv -f -- "$CURRENT_INSTANCE_FILE.tmp" "$CURRENT_INSTANCE_FILE"
+    printf 'Started Voltrix Welcomer preview in a window. Set VOLTRIX_PREVIEW_FULLSCREEN=1 for fullscreen preview.\n'
+    printf 'Preview log: %s/compositor.log\n' "$INSTANCE_DIR"
+    exec setsid env \
+        -u VOLTRIX_SESSION_MANAGER \
+        -u VOLTRIX_SESSION_SELECTOR \
+        -u VOLTRIX_DESKTOP_SHELL \
+        -u VOLTRIX_START_LOCKED \
+        -u VOLTRIX_LOCK_SOCKET \
+        VOLTRIX_MANAGED_PREVIEW=1 \
+        VOLTRIX_PREVIEW_FULLSCREEN="$PREVIEW_FULLSCREEN" \
+        VOLTRIX_FORCE_WELCOMER=1 \
+        VOLTRIX_WELCOMER_PREVIEW=1 \
+        VOLTRIX_WELCOMER="$INSTANCE_DIR/shell/VoltWlc" \
+        VOLTRIX_SHELL="$INSTANCE_DIR/shell/VoltWlc" \
+        "$COMPOSITOR" --nested \
+        </dev/null >"$INSTANCE_DIR/compositor.log" 2>&1
+fi
+
 # A selector launch needs the compositor's new session lifecycle from startup.
 if [[ "$PREVIEW_SELECTOR" == 1 ]]; then
     while IFS= read -r pid; do
@@ -234,6 +290,7 @@ exec setsid env \
     VOLTRIX_SESSION_SELECTOR="$INSTANCE_DIR/shell/session/VoltMgr" \
     VOLTRIX_DESKTOP_SHELL="$INSTANCE_DIR/shell/VoltDsk" \
     VOLTRIX_MANAGED_PREVIEW=1 \
+    VOLTRIX_SKIP_WELCOMER=1 \
     VOLTRIX_PREVIEW_FULLSCREEN="$PREVIEW_FULLSCREEN" \
     VOLTRIX_SHELL="$(if [[ "$PREVIEW_SELECTOR" == 1 ]]; then echo "$INSTANCE_DIR/shell/session/VoltMgr"; else echo "$INSTANCE_DIR/shell/VoltDsk"; fi)" \
     VOLTRIX_LOCKSCREEN="$INSTANCE_DIR/lockscreen/VoltLck" \

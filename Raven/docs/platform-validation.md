@@ -49,3 +49,23 @@ Musify does not run on RAVEN yet.
   hundreds of methods). Next: a full `Context`/`ContextWrapper`/`Activity`, `PackageManager`, `Window`/`DecorView`,
   theme + attribute resolution (`TypedArray`) before AppCompat can run `onCreate`.
 - Still does not run Musify. This is a large, incremental framework implementation, not a quick fix.
+
+### Musify, framework grind (2026-12-06, session 2)
+
+Owner decision: grow RAVEN's own shims; no AOSP, no emulators (see memory `raven-own-shims-no-aosp`).
+
+Infrastructure added:
+- `tools/shimgen/Lenient.java` (run by `runtime-shims/build.sh`): rewrites the local SDK stub `android.jar` into
+  `build/raven/android-lenient.jar` where every method returns a default and constructors call a default super constructor.
+  Unimplemented framework classes now load and degrade quietly instead of throwing `Stub!`. Never bundled.
+- `tools/shimgen/shimgen.py`: generates complete default/delegating bases (`com.xoeris.raven.gen.*Base`) from stub signatures
+  so a hand-written shim that shadows an SDK class still has every SDK method (mirrors constructors, fields, constants; forwards
+  to the parent shim's implementation when one exists; skips methods the stub marks final in ancestors).
+- `Application` shim, created from the manifest's `android:name` by `RavenBootstrap` before the first component.
+- Real `Configuration`, `LocaleList`, `Resources.getConfiguration/getDisplayMetrics`, `PackageManager` (single package),
+  `SystemClock`.
+
+Musify now gets through: translation, class loading, `Application.onCreate()` (MusifyApplication logs), `attachBaseContext`,
+`AppCompatDelegate` locale/config handling, and into `Activity.onCreate`. Current wall: `Activity.getWindow()` is null
+(AppCompat calls `Window.getCallback()`). Next: a `Window`/`DecorView`, then the real view system (measure/layout/draw),
+`LayoutInflater` with Factory2, theme/attribute resolution (`TypedArray`), and the AppCompat widgets. Musify does not run yet.

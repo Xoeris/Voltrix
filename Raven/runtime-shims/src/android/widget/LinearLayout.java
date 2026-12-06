@@ -5,7 +5,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 
-public class LinearLayout extends ViewGroup {
+public class LinearLayout extends com.xoeris.raven.gen.LinearLayoutBase {
     public static final int HORIZONTAL = 0;
     public static final int VERTICAL = 1;
 

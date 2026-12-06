@@ -1,6 +1,6 @@
 package android.view;
 
-public final class MotionEvent {
+public final class MotionEvent extends com.xoeris.raven.gen.MotionEventBase {
     public static final int ACTION_DOWN = 0;
     public static final int ACTION_UP = 1;
     public static final int ACTION_MOVE = 2;

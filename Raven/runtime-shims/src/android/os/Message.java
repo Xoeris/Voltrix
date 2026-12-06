@@ -1,6 +1,6 @@
 package android.os;
 
-public final class Message {
+public final class Message extends com.xoeris.raven.gen.MessageBase {
     public int what;
     public int arg1;
     public int arg2;

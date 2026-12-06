@@ -1,7 +1,7 @@
 package android.os;
 
 /** Monotonic clocks backed by the host JVM. */
-public final class SystemClock {
+public final class SystemClock extends com.xoeris.raven.gen.SystemClockBase {
     private static final long START_NANOS = System.nanoTime();
 
     private SystemClock() {}

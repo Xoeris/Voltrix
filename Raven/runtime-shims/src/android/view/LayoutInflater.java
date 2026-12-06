@@ -8,7 +8,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.xoeris.raven.runtime.ApkResourceStore;
 
-public class LayoutInflater {
+public class LayoutInflater extends com.xoeris.raven.gen.LayoutInflaterBase {
     private final Context context;
 
     private LayoutInflater(Context context) {

@@ -4,7 +4,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 
-public class Paint {
+public class Paint extends com.xoeris.raven.gen.PaintBase {
     public enum Style { FILL, STROKE, FILL_AND_STROKE }
 
     private static final BufferedImage METRICS_IMG = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
@@ -35,7 +35,7 @@ public class Paint {
     public void setAntiAlias(boolean aa) { this.antiAlias = aa; }
 
     public Typeface getTypeface() { return typeface; }
-    public void setTypeface(Typeface tf) { this.typeface = tf != null ? tf : Typeface.DEFAULT; }
+    public Typeface setTypeface(Typeface tf) { this.typeface = tf != null ? tf : Typeface.DEFAULT; return this.typeface; }
 
     public float measureText(String text) {
         if (text == null || text.isEmpty()) return 0f;

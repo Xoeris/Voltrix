@@ -1,0 +1,175 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="VoltWlc.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <CornerRadius x:Key="CardCornerRadius">16</CornerRadius>
+    <CornerRadius x:Key="ControlCornerRadius">12</CornerRadius>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#FFE600" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <!-- Primary CTA button -->
+    <Style Selector="Button.primary-cta">
+      <Setter Property="Background" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentOnBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="26,13" />
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.18" Easing="CubicEaseOut" />
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.primary-cta:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentOnBrush}" />
+    </Style>
+    <Style Selector="Button.primary-cta:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentACC}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentOnBrush}" />
+    </Style>
+
+    <!-- Secondary / Ghost button -->
+    <Style Selector="Button.secondary-cta">
+      <Setter Property="Background" Value="#261C1D28" />
+      <Setter Property="Foreground" Value="#E6E6F0" />
+      <Setter Property="BorderBrush" Value="#44445A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="20,12" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.18" Easing="CubicEaseOut" />
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.18" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.secondary-cta:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA24}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA88}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+
+    <!-- Subtle link / skip button -->
+    <Style Selector="Button.ghost-link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#9A9DB0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="12,8" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ghost-link:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#1EFFFFFF" />
+      <Setter Property="Foreground" Value="#F3F0F7" />
+    </Style>
+
+    <!-- Interactive choice card (Theme, Blur, Scale, Wi-Fi, etc.) -->
+    <Style Selector="Button.choice-card">
+      <Setter Property="Background" Value="#66181822" />
+      <Setter Property="Foreground" Value="#F0EFF8" />
+      <Setter Property="BorderBrush" Value="#38384A" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}" />
+      <Setter Property="Padding" Value="16,14" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <BrushTransition Property="Background" Duration="0:0:0.2" Easing="CubicEaseOut" />
+          <BrushTransition Property="BorderBrush" Duration="0:0:0.2" Easing="CubicEaseOut" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.choice-card:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA1C}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA77}" />
+    </Style>
+    <Style Selector="Button.choice-card.selected">
+      <Setter Property="Background" Value="{DynamicResource AccentA28}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+    </Style>
+    <Style Selector="Button.choice-card.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA28}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+    </Style>
+
+    <!-- Compact pill toggle -->
+    <Style Selector="Button.pill-chip">
+      <Setter Property="Background" Value="#55181822" />
+      <Setter Property="Foreground" Value="#D6D6E4" />
+      <Setter Property="BorderBrush" Value="#343446" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="14,9" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.pill-chip:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA22}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentA80}" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.pill-chip.selected">
+      <Setter Property="Background" Value="{DynamicResource AccentA33}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+    </Style>
+    <Style Selector="Button.pill-chip.selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource AccentA33}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentAFF}" />
+    </Style>
+
+    <!-- Accent swatch circle -->
+    <Style Selector="Button.swatch-dot">
+      <Setter Property="Width" Value="42" />
+      <Setter Property="Height" Value="42" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="21" />
+      <Setter Property="BorderThickness" Value="2.5" />
+      <Setter Property="BorderBrush" Value="#44FFFFFF" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.swatch-dot.selected">
+      <Setter Property="BorderBrush" Value="#FFFFFF" />
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
+
+    <!-- TextBox styling -->
+    <Style Selector="TextBox">
+      <Setter Property="Background" Value="#8814141D" />
+      <Setter Property="Foreground" Value="#F3F0F7" />
+      <Setter Property="BorderBrush" Value="#3B3B4F" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="13,10" />
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="TextBox:focus">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentAFF}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+  </Application.Styles>
+</Application>

@@ -8,7 +8,7 @@ import java.awt.geom.AffineTransform;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-public class Canvas {
+public class Canvas extends com.xoeris.raven.gen.CanvasBase {
     private final Bitmap bitmap;
     private final Graphics2D g;
     private final Deque<State> stack = new ArrayDeque<>();

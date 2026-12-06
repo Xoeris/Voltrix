@@ -822,7 +822,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
         // so their Wayland peer PID may not match the launcher. The dedicated
         // title identifies these surfaces even before the mode flags and
         // initial configure handoff have settled.
-        let is_session_selector = title.starts_with("Voltrix Session");
+        let is_session_selector = title.starts_with("Voltrix Session") || title.starts_with("Voltrix Welcomer");
         // Like the selector, Avalonia may create the lock client through a
         // child process whose Wayland PID differs from the launcher handle.
         let is_lock_title = title.starts_with("Voltrix Lock Screen") || title.starts_with("Voltrix Vaultscreen");
@@ -957,7 +957,9 @@ pub(super) fn is_extended_titlebar_app(app_id: &str, title: &str) -> bool {
 }
 
 fn is_authentication_title(title: &str) -> bool {
-    title.starts_with("Voltrix Session") || title.starts_with("Voltrix Lock Screen")
+    title.starts_with("Voltrix Session")
+        || title.starts_with("Voltrix Lock Screen")
+        || title.starts_with("Voltrix Welcomer")
 }
 
 impl<BackendData: Backend> AnvilState<BackendData> {

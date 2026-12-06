@@ -1,6 +1,6 @@
 package android.view;
 
-public final class Gravity {
+public final class Gravity extends com.xoeris.raven.gen.GravityBase {
     public static final int NO_GRAVITY = 0x0000;
     public static final int LEFT = 0x0003;
     public static final int RIGHT = 0x0005;

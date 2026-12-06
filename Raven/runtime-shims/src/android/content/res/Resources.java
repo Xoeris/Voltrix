@@ -2,10 +2,17 @@ package android.content.res;
 
 import com.xoeris.raven.runtime.ApkResourceStore;
 
-public class Resources {
+public class Resources extends com.xoeris.raven.gen.ResourcesBase {
     private final ApkResourceStore store;
 
+    /** Mirrors the SDK constructor so the generated base can call it; RAVEN resources always come from an ApkResourceStore. */
+    public Resources(android.content.res.AssetManager assets, android.util.DisplayMetrics metrics, Configuration config) {
+        super();
+        this.store = null;
+    }
+
     public Resources(ApkResourceStore store) {
+        super();
         this.store = store;
     }
 
@@ -43,5 +50,47 @@ public class Resources {
             case 5 -> val * (160f / 25.4f);
             default -> val;
         };
+    }
+
+    private Configuration configuration;
+    private android.util.DisplayMetrics displayMetrics;
+
+    @Override
+    public synchronized Configuration getConfiguration() {
+        if (configuration == null) {
+            Configuration c = new Configuration();
+            c.setLocale(java.util.Locale.getDefault());
+            c.uiMode = Configuration.UI_MODE_TYPE_NORMAL | Configuration.UI_MODE_NIGHT_NO;
+            c.orientation = Configuration.ORIENTATION_PORTRAIT;
+            c.screenWidthDp = 412;
+            c.screenHeightDp = 720;
+            c.smallestScreenWidthDp = 412;
+            c.densityDpi = 160;
+            c.fontScale = 1f;
+            c.screenLayout = Configuration.SCREENLAYOUT_SIZE_NORMAL | Configuration.SCREENLAYOUT_LONG_NO;
+            c.touchscreen = Configuration.TOUCHSCREEN_FINGER;
+            c.keyboard = Configuration.KEYBOARD_NOKEYS;
+            c.navigation = Configuration.NAVIGATION_NONAV;
+            c.mcc = 0;
+            c.mnc = 0;
+            configuration = c;
+        }
+        return configuration;
+    }
+
+    @Override
+    public synchronized android.util.DisplayMetrics getDisplayMetrics() {
+        if (displayMetrics == null) {
+            android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+            m.density = 1f;
+            m.scaledDensity = 1f;
+            m.densityDpi = 160;
+            m.xdpi = 160f;
+            m.ydpi = 160f;
+            m.widthPixels = 412;
+            m.heightPixels = 720;
+            displayMetrics = m;
+        }
+        return displayMetrics;
     }
 }

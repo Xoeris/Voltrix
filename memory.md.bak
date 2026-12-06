@@ -1,0 +1,9 @@
+
+
+## FanCoolingPanel temperatures + Install.sh Recovery path (2026-12-06)
+
+- Fans & Cooling quick panel (`Launcher/MainWindow.axaml.cs`, `RefreshFanPanel`) shows Celsius cards for every `/sys/class/hwmon` `temp*_input` (CPU, GPU, NVMe, Wi-Fi, Battery, System), refreshed in `RefreshFanReadouts`.
+- Proprietary NVIDIA has no hwmon temperature, so the GPU card falls back to `nvidia-smi` (`RequestNvidiaTemperature`, 1 s throttle).
+- `Install.sh` line 7 pointed at lowercase `recovery/`; the folder is `Recovery/` after the Title-case rename. Fixed.
+- Install with `./Install.sh --components desktop --no-restart`, then `vlt reload`.
+- Uncommitted. `Build.sh`, `Manager/vlt` and `Raven/` changes are AGY's Phase 2 work, not ours.

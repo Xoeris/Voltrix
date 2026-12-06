@@ -395,12 +395,12 @@ show_license() {
 }
 
 # Subprojects that can be left out of the build. Core parts (compositor, session, app registry, recovery) always install.
-COMPONENT_KEYS=(desktop lockscreen filewave arx hide msc aur terminal settings launcher)
+COMPONENT_KEYS=(desktop welcomer lockscreen filewave arx hide msc aur terminal settings launcher)
 COMPONENT_LABELS=(
-    'Desktop shell (VoltDsk)' 'Lock screen (VoltLck)' 'Filewave file manager' 'VoltArx archiver'
+    'Desktop shell (VoltDsk)' 'First-run Welcomer (VoltWlc)' 'Lock screen (VoltLck)' 'Filewave file manager' 'VoltArx archiver'
     'HIDE code editor / IDE' 'VoltMsc music player (Musify)' 'Aurevia web browser' 'Terminal (XCU terminal, xcu & xalme)' 'Settings app' 'App launcher'
 )
-COMPONENT_ON=(1 1 1 1 1 1 1 1 1 1)
+COMPONENT_ON=(1 1 1 1 1 1 1 1 1 1 1)
 INSTALL_COMPONENTS="all"
 
 # Lets the user toggle subprojects before installing. Everything is on by default, VoltArx included.

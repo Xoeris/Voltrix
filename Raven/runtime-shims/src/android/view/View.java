@@ -5,7 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 
-public class View {
+public class View extends com.xoeris.raven.gen.ViewBase {
     public static final int NO_ID = -1;
     public static final int VISIBLE = 0;
     public static final int INVISIBLE = 4;
@@ -93,12 +93,12 @@ public class View {
         if (invalidateCallback != null) invalidateCallback.run();
     }
 
-    protected final void setMeasuredDimension(int width, int height) {
+    protected void setMeasuredDimension(int width, int height) {
         this.measuredWidth = Math.max(0, width);
         this.measuredHeight = Math.max(0, height);
     }
 
-    public final void measure(int widthMeasureSpec, int heightMeasureSpec) {
+    public void measure(int widthMeasureSpec, int heightMeasureSpec) {
         onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
@@ -118,7 +118,7 @@ public class View {
         };
     }
 
-    public final void layout(int l, int t, int r, int b) {
+    public void layout(int l, int t, int r, int b) {
         this.left = l;
         this.top = t;
         this.right = r;

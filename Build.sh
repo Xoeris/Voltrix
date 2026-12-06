@@ -9,7 +9,7 @@ RECOVERY_DIR="${VOLTRIX_RECOVERY_SOURCE:-$ROOT_DIR/Recovery}"
 CORE_COMPONENTS=(app-registry recovery session compositor)
 # Optional subprojects. Everything is built by default; --components picks a subset.
 # Note: XCU and Terminal are merged into the single `terminal` component (`xcu` is accepted as an alias).
-OPTIONAL_COMPONENTS=(desktop lockscreen filewave arx msc aur medialux afx hide terminal settings launcher raven)
+OPTIONAL_COMPONENTS=(desktop welcomer lockscreen filewave arx msc aur medialux afx hide terminal settings launcher raven)
 COMPONENTS="all"
 
 usage() {
@@ -79,6 +79,7 @@ publish App-registry/Voltrix.AppRegistry.csproj "$BUILD_DIR/app-registry"
 printf '\n==> Building recovery\n'
 bash "$RECOVERY_DIR/Build.sh" "$BUILD_DIR/recovery"
 selected desktop && publish Launcher/VoltDsk.csproj "$BUILD_DIR/shell"
+selected welcomer && publish Welcomer/VoltWlc.csproj "$BUILD_DIR/shell"
 selected lockscreen && publish Locker/VoltLck.csproj "$BUILD_DIR/shell"
 selected filewave && publish Filewave/Filewave.csproj "$BUILD_DIR/shell/filewave"
 selected arx && publish XoArx/VoltArx.csproj "$BUILD_DIR/shell/arx"

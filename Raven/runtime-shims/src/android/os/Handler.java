@@ -1,6 +1,6 @@
 package android.os;
 
-public class Handler {
+public class Handler extends com.xoeris.raven.gen.HandlerBase {
     private final Looper looper;
     private final MessageQueue queue;
 

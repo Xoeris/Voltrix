@@ -13,6 +13,7 @@ fi
 export VOLTRIX_SESSION_MANAGER=1
 export VOLTRIX_SESSION_SELECTOR=/usr/lib/voltrix-session/VoltMgr
 export VOLTRIX_DESKTOP_SHELL=/usr/lib/voltrix/VoltDsk
+export VOLTRIX_WELCOMER=/usr/lib/voltrix/VoltWlc
 export VOLTRIX_SHELL="$VOLTRIX_SESSION_SELECTOR"
 export VOLTRIX_LOCKSCREEN=/usr/lib/voltrix/VoltLck
 export VOLTRIX_VAULTER=/usr/lib/voltrix/Vaulter

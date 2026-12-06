@@ -40,7 +40,9 @@ use super::ssd::{HEADER_BAR_HEIGHT, OUTLINE_WIDTH, OVERLAY_CONTROLS_WIDTH};
 use crate::{AnvilState, focus::PointerFocusTarget, state::Backend};
 
 fn is_authentication_title(title: &str) -> bool {
-    title.starts_with("Voltrix Session") || title.starts_with("Voltrix Lock Screen")
+    title.starts_with("Voltrix Session")
+        || title.starts_with("Voltrix Lock Screen")
+        || title.starts_with("Voltrix Welcomer")
 }
 
 #[derive(Debug, Clone, PartialEq)]

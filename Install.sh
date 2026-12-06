@@ -256,6 +256,9 @@ if [[ "$COMPONENTS" != all && -d /usr/lib/voltrix ]]; then
     if ! selected desktop && [[ ! -e "$BUILD_DIR/shell/VoltDsk" ]]; then
         cp -a /usr/lib/voltrix/VoltDsk* "$BUILD_DIR/shell/" 2>/dev/null || true
     fi
+    if ! selected welcomer && [[ ! -e "$BUILD_DIR/shell/VoltWlc" ]]; then
+        cp -a /usr/lib/voltrix/VoltWlc* "$BUILD_DIR/shell/" 2>/dev/null || true
+    fi
     if ! selected lockscreen && [[ ! -e "$BUILD_DIR/shell/VoltLck" ]]; then
         cp -a /usr/lib/voltrix/VoltLck* "$BUILD_DIR/shell/" 2>/dev/null || true
     fi

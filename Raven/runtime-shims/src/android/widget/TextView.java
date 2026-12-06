@@ -7,7 +7,7 @@ import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
 
-public class TextView extends View {
+public class TextView extends com.xoeris.raven.gen.TextViewBase {
     protected final Paint textPaint = new Paint();
     private CharSequence text = "";
     private int gravity = Gravity.LEFT | Gravity.TOP;

@@ -31,6 +31,7 @@ public final class RavenBootstrap {
         long timeoutMs = args.length >= 4 ? Long.parseLong(args[3]) : 10_000L;
         File apkFile = args.length >= 5 && !args[4].isEmpty() ? new File(args[4]) : null;
         String mode = args.length >= 6 ? args[5] : "headless";
+        String appClassName = args.length >= 7 ? args[6] : "";
 
         dataDir.mkdirs();
         Looper.prepareMainLooper();
@@ -39,11 +40,15 @@ public final class RavenBootstrap {
         Resources resources = new Resources(resStore);
         Context appContext = new ContextWrapper(packageName, dataDir, resources);
 
+        android.app.Application application = createApplication(packageName, appClassName, appContext);
+        ((ContextWrapper) appContext).setRavenApplication(application);
+
         Log.i(TAG, "Booting " + packageName + " -> " + entryClassName + " (mode=" + mode + ", dataDir=" + dataDir + ")");
         Class<?> entryClass = Class.forName(entryClassName);
 
         if (Activity.class.isAssignableFrom(entryClass)) {
             Activity activity = (Activity) entryClass.getDeclaredConstructor().newInstance();
+            activity.attachRavenApplication(application);
             activity.attachRavenContext(appContext);
 
             boolean isWindowMode = "window".equalsIgnoreCase(mode);
@@ -91,6 +96,21 @@ public final class RavenBootstrap {
             mainMethod.invoke(null, (Object) new String[0]);
             Log.i(TAG, "Console entrypoint completed cleanly: " + entryClassName);
         }
+    }
+
+    /** Instantiates the manifest's Application class (relative names resolve against the package) and runs its onCreate(). */
+    private static android.app.Application createApplication(String packageName, String className, Context base) throws Exception {
+        String name = className == null ? "" : className.trim();
+        if (name.startsWith(".")) name = packageName + name;
+        android.app.Application app;
+        if (name.isEmpty()) {
+            app = new android.app.Application();
+        } else {
+            app = (android.app.Application) Class.forName(name).getDeclaredConstructor().newInstance();
+        }
+        app.attachRavenContext(base);
+        app.onCreate();
+        return app;
     }
 
     private static void runWaylandLoop(Activity activity, WaylandWindow window) {

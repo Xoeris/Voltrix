@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-public final class Bundle {
+public final class Bundle extends com.xoeris.raven.gen.BundleBase {
     private final Map<String, Object> map = new LinkedHashMap<>();
 
     public Bundle() {}

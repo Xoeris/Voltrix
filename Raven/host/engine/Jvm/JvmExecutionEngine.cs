@@ -46,11 +46,10 @@ public sealed class JvmExecutionEngine : IExecutionEngine
         }
         transSw.Stop();
 
-        // Unimplemented framework classes fall back to the SDK's stub android.jar (read from the local SDK, never bundled):
-        // they load, and any call that reaches a stub fails loudly with "Stub!" instead of NoClassDefFoundError.
-        string sdk = Environment.GetEnvironmentVariable("ANDROID_HOME") ?? "/opt/android-sdk";
-        string stubJar = Path.Combine(sdk, "platforms", "android-34", "android.jar");
-        string classpath = $"{shimsJar}:{translatedJar}" + (File.Exists(stubJar) ? $":{stubJar}" : "");
+        // Unimplemented framework classes fall back to android-lenient.jar: the local SDK stubs rewritten at build time so
+        // every method returns a default value instead of throwing "Stub!". Generated locally, never bundled.
+        string lenientJar = Path.Combine(Path.GetDirectoryName(shimsJar)!, "android-lenient.jar");
+        string classpath = $"{shimsJar}:{translatedJar}" + (File.Exists(lenientJar) ? $":{lenientJar}" : "");
         var psi = new ProcessStartInfo("java")
         {
             UseShellExecute = false,
@@ -78,6 +77,7 @@ public sealed class JvmExecutionEngine : IExecutionEngine
         psi.ArgumentList.Add(request.TimeoutMs.ToString());
         psi.ArgumentList.Add(Path.GetFullPath(request.ApkPath));
         psi.ArgumentList.Add(request.Mode);
+        psi.ArgumentList.Add(pkg.Manifest.Application.Name ?? "");
 
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();

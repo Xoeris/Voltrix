@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.Arrays;
 
-public final class Bitmap {
+public final class Bitmap extends com.xoeris.raven.gen.BitmapBase {
     public enum Config { ARGB_8888, RGB_565 }
 
     private final BufferedImage image;
