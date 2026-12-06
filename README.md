@@ -21,6 +21,10 @@ installed and back up your data before using it every day.
 | ![Voltrix Preview 8](screenshots/Screenshot08.png) | ![Voltrix Preview 9](screenshots/Screenshot09.png) |
 | ![Voltrix Preview 10](screenshots/Screenshot10.png) | ![Voltrix Preview 11](screenshots/Screenshot11.png) |
 
+## Showcase
+
+Watch the Voltrix showcase on YouTube: [Voltrix Showcase](https://youtu.be/2_8ysb_g2s8)
+
 ## What you get
 
 **The desktop.** A dock with pinned and running apps, an app drawer, a sidebar with quick panels (Wi-Fi, Bluetooth,
