@@ -42,6 +42,9 @@ pub struct PointerElement {
     preview_slides_from_top: bool,
     preview_buffer: Option<MemoryRenderBuffer>,
     preview_buffer_size: (i32, i32),
+    /// (image width + 2 * CURSOR_PAD) / image width of the buffer last set, so the padded image is drawn
+    /// at the same on-screen scale as the unpadded one.
+    pad_ratio: f64,
 }
 
 impl Default for PointerElement {
@@ -54,6 +57,7 @@ impl Default for PointerElement {
             preview_slides_from_top: false,
             preview_buffer: None,
             preview_buffer_size: (0, 0),
+            pad_ratio: 1.0,
         }
     }
 }
@@ -67,14 +71,21 @@ impl PointerElement {
         hotspot: Point<i32, Logical>,
         scale: Scale<f64>,
     ) -> Point<i32, Physical> {
-        (cursor_pos - hotspot.to_f64()).to_physical(scale).to_i32_round()
+        if matches!(self.status, CursorImageStatus::Surface(_)) {
+            // Client hotspots are logical.
+            return (cursor_pos - hotspot.to_f64()).to_physical(scale).to_i32_round();
+        }
+        // Named cursors: `hotspot` is already in physical pixels at the configured size (see `named_hotspot`).
+        let physical = cursor_pos.to_physical(scale);
+        Point::from((physical.x - hotspot.x as f64, physical.y - hotspot.y as f64)).to_i32_round()
     }
 
     pub fn set_status(&mut self, status: CursorImageStatus) {
         self.status = status;
     }
 
-    pub fn set_buffer(&mut self, buffer: MemoryRenderBuffer) {
+    pub fn set_buffer(&mut self, buffer: MemoryRenderBuffer, image_width: u32) {
+        self.pad_ratio = (image_width + 2 * CURSOR_PAD) as f64 / image_width.max(1) as f64;
         self.buffer = Some(buffer);
     }
 
@@ -212,8 +223,8 @@ where
                     // XCURSOR_SIZE / cursor-state.json size is in physical pixels (e.g. 48px at 1.5x = 32 logical px).
                     // Convert to logical pixels so Named cursors match client cursor surfaces 1:1 at every display scale.
                     let phys_sz = cached_cursor_logical_size() as f64;
-                    let lw = (phys_sz / scale.x).round().max(12.0) as i32;
-                    let lh = (phys_sz / scale.y).round().max(12.0) as i32;
+                    let lw = (phys_sz * self.pad_ratio / scale.x).round().max(12.0) as i32;
+                    let lh = (phys_sz * self.pad_ratio / scale.y).round().max(12.0) as i32;
                     vec![
                         PointerRenderElement::<R>::from(
                             MemoryRenderBufferRenderElement::from_buffer(
@@ -445,7 +456,7 @@ fn client_cursor_factor(
         states
             .data_map
             .get::<smithay::backend::renderer::utils::RendererSurfaceStateUserData>()
-            .and_then(|data| data.lock().ok().and_then(|data| data.buffer_size()))
+            .and_then(|data| data.lock().ok().and_then(|data| data.surface_size()))
     });
     match logical {
         Some(size) if size.w == size.h && (8..=128).contains(&size.w) && output_scale > 0.0 => {
@@ -453,6 +464,38 @@ fn client_cursor_factor(
         }
         _ => 1.0,
     }
+}
+
+/// Hotspot of a theme image that is drawn at the configured size, in physical pixels.
+pub(crate) fn named_hotspot(xhot: u32, yhot: u32, image_width: u32) -> Point<i32, Logical> {
+    let k = cached_cursor_logical_size() as f64 / image_width.max(1) as f64;
+    let pad = CURSOR_PAD;
+    Point::from((((xhot + pad) as f64 * k).round() as i32, ((yhot + pad) as f64 * k).round() as i32))
+}
+
+/// Transparent margin (source pixels) around theme cursor images, so art that touches the image edge is
+/// not cut flat when scaled.
+pub(crate) const CURSOR_PAD: u32 = 4;
+
+/// Theme image `pixels_rgba` with `CURSOR_PAD` transparent pixels on every side.
+pub(crate) fn padded_cursor_buffer(pixels: &[u8], w: u32, h: u32) -> MemoryRenderBuffer {
+    let pad = CURSOR_PAD as usize;
+    let (w, h) = (w as usize, h as usize);
+    let (nw, nh) = (w + 2 * pad, h + 2 * pad);
+    let mut out = vec![0u8; nw * nh * 4];
+    for y in 0..h {
+        let src = y * w * 4;
+        let dst = ((y + pad) * nw + pad) * 4;
+        out[dst..dst + w * 4].copy_from_slice(&pixels[src..src + w * 4]);
+    }
+    MemoryRenderBuffer::from_slice(
+        &out,
+        smithay::backend::allocator::Fourcc::Argb8888,
+        (nw as i32, nh as i32),
+        1,
+        smithay::utils::Transform::Normal,
+        None,
+    )
 }
 
 fn cached_cursor_logical_size() -> i32 {
@@ -479,17 +522,18 @@ pub fn match_client_cursor(
 ) -> Option<smithay::input::pointer::CursorIcon> {
     use smithay::reexports::wayland_server::Resource;
     use std::sync::Mutex;
-    static CACHE: Mutex<Option<(smithay::reexports::wayland_server::backend::ObjectId, smithay::reexports::wayland_server::backend::ObjectId, Option<smithay::input::pointer::CursorIcon>)>> = Mutex::new(None);
+    static CACHE: Mutex<Option<(smithay::reexports::wayland_server::backend::ObjectId, smithay::backend::renderer::utils::CommitCounter, Option<smithay::input::pointer::CursorIcon>)>> = Mutex::new(None);
 
-    let (buffer, size) = smithay::wayland::compositor::with_states(surface, |states| {
+    let (buffer, size, commit) = smithay::wayland::compositor::with_states(surface, |states| {
         let data = states.data_map.get::<smithay::backend::renderer::utils::RendererSurfaceStateUserData>()?;
         let data = data.lock().ok()?;
-        Some((data.buffer()?.clone(), data.buffer_size()?))
+        Some((data.buffer()?.clone(), data.buffer_size()?, data.current_commit()))
     })?;
     if size.w != size.h || !(8..=64).contains(&size.w) {
         return None;
     }
-    let key = (surface.id(), buffer.id());
+    // Clients animate and swap cursors by re-committing (often into the same buffer), so key on the commit.
+    let key = (surface.id(), commit);
     if let Some((s, b, icon)) = CACHE.lock().unwrap().as_ref() {
         if *s == key.0 && *b == key.1 {
             return *icon;

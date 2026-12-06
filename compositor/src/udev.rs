@@ -1993,7 +1993,8 @@ impl AnvilState<UdevData> {
             1, /*scale*/
             self.clock.now().into(),
         );
-        let named_cursor_hotspot = Point::from((frame.xhot as i32, frame.yhot as i32));
+        let frame_width = frame.width;
+        let named_cursor_hotspot = crate::drawing::named_hotspot(frame.xhot, frame.yhot, frame.width);
 
         let primary_gpu = self.backend_data.primary_gpu;
         let render_node = surface.render_node.unwrap_or(primary_gpu);
@@ -2016,14 +2017,7 @@ impl AnvilState<UdevData> {
                 }
             })
             .unwrap_or_else(|| {
-                let buffer = MemoryRenderBuffer::from_slice(
-                    &frame.pixels_rgba,
-                    Fourcc::Argb8888,
-                    (frame.width as i32, frame.height as i32),
-                    1,
-                    Transform::Normal,
-                    None,
-                );
+                let buffer = crate::drawing::padded_cursor_buffer(&frame.pixels_rgba, frame.width, frame.height);
                 pointer_images.push((frame, buffer.clone()));
                 buffer
             });
@@ -2036,6 +2030,7 @@ impl AnvilState<UdevData> {
             self.pointer.current_location(),
             &pointer_image,
             named_cursor_hotspot,
+            frame_width,
             &mut self.backend_data.pointer_element,
             &self.dnd_icon,
             &mut effective_cursor,
@@ -2175,6 +2170,7 @@ fn render_surface<'a>(
     pointer_location: Point<f64, Logical>,
     pointer_image: &MemoryRenderBuffer,
     named_cursor_hotspot: Point<i32, Logical>,
+    named_image_width: u32,
     pointer_element: &mut PointerElement,
     dnd_icon: &Option<DndIcon>,
     cursor_status: &mut CursorImageStatus,
@@ -2225,7 +2221,7 @@ fn render_surface<'a>(
         let cursor_pos = pointer_location - output_geometry.loc.to_f64();
 
         // set cursor
-        pointer_element.set_buffer(pointer_image.clone());
+        pointer_element.set_buffer(pointer_image.clone(), named_image_width);
 
         // draw the cursor as relevant
         {

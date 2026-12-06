@@ -371,24 +371,18 @@ pub fn run_x11() {
                         .hotspot
                 })
             } else {
-                (cursor_frame.xhot as i32, cursor_frame.yhot as i32).into()
+                crate::drawing::named_hotspot(cursor_frame.xhot, cursor_frame.yhot, cursor_frame.width)
             };
+            let cursor_width = cursor_frame.width;
             let cursor_buffer = pointer_images
                 .iter()
                 .find_map(|(image, buffer)| (image == &cursor_frame).then(|| buffer.clone()))
                 .unwrap_or_else(|| {
-                    let buffer = MemoryRenderBuffer::from_slice(
-                        &cursor_frame.pixels_rgba,
-                        Fourcc::Argb8888,
-                        (cursor_frame.width as i32, cursor_frame.height as i32),
-                        1,
-                        Transform::Normal,
-                        None,
-                    );
+                    let buffer = crate::drawing::padded_cursor_buffer(&cursor_frame.pixels_rgba, cursor_frame.width, cursor_frame.height);
                     pointer_images.push((cursor_frame, buffer.clone()));
                     buffer
                 });
-            pointer_element.set_buffer(cursor_buffer);
+            pointer_element.set_buffer(cursor_buffer, cursor_width);
             elements.extend(
                 pointer_element.render_elements(
                     &mut backend_data.renderer,
