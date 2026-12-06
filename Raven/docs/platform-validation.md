@@ -22,3 +22,18 @@ What was actually run, and what was not. Nothing here claims compatibility beyon
 ## Note
 
 `tests/apks/hello-ui/build/` is generated; rebuild it with `build.sh` before `vlt raven run`.
+
+## Real app attempt: Musify (2026-12-06)
+
+Musify 1.02.325 release x86_64 (66 MB) via `vlt raven run-headless`. Progress, in order of failure:
+
+1. `packed-switch` (0x2B): unsupported. Fixed (tableswitch/lookupswitch with 32-bit fixups).
+2. `filled-new-array` / `/range` / `fill-array-data` (0x24-0x26): added (fill-array-data via `ArrayFill` shim).
+3. `not-int` / `not-long` (0x7C, 0x7E): added. The whole APK now translates.
+4. Interface default/static methods: need class version 52, which needs stack-map frames; for now app classes run with
+   `-XX:-BytecodeVerificationRemote`, i.e. **no bytecode verification**. Revisit before running untrusted apps.
+5. Current wall: `NoClassDefFoundError: android/view/ViewTreeObserver$OnDrawListener` while constructing
+   `SplashActivity` (AppCompat/ComponentActivity). The framework shims cover about 44 classes; AppCompat, Lifecycle,
+   Fragment and Kotlin coroutines need a far larger Android framework surface (ADR 002).
+
+Musify does not run on RAVEN yet.

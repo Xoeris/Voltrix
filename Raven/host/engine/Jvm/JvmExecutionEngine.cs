@@ -61,6 +61,10 @@ public sealed class JvmExecutionEngine : IExecutionEngine
         {
             psi.ArgumentList.Add("-Djava.awt.headless=true");
         }
+        // Translated classes are version 49 (no StackMapTable); interfaces with default/static methods must be version 52,
+        // which would need stack-map frames. Until the translator emits them, bytecode verification is off for app classes.
+        psi.ArgumentList.Add("-XX:+UnlockDiagnosticVMOptions");
+        psi.ArgumentList.Add("-XX:-BytecodeVerificationRemote");
         psi.ArgumentList.Add("-cp");
         psi.ArgumentList.Add(classpath);
         psi.ArgumentList.Add("com.xoeris.raven.runtime.RavenBootstrap");

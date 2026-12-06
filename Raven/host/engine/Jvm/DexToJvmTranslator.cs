@@ -103,6 +103,7 @@ public static class DexToJvmTranslator
         var jvmCode = new List<byte>(code.Insns.Length * 4);
         var dexToJvmPc = new Dictionary<int, int>();
         var fixups = new List<BranchFixup>();
+        var wideFixups = new List<BranchFixup>(); // 32-bit offsets (tableswitch / lookupswitch)
 
         // 1. Method prologue: copy incoming JVM params (0..insSize-1) into Dalvik top registers (regCount - insSize .. regCount - 1)
         int paramJvmSlot = 0;
@@ -740,6 +741,103 @@ public static class DexToJvmTranslator
                     break;
                 }
 
+                // filled-new-array {vC..}, type@BBBB (0x24) and /range (0x25): the new array is left on the JVM stack for move-result-object
+                case 0x24:
+                case 0x25:
+                {
+                    string arrDesc = dex.TypeDescriptors[insns[pc + 1]];
+                    int[] elems = ExtractInvokeArgRegs(insns, pc, op == 0x25);
+                    EmitIntConst(cw, jvmCode, elems.Length);
+                    EmitNewArray(cw, jvmCode, arrDesc);
+                    char ec = arrDesc.Length > 1 ? arrDesc[1] : 'L';
+                    for (int i = 0; i < elems.Length; i++)
+                    {
+                        jvmCode.Add(0x59); // dup
+                        EmitIntConst(cw, jvmCode, i);
+                        EmitLoad(jvmCode, ec switch { 'L' or '[' => RegKind.Ref, 'F' => RegKind.Float, _ => RegKind.Int }, regBase + elems[i]);
+                        jvmCode.Add(ec switch
+                        {
+                            'L' or '[' => (byte)0x53, // aastore
+                            'F' => (byte)0x51,        // fastore
+                            'B' or 'Z' => (byte)0x54, // bastore
+                            'C' => (byte)0x55,        // castore
+                            'S' => (byte)0x56,        // sastore
+                            _ => (byte)0x4F,          // iastore
+                        });
+                    }
+                    break;
+                }
+
+                // fill-array-data vAA, +BBBBBBBB -> ArrayFill.fill(array, elementWidth, latin1Data)
+                case 0x26:
+                {
+                    int vA = (w0 >> 8) & 0xFF;
+                    int payloadPc = pc + (insns[pc + 1] | (insns[pc + 2] << 16));
+                    if (insns[payloadPc] != 0x0300) throw new InvalidDataException($"Bad fill-array-data payload at pc={payloadPc}");
+                    int elemWidth = insns[payloadPc + 1];
+                    int count = insns[payloadPc + 2] | (insns[payloadPc + 3] << 16);
+                    int byteLen = elemWidth * count;
+                    if (byteLen > 20000) throw new NotSupportedException($"fill-array-data payload of {byteLen} bytes is too large for a class constant");
+                    var chars = new char[byteLen];
+                    for (int i = 0; i < byteLen; i++)
+                        chars[i] = (char)((insns[payloadPc + 4 + i / 2] >> ((i & 1) * 8)) & 0xFF);
+                    EmitLoad(jvmCode, RegKind.Ref, regBase + vA);
+                    EmitIntConst(cw, jvmCode, elemWidth);
+                    EmitLdc(jvmCode, cw.AddString(new string(chars)));
+                    jvmCode.Add(0xB8); // invokestatic
+                    EmitU2(jvmCode, cw.AddMethodref("com/xoeris/raven/runtime/ArrayFill", "fill", "(Ljava/lang/Object;ILjava/lang/String;)V"));
+                    break;
+                }
+
+                // packed-switch / sparse-switch vAA, +BBBBBBBB -> JVM tableswitch / lookupswitch
+                case 0x2B:
+                case 0x2C:
+                {
+                    int vA = (w0 >> 8) & 0xFF;
+                    int payloadPc = pc + (insns[pc + 1] | (insns[pc + 2] << 16));
+                    bool packed = op == 0x2B;
+                    ushort ident = insns[payloadPc];
+                    if (ident != (packed ? 0x0100 : 0x0200))
+                        throw new InvalidDataException($"Bad switch payload ident 0x{ident:X4} at pc={payloadPc}");
+                    int size = insns[payloadPc + 1];
+                    int Int32At(int at) => unchecked((int)(insns[at] | ((uint)insns[at + 1] << 16)));
+
+                    EmitLoad(jvmCode, RegKind.Int, regBase + vA);
+                    int switchStart = jvmCode.Count;
+                    bool useTable = packed && size > 0;
+                    jvmCode.Add(useTable ? (byte)0xAA : (byte)0xAB);
+                    while (jvmCode.Count % 4 != 0) jvmCode.Add(0);
+                    void WideTarget(int targetDexPc)
+                    {
+                        wideFixups.Add(new BranchFixup(jvmCode.Count, switchStart, targetDexPc));
+                        jvmCode.AddRange(new byte[4]);
+                    }
+                    void EmitI4(int v)
+                    {
+                        jvmCode.Add((byte)(v >> 24)); jvmCode.Add((byte)(v >> 16)); jvmCode.Add((byte)(v >> 8)); jvmCode.Add((byte)v);
+                    }
+                    WideTarget(pc + width); // default: fall through to the next instruction
+                    if (useTable)
+                    {
+                        int first = Int32At(payloadPc + 2);
+                        EmitI4(first);
+                        EmitI4(first + size - 1);
+                        for (int i = 0; i < size; i++)
+                            WideTarget(pc + Int32At(payloadPc + 4 + i * 2));
+                    }
+                    else
+                    {
+                        EmitI4(size);
+                        for (int i = 0; i < size; i++)
+                        {
+                            int key = packed ? 0 : Int32At(payloadPc + 2 + i * 2);
+                            EmitI4(key);
+                            WideTarget(pc + Int32At(payloadPc + 2 + size * 2 + i * 2));
+                        }
+                    }
+                    break;
+                }
+
                 default:
                     throw new NotSupportedException($"Unsupported Dalvik opcode 0x{op:X2} at pc={pc} in {methodInfo.OwnerInternal}.{methodInfo.Name}{methodInfo.Proto.JvmDescriptor}");
             }
@@ -756,6 +854,17 @@ public static class DexToJvmTranslator
             short rel = checked((short)(targetJvmPc - fx.BranchStartPc));
             jvmCode[fx.PatchOffset] = (byte)(rel >> 8);
             jvmCode[fx.PatchOffset + 1] = (byte)(rel & 0xFF);
+        }
+
+        foreach (var fx in wideFixups)
+        {
+            if (!dexToJvmPc.TryGetValue(fx.TargetDexPc, out int targetJvmPc))
+                throw new InvalidDataException($"Switch target dexPc={fx.TargetDexPc} not found.");
+            int rel = targetJvmPc - fx.BranchStartPc;
+            jvmCode[fx.PatchOffset] = (byte)(rel >> 24);
+            jvmCode[fx.PatchOffset + 1] = (byte)(rel >> 16);
+            jvmCode[fx.PatchOffset + 2] = (byte)(rel >> 8);
+            jvmCode[fx.PatchOffset + 3] = (byte)rel;
         }
 
         // 4. Build JVM exception table from DEX try blocks
@@ -879,6 +988,8 @@ public static class DexToJvmTranslator
         switch (op)
         {
             case 0x7B: EmitLoad(code, RegKind.Int, regBase + vB); code.Add(0x74); EmitStore(code, RegKind.Int, regBase + vA); regKinds[vA] = RegKind.Int; break; // ineg
+            case 0x7C: EmitLoad(code, RegKind.Int, regBase + vB); code.Add(0x02); code.Add(0x82); EmitStore(code, RegKind.Int, regBase + vA); regKinds[vA] = RegKind.Int; break; // not-int: x ^ -1
+            case 0x7E: EmitLoad(code, RegKind.Long, regBase + vB); code.Add(0x02); code.Add(0x85); code.Add(0x83); EmitStore(code, RegKind.Long, regBase + vA); regKinds[vA] = RegKind.Long; break; // not-long: x ^ -1L
             case 0x7D: EmitLoad(code, RegKind.Long, regBase + vB); code.Add(0x75); EmitStore(code, RegKind.Long, regBase + vA); regKinds[vA] = RegKind.Long; break; // lneg
             case 0x7F: EmitLoad(code, RegKind.Float, regBase + vB); code.Add(0x76); EmitStore(code, RegKind.Float, regBase + vA); regKinds[vA] = RegKind.Float; break; // fneg
             case 0x80: EmitLoad(code, RegKind.Double, regBase + vB); code.Add(0x77); EmitStore(code, RegKind.Double, regBase + vA); regKinds[vA] = RegKind.Double; break; // dneg

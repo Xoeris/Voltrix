@@ -11,6 +11,8 @@ public readonly record struct JvmExceptionEntry(ushort StartPc, ushort EndPc, us
 public sealed class JvmClassWriter
 {
     private const ushort MajorVersion = 49; // Java 5: no StackMapTable required by JVM verifier
+    private const ushort InterfaceCodeMajorVersion = 52; // Java 8: required for non-abstract interface methods (default/static/private)
+    private bool _needsJava8;
 
     private readonly List<byte[]> _cpEntries = [];
     private readonly Dictionary<string, ushort> _utf8Map = new(StringComparer.Ordinal);
@@ -205,6 +207,7 @@ public sealed class JvmClassWriter
         ushort maxLocals,
         IReadOnlyList<JvmExceptionEntry>? exceptions = null)
     {
+        if ((_accessFlags & 0x0200) != 0 && codeBytes != null && name != "<clinit>") _needsJava8 = true; // interface method with a body
         // Strip DEX-only ACC_CONSTRUCTOR (0x10000) / ACC_DECLARED_SYNCHRONIZED (0x20000)
         ushort jvmFlags = (ushort)(accessFlags & 0x1DFF);
         ushort nameIdx = AddUtf8(name);
@@ -261,7 +264,7 @@ public sealed class JvmClassWriter
         using var ms = new MemoryStream();
         WriteU4(ms, 0xCAFEBABEu);
         WriteU2(ms, 0); // minor
-        WriteU2(ms, MajorVersion);
+        WriteU2(ms, _needsJava8 ? InterfaceCodeMajorVersion : MajorVersion);
         WriteU2(ms, (ushort)(_cpEntries.Count + 1));
         foreach (var entry in _cpEntries)
         {
