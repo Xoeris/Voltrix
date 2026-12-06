@@ -50,6 +50,9 @@ public final class RavenBootstrap {
             Activity activity = (Activity) entryClass.getDeclaredConstructor().newInstance();
             activity.attachRavenApplication(application);
             activity.attachRavenContext(appContext);
+            int manifestTheme = resStore.manifestTheme(packageName, entryClassName);
+            if (manifestTheme != 0) activity.setTheme(manifestTheme);
+            Log.i(TAG, "Activity theme: 0x" + Integer.toHexString(manifestTheme) + " (" + (resStore.table() != null ? resStore.table().nameOf(manifestTheme) : "no arsc") + ")");
 
             boolean isWindowMode = "window".equalsIgnoreCase(mode);
             boolean isUiSmoke = "ui-smoke".equalsIgnoreCase(mode);

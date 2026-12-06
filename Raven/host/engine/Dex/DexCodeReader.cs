@@ -11,7 +11,7 @@ public sealed record DexProtoDescriptor(string ReturnDescriptor, string[] ParamD
 public sealed record DexFieldInfo(string OwnerInternal, string Name, string Descriptor);
 public sealed record DexMethodInfo(string OwnerInternal, string Name, DexProtoDescriptor Proto);
 
-public sealed record DexEncodedField(int FieldIdx, uint AccessFlags);
+public sealed record DexEncodedField(int FieldIdx, uint AccessFlags, object? StaticValue = null);
 
 public sealed record DexCatchHandler(string? ExceptionInternalName, int HandlerPc);
 public sealed record DexTryBlock(int StartPc, int EndPc, IReadOnlyList<DexCatchHandler> Handlers);
@@ -212,7 +212,7 @@ public static class DexCodeReader
             uint sourceFileIdx = c.ReadUInt32();
             _ = c.ReadUInt32(); // annotations_off
             uint classDataOff = c.ReadUInt32();
-            _ = c.ReadUInt32(); // static_values_off
+            uint staticValuesOff = c.ReadUInt32();
 
             var interfaces = new List<string>();
             if (interfacesOff != 0)
@@ -237,6 +237,7 @@ public static class DexCodeReader
                 uint vmSize = cd.ReadUleb128();
 
                 ReadEncodedFields(ref cd, sfSize, staticFields);
+                ApplyStaticValues(data, staticValuesOff, strings, staticFields);
                 ReadEncodedFields(ref cd, ifSize, instanceFields);
                 ReadEncodedMethods(data, ref cd, dmSize, types, directMethods);
                 ReadEncodedMethods(data, ref cd, vmSize, types, virtualMethods);
@@ -256,6 +257,56 @@ public static class DexCodeReader
             });
         }
         return list;
+    }
+
+    /// <summary>
+    /// Initial values of static fields (encoded_array at static_values_off), in field order. Java's static-field
+    /// initialisation is lost otherwise: dex keeps constants here instead of in &lt;clinit&gt;. Values are int, long, float,
+    /// double or string; null/unsupported entries stop the scan.
+    /// </summary>
+    private static void ApplyStaticValues(ReadOnlySpan<byte> data, uint off, string[] strings, List<DexEncodedField> fields)
+    {
+        if (off == 0 || fields.Count == 0) return;
+        int p = (int)off;
+        uint n = 0; int shift = 0;
+        while (true) { byte b = data[p++]; n |= (uint)(b & 0x7F) << shift; if ((b & 0x80) == 0) break; shift += 7; }
+        for (int i = 0; i < n && i < fields.Count; i++)
+        {
+            byte head = data[p++];
+            int type = head & 0x1F, arg = head >> 5, size = arg + 1;
+            object? v = null;
+            switch (type)
+            {
+                case 0x1E: v = null; break;                                    // null
+                case 0x1F: v = arg != 0 ? 1 : 0; break;                        // boolean: the value is in the argument
+                default:
+                {
+                    ulong raw = 0;
+                    for (int k = 0; k < size; k++) raw |= (ulong)data[p + k] << (8 * k);
+                    p += size;
+                    switch (type)
+                    {
+                        case 0x00: v = (int)(sbyte)raw; break;
+                        case 0x02: v = (int)SignExtend(raw, size); break;
+                        case 0x03: v = (int)raw; break;                        // char
+                        case 0x04: v = (int)SignExtend(raw, size); break;
+                        case 0x06: v = SignExtend(raw, size); break;
+                        case 0x10: v = BitConverter.UInt32BitsToSingle((uint)(raw << (8 * (4 - size)))); break;
+                        case 0x11: v = BitConverter.UInt64BitsToDouble(raw << (8 * (8 - size))); break;
+                        case 0x17: v = raw < (ulong)strings.Length ? strings[raw] : null; break;
+                        default: return;                                       // types, methods, arrays: not supported yet
+                    }
+                    break;
+                }
+            }
+            if (v != null) fields[i] = fields[i] with { StaticValue = v };
+        }
+    }
+
+    private static long SignExtend(ulong raw, int size)
+    {
+        int bits = size * 8;
+        return bits >= 64 ? (long)raw : ((long)(raw << (64 - bits))) >> (64 - bits);
     }
 
     private static void ReadEncodedFields(ref BinaryCursor cd, uint count, List<DexEncodedField> target)

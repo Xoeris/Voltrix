@@ -68,6 +68,7 @@ public class Lenient {
                         if (n.equals("<clinit>")) { target.visitInsn(Opcodes.RETURN); }
                         else if (n.equals("<init>")) { emitCtor(target, className, d); }
                         else if (className.equals("android/view/Window") && emitWindow(target, n, d)) { }
+                        else if (className.equals("android/content/res/Resources$Theme") && emitTheme(target, n, d)) { }
                         else emitDefault(target, Type.getReturnType(d));
                         target.visitMaxs(0, 0);
                         target.visitEnd();
@@ -83,6 +84,31 @@ public class Lenient {
             }
         }, ClassReader.SKIP_FRAMES);
         return cw.toByteArray();
+    }
+
+    /** Resources.Theme is final; its methods call android.content.res.ThemeHooks with the Theme (as Object) first. */
+    static boolean emitTheme(MethodVisitor mv, String n, String d) {
+        switch (n + d) {
+            case "applyStyle(IZ)V", "setTo(Landroid/content/res/Resources$Theme;)V",
+                 "obtainStyledAttributes([I)Landroid/content/res/TypedArray;",
+                 "obtainStyledAttributes(I[I)Landroid/content/res/TypedArray;",
+                 "obtainStyledAttributes(Landroid/util/AttributeSet;[III)Landroid/content/res/TypedArray;",
+                 "resolveAttribute(ILandroid/util/TypedValue;Z)Z", "getResources()Landroid/content/res/Resources;" -> { }
+            default -> { return false; }
+        }
+        Type[] args = Type.getArgumentTypes(d);
+        StringBuilder hook = new StringBuilder("(Ljava/lang/Object;");
+        mv.visitVarInsn(Opcodes.ALOAD, 0);
+        int slot = 1;
+        for (Type t : args) {
+            mv.visitVarInsn(t.getOpcode(Opcodes.ILOAD), slot);
+            slot += t.getSize();
+            hook.append(t.getDescriptor().equals("Landroid/content/res/Resources$Theme;") ? "Ljava/lang/Object;" : t.getDescriptor());
+        }
+        hook.append(')').append(Type.getReturnType(d).getDescriptor());
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC, "android/content/res/ThemeHooks", n, hook.toString(), false);
+        mv.visitInsn(Type.getReturnType(d).getOpcode(Opcodes.IRETURN));
+        return true;
     }
 
     /** Window keeps its Callback and attributes (real fields), because those methods are final and apps rely on them. */

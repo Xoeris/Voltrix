@@ -66,7 +66,7 @@ public static class DexToJvmTranslator
         foreach (var f in cls.StaticFields.Concat(cls.InstanceFields))
         {
             var info = dex.Fields[f.FieldIdx];
-            cw.AddField((ushort)f.AccessFlags, info.Name, info.Descriptor);
+            cw.AddField((ushort)f.AccessFlags, info.Name, info.Descriptor, f.StaticValue);
         }
 
         foreach (var m in cls.DirectMethods.Concat(cls.VirtualMethods))

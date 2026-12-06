@@ -185,16 +185,37 @@ public sealed class JvmClassWriter
         return (ushort)_cpEntries.Count; // 1-based
     }
 
-    public void AddField(ushort accessFlags, string name, string descriptor)
+    public void AddField(ushort accessFlags, string name, string descriptor, object? constant = null)
     {
         ushort jvmFlags = (ushort)(accessFlags & 0x50DF);
         ushort nameIdx = AddUtf8(name);
         ushort descIdx = AddUtf8(descriptor);
-        var buf = new byte[8];
+        // ConstantValue initialises a static field when its class is prepared (HotSpot does so for non-final fields too).
+        ushort constIdx = 0;
+        if ((accessFlags & 0x0008) != 0 && constant != null)
+        {
+            switch (descriptor)
+            {
+                case "Z" or "B" or "C" or "S" or "I" when constant is int iv: constIdx = AddInteger(iv); break;
+                case "J" when constant is long lv: constIdx = AddLong(lv); break;
+                case "J" when constant is int li: constIdx = AddLong(li); break;
+                case "F" when constant is float fv: constIdx = AddFloat(fv); break;
+                case "D" when constant is double dv: constIdx = AddDouble(dv); break;
+                case "Ljava/lang/String;" when constant is string sv: constIdx = AddString(sv); break;
+            }
+        }
+        ushort attrNameIdx = constIdx != 0 ? AddUtf8("ConstantValue") : (ushort)0;
+        var buf = new byte[constIdx != 0 ? 16 : 8];
         BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(0, 2), jvmFlags);
         BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(2, 2), nameIdx);
         BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(4, 2), descIdx);
-        BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(6, 2), 0); // attributes_count
+        BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(6, 2), (ushort)(constIdx != 0 ? 1 : 0)); // attributes_count
+        if (constIdx != 0)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(8, 2), attrNameIdx);
+            BinaryPrimitives.WriteUInt32BigEndian(buf.AsSpan(10, 4), 2);
+            BinaryPrimitives.WriteUInt16BigEndian(buf.AsSpan(14, 2), constIdx);
+        }
         _fields.Add(buf);
     }
 

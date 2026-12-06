@@ -16,6 +16,12 @@ public class ContextThemeWrapper extends ContextThemeWrapperBase {
     }
 
     @Override public Resources getResources() { return getBaseContext() != null ? getBaseContext().getResources() : super.getResources(); }
-    @Override public void setTheme(int resid) { themeResId = resid; }
+    @Override public void setTheme(int resid) { themeResId = resid; com.xoeris.raven.res.ThemeBridge.reset(this); }
     public int getThemeResId() { return themeResId; }
+
+    // The base class forwards to the base context; styled attributes must come from THIS context's theme.
+    @Override public android.content.res.TypedArray obtainStyledAttributes(int[] attrs) { return (android.content.res.TypedArray) com.xoeris.raven.res.ThemeBridge.obtain(this, null, attrs, 0, 0); }
+    @Override public android.content.res.TypedArray obtainStyledAttributes(int resid, int[] attrs) { return (android.content.res.TypedArray) com.xoeris.raven.res.ThemeBridge.obtain(this, null, attrs, 0, resid); }
+    @Override public android.content.res.TypedArray obtainStyledAttributes(android.util.AttributeSet set, int[] attrs) { return (android.content.res.TypedArray) com.xoeris.raven.res.ThemeBridge.obtain(this, set, attrs, 0, 0); }
+    @Override public android.content.res.TypedArray obtainStyledAttributes(android.util.AttributeSet set, int[] attrs, int defStyleAttr, int defStyleRes) { return (android.content.res.TypedArray) com.xoeris.raven.res.ThemeBridge.obtain(this, set, attrs, defStyleAttr, defStyleRes); }
 }

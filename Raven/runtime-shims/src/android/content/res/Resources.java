@@ -52,6 +52,27 @@ public class Resources extends com.xoeris.raven.gen.ResourcesBase {
         };
     }
 
+    @Override
+    public void getValue(int id, android.util.TypedValue outValue, boolean resolveRefs) {
+        com.xoeris.raven.res.ArscTable t = store != null ? store.table() : null;
+        com.xoeris.raven.res.ArscTable.Entry e = t != null ? t.get(id) : null;
+        if (e == null || e.complex || e.value == null) System.err.println("Resources.getValue: id 0x" + Integer.toHexString(id) + (t == null ? " (no arsc)" : e == null ? " not in table" : " complex=" + e.complex));
+        if (e == null || e.complex || e.value == null) throw com.xoeris.raven.res.ThemeBridge.notFound("Resource ID #0x" + Integer.toHexString(id));
+        com.xoeris.raven.res.ArscTable.Value v = e.value;
+        int ref = id;
+        if (resolveRefs) {
+            int[] r = { id };
+            com.xoeris.raven.res.ArscTable.Value rv = store.resolver().resolve(v, new java.util.ArrayList<>(), r);
+            if (rv != null) { v = rv; ref = r[0] != 0 ? r[0] : id; }
+        }
+        outValue.type = v.type;
+        outValue.data = v.data;
+        outValue.string = v.str;
+        outValue.resourceId = ref;
+        outValue.assetCookie = 0;
+        outValue.changingConfigurations = 0;
+    }
+
     private Configuration configuration;
     private android.util.DisplayMetrics displayMetrics;
 

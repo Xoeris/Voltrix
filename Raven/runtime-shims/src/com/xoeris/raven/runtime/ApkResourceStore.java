@@ -37,6 +37,8 @@ public final class ApkResourceStore {
         }
     }
 
+    private com.xoeris.raven.res.ArscTable table;
+    private com.xoeris.raven.res.StyleResolver resolver;
     private final File apkFile;
     private final Map<Integer, String> stringValues = new HashMap<>();
     private final Map<Integer, Integer> intValues = new HashMap<>();
@@ -45,6 +47,43 @@ public final class ApkResourceStore {
         this.apkFile = apkFile;
         if (apkFile != null && apkFile.isFile()) {
             loadArsc();
+        }
+    }
+
+    /** Full resource table (null when the APK has no resources.arsc). */
+    public com.xoeris.raven.res.ArscTable table() { return table; }
+
+    /** Style/theme resolver over the full table; null without resources.arsc. */
+    public com.xoeris.raven.res.StyleResolver resolver() { return resolver; }
+
+    /** android:theme of the given activity (class name as in the manifest), else of the application, else 0. */
+    public int manifestTheme(String packageName, String activityClass) {
+        if (apkFile == null) return 0;
+        try (ZipFile zip = new ZipFile(apkFile)) {
+            ZipEntry entry = zip.getEntry("AndroidManifest.xml");
+            if (entry == null) return 0;
+            AxmlNode root = parseAxml(readAll(zip.getInputStream(entry)));
+            AxmlNode app = null;
+            for (AxmlNode c : root.children) if (c.name.equals("application")) app = c;
+            if (app == null) return 0;
+            int appTheme = 0;
+            AxmlAttr at = app.getAttr("theme");
+            if (at != null) appTheme = at.data();
+            for (AxmlNode c : app.children) {
+                if (!c.name.equals("activity")) continue;
+                AxmlAttr n = c.getAttr("name");
+                if (n == null || n.rawValue() == null) continue;
+                String cls = n.rawValue();
+                if (cls.startsWith(".")) cls = packageName + cls;
+                else if (!cls.contains(".")) cls = packageName + "." + cls;
+                if (cls.equals(activityClass)) {
+                    AxmlAttr t = c.getAttr("theme");
+                    return t != null ? t.data() : appTheme;
+                }
+            }
+            return appTheme;
+        } catch (IOException e) {
+            return 0;
         }
     }
 
@@ -75,6 +114,8 @@ public final class ApkResourceStore {
             if (entry == null) return;
             byte[] data = readAll(zip.getInputStream(entry));
             parseArsc(data);
+            table = new com.xoeris.raven.res.ArscTable(data);
+            resolver = new com.xoeris.raven.res.StyleResolver(table);
         } catch (IOException ignored) {
         }
     }

@@ -38,7 +38,7 @@ mapfile -t JAVA_FILES < <(find "$SCRIPT_DIR/src" -name '*.java' | sort)
 CP_ARGS=(); [[ -f "$STUB_JAR" ]] && CP_ARGS=(-cp "$STUB_JAR")
 # Pass 1: generated bases against the SDK stubs only (hand-written shims would hide the stubs' nested types, e.g. Resources.Theme).
 if [[ -d "$GEN_DIR" ]]; then
-    mapfile -t GEN_FILES < <(find "$GEN_DIR" -name '*.java' | sort)
+    mapfile -t GEN_FILES < <(find "$GEN_DIR" "$SCRIPT_DIR/src/com/xoeris/raven/res" -name '*.java' | sort)
     javac --release 17 -nowarn "${CP_ARGS[@]}" -d "$CLASSES_DIR" "${GEN_FILES[@]}"
     CP_ARGS=(-cp "$CLASSES_DIR:$STUB_JAR")
 fi

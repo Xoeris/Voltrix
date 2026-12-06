@@ -112,6 +112,9 @@ def render(m, mods, params, mode):
     head = f"    {vis} {static}{src(tp)}{ret} {m['name']}({plist}){thr} "
     d = default_expr(ret)
     key = (m["name"], tuple(re.sub(r"<.*?>", "", p) for p in params))
+    if mode == "defaults" and not static and not params and ret == "android.content.res.Resources.Theme" and m["name"] in ("getTheme", "newTheme"):
+        fn = "theme" if m["name"] == "getTheme" else "newTheme"
+        return head + f"{{ return (android.content.res.Resources.Theme) com.xoeris.raven.res.ThemeBridge.{fn}(this); }}\n"
     if mode == "defaults" and not static and SUPER_METHODS.get(key) is False:
         call = f"super.{m['name']}({args})"
         return head + ("{ " + call + "; }\n" if ret == "void" else "{ return " + (call if default_expr(ret) in ("false", "0") else f"({ret}) {call}") + "; }\n")
