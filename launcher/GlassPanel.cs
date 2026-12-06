@@ -150,6 +150,10 @@ public sealed class GlassPanel : Decorator
             InvalidateVisual();
     }
 
+    private static CornerRadius InsetCorners(CornerRadius r, double d) => new(
+        Math.Max(0, r.TopLeft - d), Math.Max(0, r.TopRight - d),
+        Math.Max(0, r.BottomRight - d), Math.Max(0, r.BottomLeft - d));
+
     public override void Render(DrawingContext context)
     {
         if (RealtimeMode && Bounds.Width > 0 && Bounds.Height > 0)
@@ -251,7 +255,9 @@ public sealed class GlassPanel : Decorator
             context.DrawRectangle(Background, null, new RoundedRect(bounds, EffectiveCornerRadius));
             if (outlineBrush is not null && BorderThickness.Top > 0)
                 context.DrawRectangle(null, new Pen(outlineBrush, BorderThickness.Top),
-                    new RoundedRect(bounds.Deflate(BorderThickness.Top / 2), EffectiveCornerRadius));
+                    // Concentric with the fill: the stroke sits half a width inside, so its radius shrinks by the
+                    // same amount; otherwise the dark fill shows outside the yellow at every rounded corner.
+                    new RoundedRect(bounds.Deflate(BorderThickness.Top / 2), InsetCorners(EffectiveCornerRadius, BorderThickness.Top / 2)));
             if (GoldGradientBorderRightOnly && BorderThickness.Right > 0 && bounds.Width > 0 && bounds.Height > 0)
             {
                 var pen = new Pen(GetGoldRightEdgeBrush(bounds.Height), BorderThickness.Right);
