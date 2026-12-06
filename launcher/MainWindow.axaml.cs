@@ -227,6 +227,7 @@ public partial class MainWindow : Window
                 if (_windowMenuOpen) SetWindowMenuVisible(false);
                 if (_dockMenuOpen) SetDockMenuVisible(false);
                 ForceDismissSystemOverlays();
+                HideModeConfigPanel();
                 e.Handled = true;
                 return;
             }

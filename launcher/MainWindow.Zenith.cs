@@ -118,12 +118,15 @@ public partial class MainWindow
 
     private void ZenithButton_PointerEntered(object? sender, PointerEventArgs e)
     {
+        // The other rail icons show their "selected" frame while their flyout is open on hover; do the same here.
+        ZenithButton.Classes.Set("selected", true);
         if (ZenithFireVfx is not null)
             ZenithFireVfx.IsHovered = true;
     }
 
     private void ZenithButton_PointerExited(object? sender, PointerEventArgs e)
     {
+        ZenithButton.Classes.Set("selected", false);
         if (ZenithFireVfx is not null)
             ZenithFireVfx.IsHovered = false;
     }
