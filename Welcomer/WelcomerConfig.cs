@@ -360,6 +360,45 @@ internal static class WelcomerConfig
         return ok;
     }
 
+    /// <summary>Built-in apps the user can keep or hide: key, display name, one-line blurb, .desktop id.</summary>
+    public static readonly (string Key, string Name, string Blurb, string Desktop)[] BuiltInApps =
+    [
+        ("filewave", "Filewave", "File manager and file chooser", "voltrix-filewave"),
+        ("musify", "Musify", "Music player with synced lyrics", "voltrix-musify"),
+        ("medialux", "Medialux", "Photo and video player", "voltrix-medialux"),
+        ("aurevia", "Aurevia", "Chromium-based web browser", "voltrix-aurevia"),
+        ("hide", "HIDE", "Code and text editor", "voltrix-hide"),
+        ("arx", "XoArx", "Archive manager", "voltrix-arx"),
+        ("ariasphere", "Ariasphere", "System-wide audio effects", "voltrix-ariasphere")
+    ];
+
+    /// <summary>Records the choice and hides unchosen apps from launchers with a user-level NoDisplay override (reversible; nothing is uninstalled).</summary>
+    public static void SaveBuiltInApps(IReadOnlyDictionary<string, bool> choices)
+    {
+        var obj = new JsonObject();
+        foreach (var (key, _, _, desktop) in BuiltInApps)
+        {
+            var keep = !choices.TryGetValue(key, out var v) || v;
+            obj[key] = keep;
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "applications");
+                var path = Path.Combine(dir, desktop + ".desktop");
+                if (keep)
+                {
+                    if (File.Exists(path) && File.ReadAllText(path).Contains("X-Voltrix-Welcomer-Hidden")) File.Delete(path);
+                }
+                else
+                {
+                    Directory.CreateDirectory(dir);
+                    File.WriteAllText(path, $"[Desktop Entry]\nType=Application\nName={desktop}\nNoDisplay=true\nHidden=true\nX-Voltrix-Welcomer-Hidden=true\n");
+                }
+            }
+            catch { }
+        }
+        WriteJsonAtomic(Path.Combine(ConfigDir, "builtin-apps.json"), obj);
+    }
+
     private static void WriteJsonAtomic(string path, JsonObject obj)
     {
         try

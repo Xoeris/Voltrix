@@ -815,7 +815,7 @@
       </Canvas>
 
     <Grid Grid.Column="1" Name="AppsDrawer" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="0,0,0,8" ZIndex="999999">
-      <local:GlassPanel Name="DrawerPanel" Width="460" Height="430" HorizontalAlignment="Center" Background="#6619181F" BorderBrush="#886B6577" BorderThickness="0.67"
+      <local:GlassPanel Name="DrawerPanel" GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True" Width="460" Height="430" HorizontalAlignment="Center" Background="#6619181F" BorderBrush="#886B6577" BorderThickness="2"
               CornerRadius="0" Padding="14,12,14,12" RenderTransformOrigin="50%,100%">
         <local:GlassPanel.RenderTransform>
           <TranslateTransform Y="450">
@@ -882,7 +882,7 @@
     </Grid>
     <!-- Advanced app drawer (Super+A): groups, categories and folders, sliding up from the bottom like the App Drawer. -->
     <Grid Grid.Column="1" Name="AdvancedDrawer" IsVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="0,0,0,8" ZIndex="999999">
-      <local:GlassPanel Name="AdvancedDrawerPanel" Width="980" Height="600" HorizontalAlignment="Center" Background="#6619181F" BorderBrush="#886B6577" BorderThickness="0.67"
+      <local:GlassPanel Name="AdvancedDrawerPanel" GoldGradientBorder="True" GoldGradientBorderVerticalMirror="True" Width="980" Height="600" HorizontalAlignment="Center" Background="#6619181F" BorderBrush="#886B6577" BorderThickness="2"
               CornerRadius="0" Padding="18" RenderTransformOrigin="50%,100%">
         <local:GlassPanel.RenderTransform>
           <TranslateTransform Y="640">

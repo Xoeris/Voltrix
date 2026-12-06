@@ -64,10 +64,24 @@
 
         <!-- Center hero greeting -->
         <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="20">
-          <Border Width="108" Height="108" CornerRadius="30" HorizontalAlignment="Center"
-                  Background="#33181924" BorderBrush="{DynamicResource AccentA66}" BorderThickness="1.5">
-            <Image Source="avares://VoltWlc/Assets/voltrix-mark.png" Width="62" Height="62" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
+          <Grid Name="HelloLogoStack" Width="176" Height="176" HorizontalAlignment="Center">
+            <Ellipse Name="HelloGlow" Width="176" Height="176" IsHitTestVisible="False">
+              <Ellipse.Fill>
+                <RadialGradientBrush>
+                  <GradientStop Color="{DynamicResource AccentColorA28}" Offset="0" />
+                  <GradientStop Color="{DynamicResource AccentColorA00}" Offset="1" />
+                </RadialGradientBrush>
+              </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse Name="HelloRingOuter" Width="170" Height="170" Stroke="{DynamicResource AccentA66}" StrokeThickness="1.4"
+                     StrokeDashArray="1.5,7" StrokeLineCap="Round" RenderTransformOrigin="50%,50%" IsHitTestVisible="False" />
+            <Ellipse Name="HelloRingInner" Width="142" Height="142" Stroke="{DynamicResource AccentA28}" StrokeThickness="1.2"
+                     StrokeDashArray="14,10" RenderTransformOrigin="50%,50%" IsHitTestVisible="False" />
+            <Border Name="HelloLogoCard" Width="108" Height="108" CornerRadius="30" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="#33181924" BorderBrush="{DynamicResource AccentA66}" BorderThickness="1.5" RenderTransformOrigin="50%,50%">
+              <Image Source="avares://VoltWlc/Assets/voltrix-mark.png" Width="62" Height="62" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+          </Grid>
 
           <TextBlock Name="HelloGreetingText" Text="Hello" FontSize="68" FontWeight="Bold"
                      HorizontalAlignment="Center" TextAlignment="Center" Foreground="#FFFFFF" />
@@ -121,6 +135,7 @@
             <Border Name="StepDot4" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
             <Border Name="StepDot5" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
             <Border Name="StepDot6" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
+            <Border Name="StepDot7" Width="10" Height="7" CornerRadius="4" Background="#3A3C4E" />
           </StackPanel>
 
           <TextBlock Name="StepCounterText" Grid.Column="2" Text="01 / 07" FontSize="12" FontWeight="Bold" LetterSpacing="1.6" Foreground="#A7AAC0" VerticalAlignment="Center" />
@@ -382,6 +397,18 @@
           </ScrollViewer>
 
           <!-- STEP 4: MEET VOLTRIX & FINISH -->
+          <ScrollViewer Name="StepApps" IsVisible="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="14" Margin="0,0,6,0">
+              <TextBlock Text="Choose your built-in apps" FontSize="26" FontWeight="Bold" Foreground="#FFFFFF" />
+              <TextBlock Text="Voltrix ships with these apps. Keep the ones you want; hidden apps can be switched back on anytime." FontSize="13" Foreground="#A9ACC0" TextWrapping="Wrap" />
+              <WrapPanel Name="BuiltInAppsPanel" Orientation="Horizontal" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="pill-chip" Content="Select all" Click="AppsSelectAll_Click" />
+                <Button Classes="pill-chip" Content="Select none" Click="AppsSelectNone_Click" />
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
           <ScrollViewer Name="StepFinish" IsVisible="False" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="20" Margin="0,4,4,4">
               <StackPanel Spacing="6">

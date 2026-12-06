@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         "ACCOUNT & SECURITY",
         "SYSTEM UPDATES",
         "DISPLAY & PREFERENCES",
+        "BUILT-IN APPS",
         "READY TO LAUNCH"
     ];
 
@@ -56,6 +57,7 @@ public partial class MainWindow : Window
     private int _greetingIndex;
     private int _currentStep;
     private bool _auroraRunning;
+    private double _lastAuroraSeconds;
     private bool _finalizing;
     private readonly Stopwatch _auroraClock = Stopwatch.StartNew();
 
@@ -90,8 +92,8 @@ public partial class MainWindow : Window
             WindowState = WindowState.FullScreen;
         }
 
-        _steps = [StepAppearance, StepPersonalize, StepNetwork, StepAccounts, StepUpdates, StepDisplay, StepFinish];
-        _stepDots = [StepDot0, StepDot1, StepDot2, StepDot3, StepDot4, StepDot5, StepDot6];
+        _steps = [StepAppearance, StepPersonalize, StepNetwork, StepAccounts, StepUpdates, StepDisplay, StepApps, StepFinish];
+        _stepDots = [StepDot0, StepDot1, StepDot2, StepDot3, StepDot4, StepDot5, StepDot6, StepDot7];
 
         DisplayNameBox.Text = Environment.UserName;
         UsernameBox.Text = Environment.UserName;
@@ -104,7 +106,9 @@ public partial class MainWindow : Window
         PopulateHostInfo();
         BuildAccentSwatches();
         BuildWallpaperGallery();
-
+        BuildAppChoices();
+        BuildLivingBackground();
+        WireSelectionPop();
         _greetingTimer.Tick += (_, _) => CycleGreeting();
     }
 
@@ -121,7 +125,7 @@ public partial class MainWindow : Window
     {
         StartAuroraLoop();
         _greetingTimer.Start();
-        SlideFadeIn(HelloStage, fromX: 0, fromY: 36, durationMs: 900);
+        PlayHelloIntro();
     }
 
     private void Window_KeyDown(object? sender, KeyEventArgs e)
@@ -152,15 +156,17 @@ public partial class MainWindow : Window
     private void TickAurora(TimeSpan _)
     {
         if (!_auroraRunning || !IsVisible) return;
-
         var t = _auroraClock.Elapsed.TotalSeconds;
+        var dt = Math.Clamp(t - _lastAuroraSeconds, 0.001, 0.1);
+        _lastAuroraSeconds = t;
         var w = Math.Max(960, Bounds.Width);
         var h = Math.Max(640, Bounds.Height);
 
-        var ax = -120 + Math.Sin(t * 0.31) * (w * 0.14);
-        var ay = -140 + Math.Cos(t * 0.23) * (h * 0.12);
-        var bx = (w - 420) + Math.Cos(t * 0.27) * (w * 0.12);
-        var by = (h - 380) + Math.Sin(t * 0.35) * (h * 0.12);
+        var ax = -120 + Math.Sin(t * 0.31) * (w * 0.14) + _parX;
+        var ay = -140 + Math.Cos(t * 0.23) * (h * 0.12) + _parY;
+        var bx = (w - 420) + Math.Cos(t * 0.27) * (w * 0.12) - _parX;
+        var by = (h - 380) + Math.Sin(t * 0.35) * (h * 0.12) - _parY;
+        TickLivingBackground(t, dt, w, h);
 
         Canvas.SetLeft(AuroraOrbA, ax);
         Canvas.SetTop(AuroraOrbA, ay);
@@ -288,9 +294,9 @@ public partial class MainWindow : Window
     private void StartSetup_Click(object? sender, RoutedEventArgs e)
     {
         _greetingTimer.Stop();
-        SlideFadeOut(HelloStage, toX: -64, toY: 0, durationMs: 520, hideOnComplete: true);
+        SlideFadeOut(HelloStage, toX: 0, toY: -38, durationMs: 460, hideOnComplete: true);
         ShowStep(0, animate: false);
-        SlideFadeIn(WizardShell, fromX: 76, fromY: 0, durationMs: 820);
+        MorphIntoWizard();
     }
 
     private async void SkipSetup_Click(object? sender, RoutedEventArgs e)
@@ -309,8 +315,22 @@ public partial class MainWindow : Window
         var forward = index >= previous;
         _currentStep = index;
 
-        StepCategoryText.Text = StepCategories[index];
-        StepCounterText.Text = $"{index + 1:00} / {_steps.Length:00}";
+        if (animate && previous != index)
+        {
+            SwapHeaderText(StepCategoryText, StepCategories[index], forward);
+            SwapHeaderText(StepCounterText, $"{index + 1:00} / {_steps.Length:00}", forward);
+        }
+        else
+        {
+            StepCategoryText.Text = StepCategories[index];
+            StepCounterText.Text = $"{index + 1:00} / {_steps.Length:00}";
+        }
+        SetParallaxForStep(index);
+        if (animate)
+        {
+            var size = StepShellSizes[Math.Min(index, StepShellSizes.Length - 1)];
+            MorphAnimator.MorphSize(WizardShell, size.W, size.H, options: ShellMorphOptions);
+        }
         BackButton.IsVisible = index > 0;
         NextButton.Content = index == _steps.Length - 1 ? "Enter Voltrix  →" : "Continue  →";
 
@@ -349,12 +369,14 @@ public partial class MainWindow : Window
         {
             var outX = forward ? -60.0 : 60.0;
             var inX = forward ? 76.0 : -76.0;
-            SlideFadeOut(outgoing, toX: outX, toY: 0, durationMs: 480, hideOnComplete: true);
-            SlideFadeIn(target, fromX: inX, fromY: 0, durationMs: 760);
+            SlideFadeOut(outgoing, toX: outX, toY: 0, durationMs: 420, hideOnComplete: true);
+            SlideFadeIn(target, fromX: inX * 0.55, fromY: 0, durationMs: 700);
+            StaggerStep(target, baseDelayMs: 110);
         }
         else if (animate)
         {
-            SlideFadeIn(target, fromX: forward ? 64.0 : -64.0, fromY: 0, durationMs: 720);
+            SlideFadeIn(target, fromX: forward ? 40.0 : -40.0, fromY: 0, durationMs: 700);
+            StaggerStep(target, baseDelayMs: 110);
         }
         else
         {
@@ -366,6 +388,15 @@ public partial class MainWindow : Window
             target.IsVisible = true;
             target.Opacity = 1.0;
         }
+    }
+
+    private void SwapHeaderText(TextBlock label, string text, bool forward)
+    {
+        SlideFadeOut(label, toX: 0, toY: forward ? -14 : 14, durationMs: 190, hideOnComplete: false, onComplete: () =>
+        {
+            label.Text = text;
+            SlideFadeIn(label, fromX: 0, fromY: forward ? 14 : -14, durationMs: 420);
+        });
     }
 
     private void Back_Click(object? sender, RoutedEventArgs e)
@@ -917,7 +948,8 @@ public partial class MainWindow : Window
             ("Updates", _updateSummary),
             ("Scale", $"{Math.Round(_selectedScale * 100)}%"),
             ("Cursor", $"{_selectedCursorSize} px"),
-            ("Clock", _use24HourClock ? "24-Hour" : "12-Hour")
+            ("Clock", _use24HourClock ? "24-Hour" : "12-Hour"),
+            ("Apps", $"{_appChoices.Count(kv => kv.Value)}/{_appChoices.Count}")
         };
 
         foreach (var (k, v) in items)
@@ -948,6 +980,7 @@ public partial class MainWindow : Window
     {
         if (_finalizing) return;
         _finalizing = true;
+        if (applySelections && !Program.PreviewMode) WelcomerConfig.SaveBuiltInApps(_appChoices);
 
         var outgoing = WizardShell.IsVisible ? (Control)WizardShell : HelloStage;
         SlideFadeOut(outgoing, toX: 0, toY: -36, durationMs: 520, hideOnComplete: true);
