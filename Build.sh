@@ -151,6 +151,13 @@ build_raven() {
     else
         printf 'Warning: javac/jar not found; skipping raven-shims.jar build.\n' >&2
     fi
+    if command -v gcc >/dev/null 2>&1; then
+        bash "$ROOT_DIR/Raven/native-compat/build.sh"
+        mkdir -p "$BUILD_DIR/raven/native-compat"
+        install -m755 "$ROOT_DIR"/Raven/native-compat/build/*.so "$BUILD_DIR/raven/native-compat/"
+    else
+        printf 'Warning: gcc not found; skipping RAVEN native-compat libraries.\n' >&2
+    fi
     publish Raven/tools/raven-inspect/raven-inspect.csproj "$BUILD_DIR/raven"
     publish Raven/tools/raven-run/raven-run.csproj "$BUILD_DIR/raven"
     install -Dm755 "$ROOT_DIR/Raven/vlt.raven" "$BUILD_DIR/raven/vlt.raven"

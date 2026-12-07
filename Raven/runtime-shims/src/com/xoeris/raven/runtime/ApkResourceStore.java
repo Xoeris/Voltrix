@@ -56,8 +56,12 @@ public final class ApkResourceStore {
     /** Style/theme resolver over the full table; null without resources.arsc. */
     public com.xoeris.raven.res.StyleResolver resolver() { return resolver; }
 
+    private String packageName = "";
+    public String packageName() { return packageName; }
+
     /** android:theme of the given activity (class name as in the manifest), else of the application, else 0. */
     public int manifestTheme(String packageName, String activityClass) {
+        this.packageName = packageName;
         if (apkFile == null) return 0;
         try (ZipFile zip = new ZipFile(apkFile)) {
             ZipEntry entry = zip.getEntry("AndroidManifest.xml");
@@ -104,6 +108,22 @@ public final class ApkResourceStore {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /** Names directly under a directory prefix inside the APK. */
+    public String[] listFiles(String prefix) {
+        java.util.TreeSet<String> names = new java.util.TreeSet<>();
+        if (apkFile != null) {
+            try (ZipFile zip = new ZipFile(apkFile)) {
+                zip.stream().map(ZipEntry::getName).filter(n -> n.startsWith(prefix) && n.length() > prefix.length()).forEach(n -> {
+                    int slash = n.indexOf('/', prefix.length());
+                    names.add(n.substring(prefix.length(), slash < 0 ? n.length() : slash));
+                });
+            } catch (IOException e) {
+                return new String[0];
+            }
+        }
+        return names.toArray(new String[0]);
     }
 
     public AxmlNode loadLayout(int layoutResId) {

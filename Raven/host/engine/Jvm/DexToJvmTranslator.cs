@@ -930,6 +930,7 @@ public static class DexToJvmTranslator
 
         // 4. Build JVM exception table from DEX try blocks
         var exceptions = new List<JvmExceptionEntry>();
+        var discardTrampolines = new Dictionary<int, int>();   // handler dexPc -> JVM pc of "pop; goto_w handler"
         foreach (var tb in code.TryBlocks)
         {
             if (!dexToJvmPc.TryGetValue(tb.StartPc, out int startJvm)) continue;
@@ -937,6 +938,21 @@ public static class DexToJvmTranslator
             foreach (var h in tb.Handlers)
             {
                 if (!dexToJvmPc.TryGetValue(h.HandlerPc, out int handlerJvm)) continue;
+                // A DEX handler may ignore the exception (no move-exception), but the JVM always enters with it on the stack:
+                // enter through a trampoline that pops it, so the stack height matches the normal path into that code.
+                if (h.HandlerPc < insns.Length && (insns[h.HandlerPc] & 0xFF) != 0x0D)
+                {
+                    if (!discardTrampolines.TryGetValue(h.HandlerPc, out int trampoline))
+                    {
+                        trampoline = jvmCode.Count;
+                        jvmCode.Add(0x57);                      // pop
+                        int rel = handlerJvm - jvmCode.Count;
+                        jvmCode.Add(0xC8);                      // goto_w
+                        jvmCode.Add((byte)(rel >> 24)); jvmCode.Add((byte)(rel >> 16)); jvmCode.Add((byte)(rel >> 8)); jvmCode.Add((byte)rel);
+                        discardTrampolines[h.HandlerPc] = trampoline;
+                    }
+                    handlerJvm = trampoline;
+                }
                 ushort catchType = h.ExceptionInternalName != null ? cw.AddClass(h.ExceptionInternalName) : (ushort)0;
                 exceptions.Add(new JvmExceptionEntry((ushort)startJvm, (ushort)endJvm, (ushort)handlerJvm, catchType));
             }

@@ -9,6 +9,8 @@ public final class Bundle extends com.xoeris.raven.gen.BundleBase {
     private final Map<String, Object> map = new LinkedHashMap<>();
 
     public Bundle() {}
+    public Bundle(int capacity) {}
+    public Bundle(ClassLoader loader) {}
 
     public Bundle(Bundle other) {
         if (other != null) {

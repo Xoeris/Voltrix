@@ -34,6 +34,13 @@ public final class ThemeBridge {
             ctor.setAccessible(true);
             Object theme = ctor.newInstance(resources);
             ThemeState state = new ThemeState((StyleResolver) resolver, resources);
+            // Like the platform: a wrapping context starts from its base context's theme and applies its own style on top.
+            Object base = owner == resources ? null : callOrNull(owner, "getBaseContext");
+            if (base != null && base != owner) {
+                Object baseTheme = theme(base);
+                ThemeState inherited = baseTheme == null ? null : STATES.get(baseTheme);
+                if (inherited != null) state.styles.addAll(inherited.styles);
+            }
             Object themeResId = owner == resources ? null : callOrNull(owner, "getThemeResId");
             if (themeResId instanceof Integer i && i != 0) state.styles.add(i);
             STATES.put(theme, state);

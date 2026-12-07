@@ -20,5 +20,6 @@ public abstract class Context extends ContextLenient {
     @Override public android.content.res.TypedArray obtainStyledAttributes(android.util.AttributeSet set, int[] attrs) { return (android.content.res.TypedArray) com.xoeris.raven.res.ThemeBridge.obtain(this, set, attrs, 0, 0); }
     @Override public android.content.res.TypedArray obtainStyledAttributes(android.util.AttributeSet set, int[] attrs, int defStyleAttr, int defStyleRes) { return (android.content.res.TypedArray) com.xoeris.raven.res.ThemeBridge.obtain(this, set, attrs, defStyleAttr, defStyleRes); }
 
+    @Override public android.content.res.AssetManager getAssets() { return getResources().getAssets(); }
     @Override public android.graphics.drawable.Drawable getDrawable(int id) { return getResources().getDrawable(id); }
 }

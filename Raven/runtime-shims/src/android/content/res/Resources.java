@@ -73,6 +73,40 @@ public class Resources extends com.xoeris.raven.gen.ResourcesBase {
         outValue.changingConfigurations = 0;
     }
 
+    private AssetManager assetManager;
+
+    @Override
+    public AssetManager getAssets() {
+        if (assetManager == null) assetManager = new AssetManager(store);
+        return assetManager;
+    }
+
+    private String resourceName(int id) {
+        com.xoeris.raven.res.ArscTable t = store != null ? store.table() : null;
+        String n = t == null ? null : t.nameOf(id);      // "type/key"
+        if (n == null) {
+            com.xoeris.raven.res.ArscTable.Entry e = t == null ? null : t.get(id);
+            if (e != null) n = e.typeName + "/" + e.key;
+        }
+        if (n == null) throw com.xoeris.raven.res.ThemeBridge.notFound("Unable to find resource ID #0x" + Integer.toHexString(id));
+        return n;
+    }
+
+    @Override public String getResourceTypeName(int id) { String n = resourceName(id); return n.substring(0, n.indexOf('/')); }
+    @Override public String getResourceEntryName(int id) { String n = resourceName(id); return n.substring(n.indexOf('/') + 1); }
+    @Override public String getResourcePackageName(int id) { return (id >>> 24) == 0x01 ? "android" : store.packageName(); }
+    @Override public String getResourceName(int id) { return getResourcePackageName(id) + ":" + resourceName(id); }
+
+    @Override
+    public int getIdentifier(String name, String defType, String defPackage) {
+        if (name == null || store == null || store.table() == null || "android".equals(defPackage)) return 0;
+        int colon = name.indexOf(':');
+        if (colon >= 0) name = name.substring(colon + 1);
+        int slash = name.indexOf('/');
+        if (slash >= 0) { defType = name.substring(0, slash); name = name.substring(slash + 1); }
+        return defType == null ? 0 : store.table().idOf(defType, name);
+    }
+
     /** Path of the file a resource points at (xml, layout, drawable, raw...). */
     private String filePath(int id) {
         com.xoeris.raven.res.ArscTable t = store != null ? store.table() : null;

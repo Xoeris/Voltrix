@@ -15,6 +15,7 @@ public class Lenient {
     static final Map<String, byte[]> CLASSES = new HashMap<>();
     static final Map<String, List<String>> CTORS = new HashMap<>();   // class -> constructor descriptors
     static final Map<String, String> SUPER = new HashMap<>();
+    static final Map<String, String> BUILDABLE = new HashMap<>();   // concrete class -> its shortest public constructor
 
     public static void main(String[] a) throws Exception {
         List<String> order = new ArrayList<>();
@@ -36,6 +37,17 @@ public class Lenient {
                     }
                 }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
                 CTORS.put(name, ctors);
+                if ((cr.getAccess() & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_INTERFACE | Opcodes.ACC_ENUM)) == 0) {
+                    cr.accept(new ClassVisitor(Opcodes.ASM9) {
+                        @Override public MethodVisitor visitMethod(int acc, String n, String d, String s, String[] ex) {
+                            if (n.equals("<init>") && (acc & Opcodes.ACC_PUBLIC) != 0) {
+                                String old = BUILDABLE.get(name);
+                                if (old == null || Type.getArgumentTypes(d).length < Type.getArgumentTypes(old).length) BUILDABLE.put(name, d);
+                            }
+                            return null;
+                        }
+                    }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+                }
             }
         }
         int done = 0, skipped = 0;
@@ -70,6 +82,21 @@ public class Lenient {
                         else if (className.equals("android/view/Window") && emitWindow(target, n, d)) { }
                         else if (className.equals("android/content/res/Resources$Theme") && emitTheme(target, n, d)) { }
                         else if ((acc & Opcodes.ACC_STATIC) != 0 && STATIC_HOOKS.containsKey(className + "." + n)) { emitStaticHook(target, STATIC_HOOKS.get(className + "." + n), n, d); }
+                        // Builder chaining: a stub setter must hand back the builder, not null.
+                        else if ((acc & Opcodes.ACC_STATIC) == 0 && className.endsWith("Builder") && Type.getReturnType(d).getDescriptor().equals("L" + className + ";")) {
+                            target.visitVarInsn(Opcodes.ALOAD, 0);
+                            target.visitInsn(Opcodes.ARETURN);
+                        }
+                        // ...and build()/create() must hand back an object when the product has a public constructor.
+                        else if ((acc & Opcodes.ACC_STATIC) == 0 && className.endsWith("Builder") && (n.equals("build") || n.equals("create"))
+                                && Type.getReturnType(d).getSort() == Type.OBJECT && BUILDABLE.containsKey(Type.getReturnType(d).getInternalName())) {
+                            String product = Type.getReturnType(d).getInternalName(), ctor = BUILDABLE.get(product);
+                            target.visitTypeInsn(Opcodes.NEW, product);
+                            target.visitInsn(Opcodes.DUP);
+                            for (Type t : Type.getArgumentTypes(ctor)) pushDefault(target, t);
+                            target.visitMethodInsn(Opcodes.INVOKESPECIAL, product, "<init>", ctor, false);
+                            target.visitInsn(Opcodes.ARETURN);
+                        }
                         else emitDefault(target, Type.getReturnType(d));
                         target.visitMaxs(0, 0);
                         target.visitEnd();
@@ -92,6 +119,7 @@ public class Lenient {
     static {
         for (String m : new String[] { "applyDimension", "complexToFloat", "complexToDimension", "complexToDimensionPixelSize", "complexToDimensionPixelOffset" })
             STATIC_HOOKS.put("android/util/TypedValue." + m, "android/util/TypedValueHooks");
+        STATIC_HOOKS.put("android/util/Xml.asAttributeSet", "android/util/XmlHooks");
     }
 
     static void emitStaticHook(MethodVisitor mv, String owner, String n, String d) {

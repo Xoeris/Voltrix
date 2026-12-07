@@ -4,12 +4,11 @@ import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.LinearLayout;
 
 /** Minimal Window for headless/Wayland Activities: a LinearLayout decor view holding the content view. */
 public class RavenWindow extends android.view.Window {
     private final Context context;
-    private final LinearLayout decor;
+    private final android.widget.FrameLayout decor;   // like the platform's DecorView, which is a FrameLayout
     private final android.widget.FrameLayout contentParent;   // android.R.id.content
     private View content;
     private Runnable onContentChanged;
@@ -17,7 +16,7 @@ public class RavenWindow extends android.view.Window {
     public RavenWindow(Context context) {
         super(context);
         this.context = context;
-        this.decor = new LinearLayout(context);
+        this.decor = new android.widget.FrameLayout(context);
         this.contentParent = new android.widget.FrameLayout(context);
         this.contentParent.setId(0x01020002);
         this.decor.addView(contentParent);

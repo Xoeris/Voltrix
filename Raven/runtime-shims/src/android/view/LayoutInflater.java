@@ -8,15 +8,20 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.xoeris.raven.runtime.ApkResourceStore;
 
-public class LayoutInflater extends com.xoeris.raven.gen.LayoutInflaterBase {
-    private final Context context;
-
-    private LayoutInflater(Context context) {
-        this.context = context;
+public class LayoutInflater extends com.xoeris.raven.res.RavenInflaterCore {
+    protected LayoutInflater(Context context) {
+        super(context);
     }
 
     public static LayoutInflater from(Context context) {
         return new LayoutInflater(context);
+    }
+
+    @Override
+    public LayoutInflater cloneInContext(Context newContext) {
+        LayoutInflater copy = new LayoutInflater(newContext);
+        copy.copyFactoriesFrom(this);
+        return copy;
     }
 
     public View inflate(int resource, ViewGroup root) { return inflate(resource, root, root != null); }
@@ -97,7 +102,10 @@ public class LayoutInflater extends com.xoeris.raven.gen.LayoutInflaterBase {
     private View createViewFromTag(org.xmlpull.v1.XmlPullParser parser, android.util.AttributeSet attrs, ViewGroup parent) throws Exception {
         String name = parser.getName();
         if ("view".equals(name)) name = attrs.getAttributeValue(null, "class");
-        View view = instantiate(name, attrs);
+        // Factories match plain tag names ("TextView"), so normalise slash-separated class tags first.
+        name = name.replace('/', '.');
+        View view = createWithFactory(parent, name, attrs);
+        if (view == null) view = instantiate(name, attrs);
         applyAttributes(view, (android.content.res.RavenXmlParser) parser, parent);
         return view;
     }

@@ -28,7 +28,7 @@ if [[ -f "$STUB_JAR" ]]; then
                android.view.View android.view.ViewGroup android.view.LayoutInflater android.view.KeyEvent android.view.MotionEvent \
                android.view.Gravity android.widget.Button android.widget.TextView android.widget.LinearLayout android.graphics.Typeface \
                android.graphics.Rect android.graphics.Color android.graphics.Paint android.graphics.Bitmap android.graphics.RectF \
-               android.graphics.Canvas android.animation.ValueAnimator android.content.Intent android.content.ComponentName android.view.ViewConfiguration android.os.SystemClock android.content.res.Configuration android.os.LocaleList; do
+               android.graphics.Canvas android.animation.ValueAnimator android.content.Intent android.content.ComponentName android.view.ViewConfiguration android.view.Choreographer android.content.res.AssetManager android.os.SystemClock android.content.res.Configuration android.os.LocaleList; do
         python3 "$SHIMGEN" "$GEN_DIR" auto "$cls"
     done
 else

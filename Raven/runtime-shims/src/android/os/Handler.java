@@ -3,6 +3,12 @@ package android.os;
 public class Handler extends com.xoeris.raven.gen.HandlerBase {
     private final Looper looper;
     private final MessageQueue queue;
+    private Callback callback;
+
+    public interface Callback { boolean handleMessage(Message msg); }
+
+    public Handler(Callback callback) { this(); this.callback = callback; }
+    public Handler(Looper looper, Callback callback) { this(looper); this.callback = callback; }
 
     public Handler() {
         Looper l = Looper.myLooper();
@@ -29,7 +35,7 @@ public class Handler extends com.xoeris.raven.gen.HandlerBase {
     public void dispatchMessage(Message msg) {
         if (msg.callback != null) {
             msg.callback.run();
-        } else {
+        } else if (callback == null || !callback.handleMessage(msg)) {
             handleMessage(msg);
         }
     }

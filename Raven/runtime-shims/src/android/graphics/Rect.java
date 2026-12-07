@@ -4,6 +4,7 @@ public final class Rect extends com.xoeris.raven.gen.RectBase {
     public int left, top, right, bottom;
 
     public Rect() {}
+    public Rect(Rect r) { if (r != null) { left = r.left; top = r.top; right = r.right; bottom = r.bottom; } }
     public Rect(int left, int top, int right, int bottom) {
         this.left = left;
         this.top = top;

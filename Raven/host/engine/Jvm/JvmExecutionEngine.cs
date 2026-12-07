@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Text;
 using Xoeris.Raven.Pkg.Apk;
 
@@ -68,6 +69,16 @@ public sealed class JvmExecutionEngine : IExecutionEngine
         // which would need stack-map frames. Until the translator emits them, bytecode verification is off for app classes.
         psi.ArgumentList.Add("-XX:+UnlockDiagnosticVMOptions");
         psi.ArgumentList.Add("-XX:-BytecodeVerificationRemote");
+        // The APK's own x86_64 libraries load with the host's dynamic loader; native-compat stands in for the Android system
+        // libraries they link against (libc.so, liblog.so, libmediandk.so, ...).
+        string? appLibs = ExtractNativeLibs(request.ApkPath, Path.Combine(cacheDir, "..", "native-libs", pkg.FileSha256));
+        string? compat = ResolveNativeCompatDir(Path.GetDirectoryName(shimsJar)!);
+        if (appLibs != null && compat != null)
+        {
+            string? inherited = Environment.GetEnvironmentVariable("LD_LIBRARY_PATH");
+            psi.Environment["LD_LIBRARY_PATH"] = $"{appLibs}:{compat}" + (string.IsNullOrEmpty(inherited) ? "" : $":{inherited}");
+            psi.ArgumentList.Add($"-Djava.library.path={appLibs}");
+        }
         psi.ArgumentList.Add("-cp");
         psi.ArgumentList.Add(classpath);
         psi.ArgumentList.Add("com.xoeris.raven.runtime.RavenBootstrap");
@@ -138,6 +149,38 @@ public sealed class JvmExecutionEngine : IExecutionEngine
 
         throw new FileNotFoundException(
             "Could not locate raven-shims.jar. Build Raven/runtime-shims/build.sh or pass --shims-jar <path>.");
+    }
+
+    /// <summary>Unpacks lib/x86_64/*.so into <paramref name="dir"/> (once per APK). Null when the APK has no x86_64 code.</summary>
+    private static string? ExtractNativeLibs(string apkPath, string dir)
+    {
+        dir = Path.GetFullPath(dir);
+        using var zip = ZipFile.OpenRead(apkPath);
+        var libs = zip.Entries
+            .Where(e => e.FullName.StartsWith("lib/x86_64/", StringComparison.Ordinal) && e.Name.EndsWith(".so", StringComparison.Ordinal))
+            .ToList();
+        if (libs.Count == 0) return null;
+        Directory.CreateDirectory(dir);
+        foreach (var entry in libs)
+        {
+            string target = Path.Combine(dir, entry.Name);   // Name has no directory part, so it cannot leave dir
+            if (File.Exists(target) && new FileInfo(target).Length == entry.Length) continue;
+            string temp = target + ".part";
+            entry.ExtractToFile(temp, overwrite: true);
+            File.Move(temp, target, overwrite: true);
+        }
+        return dir;
+    }
+
+    private static string? ResolveNativeCompatDir(string shimsDir)
+    {
+        string[] candidates =
+        [
+            Path.Combine(shimsDir, "native-compat"),
+            Path.GetFullPath(Path.Combine(shimsDir, "..", "..", "native-compat", "build")),
+            "/usr/lib/voltrix/raven/native-compat",
+        ];
+        return candidates.FirstOrDefault(c => File.Exists(Path.Combine(c, "libc.so")));
     }
 
     private static string? ResolveNativeLib(string? explicitPath)

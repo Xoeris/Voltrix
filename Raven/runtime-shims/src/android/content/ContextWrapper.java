@@ -39,6 +39,13 @@ public class ContextWrapper extends com.xoeris.raven.gen.ContextWrapperBase {
         this.base = base;
     }
 
+    /** The root context (no base) owns the resources, so their assets are its assets. */
+    @Override
+    public android.content.res.AssetManager getAssets() {
+        if (base != null) return base.getAssets();
+        return resources != null ? resources.getAssets() : null;
+    }
+
     @Override
     public Context getBaseContext() {
         return base;

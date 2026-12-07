@@ -1,0 +1,6 @@
+dl_iterate_phdr
+dlopen
+dlsym
+dlclose
+dlerror
+dladdr
