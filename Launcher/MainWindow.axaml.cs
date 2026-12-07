@@ -820,6 +820,8 @@ public partial class MainWindow : Window
         MonitorsButton.Classes.Set("selected", false);
         AudioButton.Classes.Set("selected", false);
         HardwareButton.Classes.Set("selected", false);
+        SettingsButton.Classes.Set("selected", false);
+        PowerButton.Classes.Set("selected", false);
         _performanceValues.Clear();
         if (closingHardwarePanels)
         {
@@ -1317,7 +1319,7 @@ public partial class MainWindow : Window
             {
                 Text = "Detecting hardware…",
                 FontSize = 10.5,
-                Foreground = new SolidColorBrush(Color.Parse("#A9A9B7")),
+                Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")),
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom,
                 TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
@@ -1335,7 +1337,7 @@ public partial class MainWindow : Window
                     RowDefinitions = new RowDefinitions("Auto,*,Auto"),
                     Children =
                     {
-                        new MarqueeTextBlock { Text = title, FontSize = 13, Foreground = new SolidColorBrush(Color.Parse("#A9A9B7")) },
+                        new MarqueeTextBlock { Text = title, FontSize = 13, Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")) },
                         value,
                         hardwareName
                     }
@@ -1677,7 +1679,7 @@ public partial class MainWindow : Window
         {
             Text = fan.Controller,
             FontSize = 11,
-            Foreground = new SolidColorBrush(Color.Parse("#AAA7B1")),
+            Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")),
             TextTrimming = TextTrimming.CharacterEllipsis
         });
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("76,*"), ColumnSpacing = 10 };
@@ -1925,7 +1927,7 @@ public partial class MainWindow : Window
         var details = new StackPanel { Spacing = 3 };
         details.Children.Add(new MarqueeTextBlock { Text = temp.Name, FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#F4F0FA")), TextTrimming = TextTrimming.CharacterEllipsis });
         details.Children.Add(value);
-        details.Children.Add(new MarqueeTextBlock { Text = temp.Controller, FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#AAA7B1")), TextTrimming = TextTrimming.CharacterEllipsis });
+        details.Children.Add(new MarqueeTextBlock { Text = temp.Controller, FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")), TextTrimming = TextTrimming.CharacterEllipsis });
         AddAnimatedQuickPanelRow(new Border
         {
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
@@ -2721,7 +2723,7 @@ public partial class MainWindow : Window
         };
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10.67 };
         row.Children.Add(new MarqueeTextBlock { Text = title, FontSize = 14.2, Foreground = Voltrix.Shared.AccentTheme.Solid(), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
-        var state = new MarqueeTextBlock { Text = detail, FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#AAA7B1")), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, TextAlignment = Avalonia.Media.TextAlignment.Right };
+        var state = new MarqueeTextBlock { Text = detail, FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, TextAlignment = Avalonia.Media.TextAlignment.Right };
         Grid.SetColumn(state, 1);
         row.Children.Add(state);
         button.Content = row;
@@ -3374,7 +3376,6 @@ public partial class MainWindow : Window
         });
     }
 
-    private static readonly IBrush SidebarInactiveTint = new SolidColorBrush(Color.Parse("#8A909E"));
     private bool _wifiIconActive;
     private bool _bluetoothIconActive;
     private bool _batteryIconActive;
@@ -3385,7 +3386,7 @@ public partial class MainWindow : Window
     private static void SetSidebarIconTint(SvgIcon? icon, bool active, Button? button = null)
     {
         if (icon is not null)
-            icon.Foreground = active ? Voltrix.Shared.AccentTheme.Solid() : SidebarInactiveTint;
+            icon.Foreground = active ? Voltrix.Shared.AccentTheme.Solid() : InactiveTintFor(icon);
         button?.Classes.Set("inactive", !active);
     }
 
@@ -4570,6 +4571,7 @@ public partial class MainWindow : Window
             surface.Canvas.DrawBitmap(source, new SKRect(0, 0, targetW, targetH), paint);
             surface.Canvas.Flush();
             using var image = surface.Snapshot();
+            KeepWallpaperSample(image);
             using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, 88);
             using var stream = new MemoryStream(encoded.ToArray());
             return new Bitmap(stream);
@@ -4582,6 +4584,7 @@ public partial class MainWindow : Window
 
     private void ApplyWallpaperWindow()
     {
+        RefreshInactiveTintsSoon();
         if (_wallpaperWindow is null) return;
         _wallpaperWindow.Background = _wallpaperBackground;
         if (_wallpaperWindow.Content is Grid wallpaperGrid)
@@ -4617,12 +4620,7 @@ public partial class MainWindow : Window
         }
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
         if (Environment.TickCount64 < _backdropActiveUntilMs)
         {
@@ -4702,12 +4700,7 @@ public partial class MainWindow : Window
                 }
                 if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
             }
         }
@@ -4720,6 +4713,7 @@ public partial class MainWindow : Window
         if (level == _blurLevel)
         {
             UpdateSidebarInvertedCorners(GlassPanel.RoundedTheme);
+            ApplyContentHalo();
             foreach (var panel in GetGlassPanels()) panel.InvalidateVisual();
             return;
         }
@@ -4739,7 +4733,33 @@ public partial class MainWindow : Window
             QueueBackdropRefresh();
         }
         UpdateSidebarInvertedCorners(GlassPanel.RoundedTheme);
+        ApplyContentHalo();
         foreach (var panel in GetGlassPanels()) panel.InvalidateVisual();
+    }
+
+    /// <summary>Clear glass has no tint to hold text against, so its text and icons carry their own soft dark halo.</summary>
+    private static readonly Avalonia.Media.DropShadowEffect ContentHalo = new()
+    {
+        OffsetX = 0, OffsetY = 0.5, BlurRadius = 6, Color = Avalonia.Media.Colors.Black, Opacity = 0.50
+    };
+
+    /// <summary>A wide, faint feather around the tight halo, so it fades into the glass instead of reading as an outline.</summary>
+    private static readonly Avalonia.Media.DropShadowEffect ContentFeather = new()
+    {
+        OffsetX = 0, OffsetY = 0, BlurRadius = 26, Color = Avalonia.Media.Colors.Black, Opacity = 0.50
+    };
+
+    private void ApplyContentHalo()
+    {
+        foreach (var panel in GetGlassPanels())
+        {
+            if (panel.Child is not { } content) continue;
+            if (GlassPanel.HideChromeInCrystal) content.Effect ??= ContentHalo;
+            else if (content.Effect == ContentHalo) content.Effect = null;
+            // The panel draws nothing of its own here, so its effect also follows only the content's shapes.
+            if (GlassPanel.HideChromeInCrystal) panel.Effect ??= ContentFeather;
+            else if (panel.Effect == ContentFeather) panel.Effect = null;
+        }
     }
 
     /// <summary>Tells the compositor where the glass panels are, so it can draw the blurred desktop under exactly those shapes.</summary>
@@ -4750,12 +4770,13 @@ public partial class MainWindow : Window
         {
             if (!panel.IsEffectivelyVisible || panel.Bounds.Width < 2 || panel.Bounds.Height < 2) continue;
             // Panels that are faded out (for example the maximize-gap strips while nothing is maximized) get no blur.
-            var fadedOut = false;
+            var panelOpacity = 1.0;
             for (Visual? v = panel; v is not null; v = v.GetVisualParent())
             {
-                if (v.Opacity < 0.02) { fadedOut = true; break; }
+                panelOpacity *= v.Opacity;
+                if (panelOpacity < 0.01) break;
             }
-            if (fadedOut) continue;
+            if (panelOpacity < 0.01) continue;
             var transform = panel.TransformToVisual(this);
             if (transform is null) continue;
             var matrix = transform.Value;
@@ -4781,7 +4802,12 @@ public partial class MainWindow : Window
             }
             else if (GlassPanel.RoundedTheme)
             {
-                if (panel.Name == "SidebarShell") { radiusFlag = -1; rTL = rTR = rBR = rBL = 0; }
+                if (panel.Name == "SidebarShell")
+                {
+                    if (GlassPanel.HideChromeInCrystal) { right += 18; radiusFlag = -18; }
+                    else { radiusFlag = -1; }
+                    rTL = rTR = rBR = rBL = 0;
+                }
                 else if (isTopFlush) { radiusFlag = 18; rTL = 0; rTR = 0; rBR = 18; rBL = 18; }
                 else if (isBottomFlush) { radiusFlag = 18; rTL = 18; rTR = 18; rBR = 0; rBL = 0; }
                 else { radiusFlag = 18; rTL = rTR = rBR = rBL = 18; }
@@ -4794,7 +4820,8 @@ public partial class MainWindow : Window
             }
             // Match GlassPanel.FillInset (half the outline stroke) so the glass rim kisses the inner edge of the
             // gold border with zero dark gap, while keeping screen-flush edges (Dock bottom, Island top) flush.
-            if (GlassPanel.RoundedTheme && panel.Name != "SidebarShell" && panel.BorderThickness.Top > 0 && right - left > 6 && bottom - top > 6)
+            // In Crystal mode the GlassPanel chrome/border is hidden, so let Liquid Glass fill the full panel bounds.
+            if (GlassPanel.RoundedTheme && !GlassPanel.HideChromeInCrystal && panel.Name != "SidebarShell" && panel.BorderThickness.Top > 0 && right - left > 6 && bottom - top > 6)
             {
                 var inset = panel.BorderThickness.Top * 0.5;
                 left += inset;
@@ -4816,8 +4843,8 @@ public partial class MainWindow : Window
                 else if (panel.ChamferBottomCorners) cutBottomLeft = cutBottomRight = cut;
                 else cutTopLeft = cutBottomRight = cut;
             }
-            lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {bottom - top:0.#} {radiusFlag:0.#} {cutTopLeft:0.#} {cutTopRight:0.#} {cutBottomRight:0.#} {cutBottomLeft:0.#} {rTL:0.#} {rTR:0.#} {rBR:0.#} {rBL:0.#}\n"));
-            if (panel.Name == "SidebarShell" && GlassPanel.RoundedTheme)
+            lines.Append(FormattableString.Invariant($"{left:0.##} {top:0.##} {right - left:0.##} {bottom - top:0.##} {radiusFlag:0.##} {cutTopLeft:0.##} {cutTopRight:0.##} {cutBottomRight:0.##} {cutBottomLeft:0.##} {rTL:0.##} {rTR:0.##} {rBR:0.##} {rBL:0.##} {panelOpacity:0.###}\n"));
+            if (panel.Name == "SidebarShell" && GlassPanel.RoundedTheme && !GlassPanel.HideChromeInCrystal)
             {
                 const int cornerR = 18;
                 for (int y = 0; y < cornerR; y++)
@@ -4825,8 +4852,8 @@ public partial class MainWindow : Window
                     var dy = cornerR - (y + 0.5);
                     var wStrip = cornerR - Math.Sqrt(Math.Max(0, cornerR * cornerR - dy * dy));
                     if (wStrip < 1.0) continue;
-                    lines.Append(FormattableString.Invariant($"{right - 1:0.#} {top + y:0.#} {wStrip + 1:0.#} 1 -1 0 0 0 0\n"));
-                    lines.Append(FormattableString.Invariant($"{right - 1:0.#} {bottom - 1 - y:0.#} {wStrip + 1:0.#} 1 -1 0 0 0 0\n"));
+                    lines.Append(FormattableString.Invariant($"{right - 1:0.##} {top + y:0.##} {wStrip + 1:0.##} 1 -1 0 0 0 0 0 0 0 0 {panelOpacity:0.###}\n"));
+                    lines.Append(FormattableString.Invariant($"{right - 1:0.##} {bottom - 1 - y:0.##} {wStrip + 1:0.##} 1 -1 0 0 0 0 0 0 0 0 {panelOpacity:0.###}\n"));
                 }
             }
         }
@@ -4837,57 +4864,29 @@ public partial class MainWindow : Window
         WakeBackdropFrameLoop(500);
     }
 
-    private sealed record BlurWritePayload(string Text, string BelowText);
-    private long _lastBlurFrameTicks;
     private string? _lastBelowBlurRegions;
-    private BlurWritePayload? _pendingBlurWrite;
-    private int _blurWriteRunning;
 
     private void WriteBlurRegions(string text, string belowText = "")
     {
         var directory = Environment.GetEnvironmentVariable("VOLTRIX_FRAME_ASSET_DIR");
         if (string.IsNullOrWhiteSpace(directory)) return;
         var displayIdx = DisplayIndex;
-        System.Threading.Volatile.Write(ref _pendingBlurWrite, new BlurWritePayload(text, belowText));
-        if (System.Threading.Interlocked.CompareExchange(ref _blurWriteRunning, 1, 0) != 0) return;
-
-        _ = Task.Run(() =>
+        // Synchronous atomic tmpfs write (<20us) so blur-regions is on disk BEFORE this frame's Wayland commit.
+        try
         {
-            try
+            var path = Path.Combine(directory, $"blur-regions-{displayIdx}.tsv");
+            File.WriteAllText(path + ".tmp", text);
+            File.Move(path + ".tmp", path, true);
+            if (belowText != _lastBelowBlurRegions)
             {
-                while (true)
-                {
-                    var item = System.Threading.Interlocked.Exchange(ref _pendingBlurWrite, null);
-                    if (item is null)
-                    {
-                        System.Threading.Volatile.Write(ref _blurWriteRunning, 0);
-                        if (System.Threading.Volatile.Read(ref _pendingBlurWrite) is not null
-                            && System.Threading.Interlocked.CompareExchange(ref _blurWriteRunning, 1, 0) == 0)
-                            continue;
-                        break;
-                    }
-                    try
-                    {
-                        var path = Path.Combine(directory, $"blur-regions-{displayIdx}.tsv");
-                        File.WriteAllText(path + ".tmp", item.Text);
-                        File.Move(path + ".tmp", path, true);
-                        if (item.BelowText != _lastBelowBlurRegions)
-                        {
-                            _lastBelowBlurRegions = item.BelowText;
-                            var belowPath = Path.Combine(directory, $"blur-below-regions-{displayIdx}.tsv");
-                            File.WriteAllText(belowPath + ".tmp", item.BelowText);
-                            File.Move(belowPath + ".tmp", belowPath, true);
-                        }
-                    }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
+                _lastBelowBlurRegions = belowText;
+                var belowPath = Path.Combine(directory, $"blur-below-regions-{displayIdx}.tsv");
+                File.WriteAllText(belowPath + ".tmp", belowText);
+                File.Move(belowPath + ".tmp", belowPath, true);
             }
-            catch
-            {
-                System.Threading.Volatile.Write(ref _blurWriteRunning, 0);
-            }
-        });
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>The compositor's blurred capture of the desktop, or null when it is not being written (realtime GPU blur, Wallpaper and Off modes),
@@ -5317,7 +5316,7 @@ public partial class MainWindow : Window
             {
                 Text = "No app menu provided",
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.Parse("#BDB7C8")),
+                Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")),
                 Margin = new Thickness(8)
             });
         }
@@ -6022,12 +6021,7 @@ public partial class MainWindow : Window
                 PublishOverlayRegions();
                 if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
             });
         }
@@ -6035,12 +6029,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 
@@ -6202,12 +6191,7 @@ public partial class MainWindow : Window
             PublishOverlayRegions();
             if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
         });
         if (!expanded) ShowIslandMediaView("main");
@@ -6225,12 +6209,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 
@@ -6589,12 +6568,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 
@@ -6946,12 +6920,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 
@@ -7097,12 +7066,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 
@@ -7369,12 +7333,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 
@@ -8027,7 +7986,7 @@ public partial class MainWindow : Window
             RecentAppsGrid.Children.Add(new MarqueeTextBlock
             {
                 Text = "No open windows",
-                Foreground = new SolidColorBrush(Color.Parse("#BDB7C8")),
+                Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")),
                 FontSize = 12,
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
@@ -8067,7 +8026,7 @@ public partial class MainWindow : Window
             {
                 Text = $"{appName}  ·  {(task.IsMinimized || task.IsMinimizing ? "Minimized" : task.IsActive ? "Active" : "Open")}",
                 FontSize = 8,
-                Foreground = new SolidColorBrush(Color.Parse("#BDB7C8")),
+                Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")),
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
             var cardBody = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), ClipToBounds = true };
@@ -8233,12 +8192,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 
@@ -8436,12 +8390,7 @@ public partial class MainWindow : Window
                 PublishOverlayRegions();
                 if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
             });
         }
@@ -8454,12 +8403,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 
@@ -8810,12 +8754,7 @@ public partial class MainWindow : Window
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode)
         {
-            var nowTicks = System.Diagnostics.Stopwatch.GetTimestamp();
-            if ((nowTicks - _lastBlurFrameTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= 16.0)
-            {
-                _lastBlurFrameTicks = nowTicks;
-                PublishBlurRegions();
-            }
+            PublishBlurRegions();
         }
     }
 

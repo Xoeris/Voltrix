@@ -149,7 +149,7 @@
       <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
         <shared:MarqueeTextBlock Name="QuickPanelTitle" Text="Wireless" FontSize="23.33" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-          <StackPanel Margin="8,0,0,0" Spacing="3.33"><shared:MarqueeTextBlock Name="QuickPanelState" Text="Enabled" FontSize="17.5" Foreground="{DynamicResource AccentAFF}"/><shared:MarqueeTextBlock Name="QuickPanelSummary" Text="" FontSize="13.34" Foreground="#A9A9B7"/></StackPanel>
+          <StackPanel Margin="8,0,0,0" Spacing="3.33"><shared:MarqueeTextBlock Name="QuickPanelState" Text="Enabled" FontSize="17.5" Foreground="{DynamicResource AccentAFF}"/><shared:MarqueeTextBlock Name="QuickPanelSummary" Text="" FontSize="13.34" Foreground="#D8D6E2"/></StackPanel>
           <ToggleSwitch Name="QuickPanelToggle" Grid.Column="1" MinWidth="48" MinHeight="26" OnContent="" OffContent="" IsChecked="True" VerticalAlignment="Center" Click="QuickPanelToggle_Click" />
         </Grid>
         <ScrollViewer Name="QuickPanelScrollViewer" Grid.Row="2" VerticalScrollBarVisibility="Auto">
@@ -167,12 +167,12 @@
         <shared:MarqueeTextBlock Name="WiFiLoginTitle" Margin="{Binding #QuickPanelTitle.Margin}" Text="Wireless" FontSize="23.33" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}"/>
         <StackPanel Grid.Row="1" Margin="8,0,0,0" Spacing="3.33">
           <shared:MarqueeTextBlock Name="WiFiLoginSsid" FontSize="17.5" Foreground="{DynamicResource AccentAFF}"/>
-          <TextBlock Name="WiFiLoginStatus" FontSize="13.34" Foreground="#A9A9B7" TextWrapping="Wrap"/>
+          <TextBlock Name="WiFiLoginStatus" FontSize="13.34" Foreground="#D8D6E2" TextWrapping="Wrap"/>
         </StackPanel>
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
           <StackPanel Spacing="5.33" HorizontalAlignment="Stretch">
             <StackPanel Name="AdvancedWiFiPanel" Spacing="5.33" IsVisible="False">
-              <TextBlock Text="PEAP / MSCHAPv2" FontSize="13.34" Foreground="#A9A9B7" Margin="8,0"/>
+              <TextBlock Text="PEAP / MSCHAPv2" FontSize="13.34" Foreground="#D8D6E2" Margin="8,0"/>
               <TextBox Name="WiFiUsername" Watermark="Username / campus email"/>
               <TextBox Name="WiFiCaCertificate" Watermark="CA certificate path (optional)"/>
               <TextBox Name="WiFiRadiusDomain" Watermark="RADIUS domain (optional)"/>
@@ -205,7 +205,7 @@
       <Grid RowDefinitions="Auto,*" RowSpacing="10">
         <StackPanel Margin="8,6,0,0" Spacing="3.33">
           <shared:MarqueeTextBlock Text="Performance" FontSize="23.33" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />
-          <shared:MarqueeTextBlock Name="PerformanceSummary" Text="Live system usage" FontSize="13.34" Foreground="#A9A9B7" />
+          <shared:MarqueeTextBlock Name="PerformanceSummary" Text="Live system usage" FontSize="13.34" Foreground="#D8D6E2" />
         </StackPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <UniformGrid Name="PerformanceMetrics" Columns="2" Rows="3" />
@@ -440,7 +440,7 @@
           </StackPanel>
           <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="0.85">
             <shared:MarqueeTextBlock Name="DynamicIslandTime" Text="12:00:00" FontSize="10.8375" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Right" />
-            <shared:MarqueeTextBlock Name="DynamicIslandDate" Text="27 Nov 2026" FontSize="9" Foreground="#AEB7C2" HorizontalAlignment="Right" />
+            <shared:MarqueeTextBlock Name="DynamicIslandDate" Text="27 Nov 2026" FontSize="9" Foreground="#D8D6E2" HorizontalAlignment="Right" />
           </StackPanel>
         </Grid>
         <Grid Name="IslandPlaybackCompact" IsVisible="False" IsHitTestVisible="False" ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="28,4">
@@ -458,7 +458,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <shared:MarqueeTextBlock Name="IslandMediaClock" Text="12:00:00" FontSize="12" FontWeight="SemiBold" Foreground="#F3F0F7" VerticalAlignment="Center" />
                 <shared:MarqueeTextBlock Name="IslandMediaDate" Text="27 Nov 2026" FontSize="10" Foreground="#D4D1DD" VerticalAlignment="Center" />
-                <shared:MarqueeTextBlock Name="DynamicIslandStatus" Text="" FontSize="9" Foreground="#AEB7C2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <shared:MarqueeTextBlock Name="DynamicIslandStatus" Text="" FontSize="9" Foreground="#D8D6E2" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <shared:MarqueeTextBlock Name="DynamicIslandProfileTitle" Text="" IsVisible="False" />
               </StackPanel>
               <Border Grid.Column="1" Width="22" Height="22" Background="{DynamicResource AccentAFF}" VerticalAlignment="Center">
@@ -470,17 +470,17 @@
                 <Grid><local:SvgIcon Source="Assets/category-icons/xoeris_music_note.svg" Width="25" Height="25" Foreground="{DynamicResource AccentAFF}" HorizontalAlignment="Center" VerticalAlignment="Center" /><Image Name="DynamicIslandAlbumArt" Stretch="UniformToFill" /></Grid>
               </Border>
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                <shared:MarqueeTextBlock Name="DynamicIslandTrackArtist" Text="Start playback in your favorite player" FontSize="10.5" Foreground="#AEB7C2" TextTrimming="CharacterEllipsis" />
+                <shared:MarqueeTextBlock Name="DynamicIslandTrackArtist" Text="Start playback in your favorite player" FontSize="10.5" Foreground="#D8D6E2" TextTrimming="CharacterEllipsis" />
                 <shared:MarqueeTextBlock Name="DynamicIslandTrackTitle" Text="Nothing playing" FontSize="14.5" FontWeight="SemiBold" Foreground="#F3F0F7" TextTrimming="CharacterEllipsis" />
               </StackPanel>
             </Grid>
             <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
-              <shared:MarqueeTextBlock Name="IslandElapsed" Text="0:00" FontSize="9.5" Foreground="#AEB7C2" VerticalAlignment="Center" />
+              <shared:MarqueeTextBlock Name="IslandElapsed" Text="0:00" FontSize="9.5" Foreground="#D8D6E2" VerticalAlignment="Center" />
               <local:VoltrixProgressBar Name="IslandProgressBar" Grid.Column="1" Height="18" Maximum="100" Value="0"
                                       IsSeekable="True" ProgressStyle="Segments" ShowIndicator="False" BarHeight="6"
                                       ProgressColor="{DynamicResource AccentColor}" TrackColor="#33FFFFFF"
                                       PropertyChanged="IslandProgressBar_PropertyChanged" />
-              <shared:MarqueeTextBlock Name="IslandTotal" Grid.Column="2" Text="0:00" FontSize="9.5" Foreground="#AEB7C2" VerticalAlignment="Center" />
+              <shared:MarqueeTextBlock Name="IslandTotal" Grid.Column="2" Text="0:00" FontSize="9.5" Foreground="#D8D6E2" VerticalAlignment="Center" />
             </Grid>
             <Grid Grid.Row="3" ColumnDefinitions="*,Auto,*">
               <Button Name="IslandLikeButton" Classes="media-control" Width="31.675" Height="28.325" HorizontalAlignment="Left" ToolTip.Tip="Like" Click="IslandLike_Click"><local:SvgIcon Source="Assets/icons/xoeris_heart.svg" Width="16" Height="16" Foreground="{DynamicResource AccentAFF}" /></Button>
@@ -526,7 +526,7 @@
               <shared:MarqueeTextBlock Name="DynamicIslandNotificationApp" Text="Notification" FontSize="9.1625" FontWeight="Bold" Foreground="{DynamicResource AccentAFF}" TextTrimming="CharacterEllipsis"/>
               <shared:MarqueeTextBlock Name="DynamicIslandNotificationTitle" Text="" FontSize="13.3375" FontWeight="SemiBold" Foreground="#F3F0F7" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <shared:MarqueeTextBlock Name="DynamicIslandNotificationTime" Grid.Column="1" Text="now" FontSize="9.1625" Foreground="#AEB7C2" VerticalAlignment="Top" Margin="10,0.8375,0,0"/>
+            <shared:MarqueeTextBlock Name="DynamicIslandNotificationTime" Grid.Column="1" Text="now" FontSize="9.1625" Foreground="#D8D6E2" VerticalAlignment="Top" Margin="10,0.8375,0,0"/>
           </Grid>
           <shared:MarqueeTextBlock Name="DynamicIslandNotificationBody" Grid.Row="1" Text="" FontSize="10.8375" Foreground="#D5D0DA" TextWrapping="Wrap" VerticalAlignment="Top" MaxHeight="60" />
           <Button Grid.Row="2" Content="View all notifications" HorizontalAlignment="Center" VerticalAlignment="Bottom" Padding="8.3375,4.1625" Classes="media-control" Click="OpenNotificationPanel_Click" />
@@ -593,7 +593,7 @@
               <StackPanel Spacing="5.32" VerticalAlignment="Center">
                 <local:SvgIcon Source="Assets/notification_panel/xoeris_notifications.svg" Width="24" Height="24" Foreground="{DynamicResource AccentAFF}" StretchMode="RawViewBox" HorizontalAlignment="Center" />
                 <shared:MarqueeTextBlock Text="You're all caught up" FontSize="10.67" FontWeight="SemiBold" Foreground="#F3F0F7" HorizontalAlignment="Center" />
-                <shared:MarqueeTextBlock Text="New notifications will appear here." FontSize="8" Foreground="#AEB7C2" HorizontalAlignment="Center" />
+                <shared:MarqueeTextBlock Text="New notifications will appear here." FontSize="8" Foreground="#D8D6E2" HorizontalAlignment="Center" />
               </StackPanel>
             </Border>
           </StackPanel>
@@ -910,7 +910,7 @@
         <Grid RowDefinitions="Auto,*" RowSpacing="12">
           <StackPanel Spacing="2.67">
             <shared:MarqueeTextBlock Text="Recent-System" FontSize="16.66" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />
-            <shared:MarqueeTextBlock Text="Select a window  ·  Super+Tab closes  ·  Arrow keys navigate  ·  Escape closes" FontSize="8.67" Foreground="#BDB7C8" />
+            <shared:MarqueeTextBlock Text="Select a window  ·  Super+Tab closes  ·  Arrow keys navigate  ·  Escape closes" FontSize="8.67" Foreground="#D8D6E2" />
           </StackPanel>
           <ScrollViewer Name="RecentAppsScrollViewer" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                         PointerWheelChanged="RecentAppsScrollViewer_PointerWheelChanged" ScrollChanged="RecentAppsScrollViewer_ScrollChanged">

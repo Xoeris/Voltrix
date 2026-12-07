@@ -56,17 +56,21 @@ internal static class Cinematic
         overlay.PropertyChanged += (_, e) =>
         {
             if (e.Property == Visual.IsVisibleProperty && e.NewValue is true)
-                // After the opening code has filled and laid out the overlay.
-                Dispatcher.UIThread.Post(() => FlowRows(content ?? overlay), DispatcherPriority.Loaded);
+                FlowRowsSoon(content ?? overlay);
         };
     }
 
-    private static void FlowRows(Control content)
+    /// <summary>Cascades the rows of <paramref name="content"/> into place now.</summary>
+    public static void FlowRows(Control content)
     {
         var rows = Rows(content);
         for (var i = 0; i < rows.Count; i++)
             FlowIn(rows[i], 70 + Math.Min(i * 46, 520), 24 + Math.Min(i, 6) * 2);
     }
+
+    /// <summary>The same, once the code that is showing or refilling it has finished and it is laid out.</summary>
+    public static void FlowRowsSoon(Control content) =>
+        Dispatcher.UIThread.Post(() => { if (content.IsEffectivelyVisible) FlowRows(content); }, DispatcherPriority.Loaded);
 
     private static List<Control> Rows(Control root)
     {
@@ -95,6 +99,7 @@ internal static class Cinematic
     {
         Panel panel => panel.Children.Where(child => child.IsVisible && child is not Image).ToList(),
         Decorator { Child: { IsVisible: true } child } => [child],
+        Viewbox { Child: { IsVisible: true } child } => [child],
         ScrollViewer { Content: Control { IsVisible: true } child } => [child],
         _ => []
     };

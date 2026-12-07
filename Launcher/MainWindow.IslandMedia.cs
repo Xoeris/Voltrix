@@ -191,12 +191,12 @@ public partial class MainWindow
             var title = match.Groups["title"].Value;
             var playing = title.Equals(_mediaTitle, StringComparison.OrdinalIgnoreCase);
             var text = new StackPanel { Spacing = 1, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = artist, FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#AEB7C2")), TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = artist, FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")), TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = title, FontSize = 12.5, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
                 Foreground = playing ? Voltrix.Shared.AccentTheme.Solid() : new SolidColorBrush(Color.Parse("#F3F0F7")) });
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
             row.Children.Add(text);
-            var time = new TextBlock { Text = match.Groups["time"].Value, FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#AEB7C2")), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            var time = new TextBlock { Text = match.Groups["time"].Value, FontSize = 9.5, Foreground = new SolidColorBrush(Color.Parse("#D8D6E2")), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             Grid.SetColumn(time, 1);
             row.Children.Add(time);
             var button = new Button { Content = row, Classes = { "media-control" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,

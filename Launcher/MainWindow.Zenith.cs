@@ -96,7 +96,7 @@ public partial class MainWindow
         {
             ZenithIcon.Foreground = _zenithActive
                 ? new SolidColorBrush(Color.Parse("#FFF4CC"))
-                : new SolidColorBrush(Color.Parse("#8A909E"));
+                : InactiveTintFor(ZenithIcon);
         }
 
         if (ZenithGroup is not null)

@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     public MainWindow(int displayIndex = 0)
     {
         InitializeComponent();
+        WireCinematicMotion();
         if (Environment.GetCommandLineArgs().Contains("--preview"))
             KeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Close(); } };
         _mediaPlayback = new Voltrix.Shared.MediaPlaybackCardController(MediaCard, MediaArtwork, MediaFallback,

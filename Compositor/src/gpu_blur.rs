@@ -65,31 +65,60 @@ precision highp float;
 uniform sampler2D tex;
 uniform float alpha;
 varying vec2 v_coords;
-uniform vec2 size;          // destination rectangle in pixels of the final texture
+uniform vec2 size;          // destination clipped rectangle in physical pixels
+uniform vec2 sub_offset;    // exact panel origin relative to dest.loc in physical pixels (supports sub-pixel & off-screen slides)
+uniform vec2 exact_size;    // exact unclipped panel size in physical pixels
 uniform vec4 radii;         // per-corner radii in pixels: top-left, top-right, bottom-right, bottom-left
 uniform vec4 cuts;          // chamfer cut lengths in the same pixels: top-left, top-right, bottom-right, bottom-left
 uniform vec4 src_box;       // the sampled part of the texture (x, y, w, h in texture coordinates 0..1)
 uniform float crystal;      // 0 = Glass, 1 = Liquid Glass (blurred + meniscus refraction + specular rim)
 uniform vec4 screen_edges;  // 1.0 on edges flush with screen border (left, top, right, bottom); all 1.0 = flat body
+uniform float panel_alpha;  // cumulative panel opacity (0..1) for fade-in/out sync
+uniform float inv_r;        // > 0: right-edge sidebar with top & bottom inverted rounded corners of radius inv_r
 void main() {
-    // v_coords address the source texture, not the panel: map them to 0..1 across the panel first.
+    // v_coords address the source texture, not the panel: map them to 0..1 across `dest`, then to exact panel-local pixels.
     vec2 local = (v_coords - src_box.xy) / src_box.zw;
-    vec2 p = local * size;
-    vec2 half_size = size * 0.5;
-    vec2 delta = p - half_size;
-    float corner_r = delta.x < 0.0
-        ? (delta.y < 0.0 ? radii.x : radii.w)
-        : (delta.y < 0.0 ? radii.y : radii.z);
-    corner_r = min(corner_r, min(half_size.x, half_size.y));
-    vec2 q = abs(delta) - (half_size - vec2(corner_r));
-    float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner_r;
-    // Chamfered corners: a point is outside when it lies on the corner side of the diagonal cut line.
-    const float diag = 0.70710678;
-    dist = max(dist, (cuts.x - (p.x + p.y)) * diag);
-    dist = max(dist, (cuts.y - ((size.x - p.x) + p.y)) * diag);
-    dist = max(dist, (cuts.z - ((size.x - p.x) + (size.y - p.y))) * diag);
-    dist = max(dist, (cuts.w - (p.x + (size.y - p.y))) * diag);
-    float coverage = clamp(0.5 - dist, 0.0, 1.0);
+    vec2 p = local * size - sub_offset;
+    vec2 half_size = exact_size * 0.5;
+    float dist;
+    vec2 normal;
+    float d_edge;
+    if (inv_r > 0.5) {
+        float W = exact_size.x - inv_r;
+        float d_right = p.x - W;
+        normal = vec2(1.0, 0.0);
+        if (p.y < inv_r) {
+            vec2 to_c = vec2(W + inv_r, inv_r) - p;
+            float len_c = max(length(to_c), 0.0001);
+            d_right = inv_r - len_c;
+            normal = to_c / len_c;
+        } else if (p.y > exact_size.y - inv_r) {
+            vec2 to_c = vec2(W + inv_r, exact_size.y - inv_r) - p;
+            float len_c = max(length(to_c), 0.0001);
+            d_right = inv_r - len_c;
+            normal = to_c / len_c;
+        }
+        dist = max(max(-p.x, max(-p.y, p.y - exact_size.y)), max(d_right, p.x - exact_size.x));
+        d_edge = max(-d_right, 0.0);
+    } else {
+        vec2 delta = p - half_size;
+        float corner_r = delta.x < 0.0
+            ? (delta.y < 0.0 ? radii.x : radii.w)
+            : (delta.y < 0.0 ? radii.y : radii.z);
+        corner_r = min(corner_r, min(half_size.x, half_size.y));
+        vec2 q = abs(delta) - (half_size - vec2(corner_r));
+        dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner_r;
+        // Chamfered corners: a point is outside when it lies on the corner side of the diagonal cut line.
+        const float diag = 0.70710678;
+        dist = max(dist, (cuts.x - (p.x + p.y)) * diag);
+        dist = max(dist, (cuts.y - ((exact_size.x - p.x) + p.y)) * diag);
+        dist = max(dist, (cuts.z - ((exact_size.x - p.x) + (exact_size.y - p.y))) * diag);
+        dist = max(dist, (cuts.w - (p.x + (exact_size.y - p.y))) * diag);
+        normal = q.x > q.y ? vec2(sign(delta.x), 0.0) : vec2(0.0, sign(delta.y));
+        if (max(q.x, q.y) > 0.0) normal = normalize(max(q, 0.0) * sign(delta));
+        d_edge = max(-dist, 0.0);
+    }
+    float coverage = clamp(0.5 - dist, 0.0, 1.0) * panel_alpha;
     if (crystal < 0.5) {
         vec3 color = texture2D(tex, src_box.xy + clamp(local, vec2(0.0), vec2(1.0)) * src_box.zw).rgb;
         float luma = dot(color, vec3(0.299, 0.587, 0.114));
@@ -98,19 +127,17 @@ void main() {
         gl_FragColor = vec4(color * coverage, coverage);
         return;
     }
-    vec2 normal = q.x > q.y ? vec2(sign(delta.x), 0.0) : vec2(0.0, sign(delta.y));
-    if (max(q.x, q.y) > 0.0) normal = normalize(max(q, 0.0) * sign(delta));
-    float bezel = clamp(min(size.x, size.y) * 0.20, 14.0, 26.0);
+    float bezel = clamp(min(exact_size.x, exact_size.y) * 0.20, 14.0, 26.0);
     float flush = 0.0;
     flush = max(flush, screen_edges.x * (1.0 - smoothstep(0.0, bezel, p.x)));
     flush = max(flush, screen_edges.y * (1.0 - smoothstep(0.0, bezel, p.y)));
-    flush = max(flush, screen_edges.z * (1.0 - smoothstep(0.0, bezel, size.x - p.x)));
-    flush = max(flush, screen_edges.w * (1.0 - smoothstep(0.0, bezel, size.y - p.y)));
+    flush = max(flush, screen_edges.z * (1.0 - smoothstep(0.0, bezel, exact_size.x - p.x)));
+    flush = max(flush, screen_edges.w * (1.0 - smoothstep(0.0, bezel, exact_size.y - p.y)));
     if (screen_edges.x > 0.5 && screen_edges.y > 0.5 && screen_edges.z > 0.5 && screen_edges.w > 0.5) {
         flush = 1.0;
     }
     float live = 1.0 - flush;
-    float d = max(-dist, 0.0);
+    float d = d_edge;
     float u = 1.0 - clamp(d / bezel, 0.0, 1.0);
     // Strong curved convex glass meniscus on the blurred backdrop (100% blurred, unmistakable 3D bevel).
     float u2 = u * u;
@@ -127,7 +154,7 @@ void main() {
     // Apple UIVibrancy: crisp saturation boost + clean subtle sky reflection across the glass body.
     float luma = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(vec3(luma), c, 1.32);
-    float sky_sheen = mix(0.032, 0.006, clamp(local.y, 0.0, 1.0));
+    float sky_sheen = mix(0.032, 0.006, clamp(p.y / max(exact_size.y, 1.0), 0.0, 1.0));
     c = mix(c, vec3(0.94, 0.97, 1.0), 0.045) + vec3(sky_sheen);
     // 3D Liquid Glass outer bevel: luminous curved meniscus band + subtle inner transition depth + glossy Fresnel rim.
     float key_l = max(dot(normal, normalize(vec2(-0.58, -0.81))), 0.0);
@@ -136,12 +163,12 @@ void main() {
     float rim_p = rim_l * rim_l;
     float bevel_curve = (u2 * sqrt(max(u, 0.0))) * live;
     float inner_dip = exp(-((d - bezel * 0.52) * (d - bezel * 0.52)) / (bezel * bezel * 0.09)) * live;
-    c *= 1.0 - inner_dip * 0.085;
+    c *= 1.0 - inner_dip * 0.030;
     float spec_lip = exp(-((d - 1.0) * (d - 1.0)) / 0.85) * live;
     float caustic = exp(-((d - 3.2) * (d - 3.2)) / 3.5) * live;
-    vec3 spec = vec3(0.96, 0.99, 1.0) * spec_lip * (0.18 + 0.68 * key_p + 0.44 * rim_p)
+    vec3 spec = (vec3(0.96, 0.99, 1.0) * spec_lip * (0.18 + 0.68 * key_p + 0.44 * rim_p)
               + vec3(0.90, 0.95, 1.0) * caustic * (0.06 + 0.14 * key_l + 0.08 * rim_l)
-              + vec3(0.92, 0.96, 1.0) * bevel_curve * (0.08 + 0.14 * key_l + 0.09 * rim_l);
+              + vec3(0.92, 0.96, 1.0) * bevel_curve * (0.08 + 0.14 * key_l + 0.09 * rim_l)) * 0.35;
     gl_FragColor = vec4((c + spec) * coverage, coverage);
 }
 "#;
@@ -396,6 +423,11 @@ pub(crate) struct GpuBlur {
     /// logical / 4, which made every panel edge a soft, 6 px wide ramp that spilled outside the panel as a dark halo.
     pub(crate) result: Option<GlesTexture>,
     result_size: Size<i32, Buffer>,
+    /// Tiny picture of what is behind the sidebar rail, whose brightness the shell is told about.
+    rail_sample: Option<GlesTexture>,
+    rail_read: Option<std::time::Instant>,
+    rail_pending: bool,
+    rail_report: String,
 }
 
 pub(crate) fn crystal_style() -> bool {
@@ -469,16 +501,16 @@ impl GpuBlur {
             blurred_size.w, blurred_size.h, blurred_avg[0], blurred_avg[1], blurred_avg[2], result_size.w, result_size.h,
         );
         let (scale_x, scale_y) = (f64::from(result_size.w) / f64::from(logical.w.max(1)), f64::from(result_size.h) / f64::from(logical.h.max(1)));
-        for (index, (rect, _, _, _)) in regions.iter().enumerate().take(6) {
-            let x = (f64::from(rect.loc.x) * scale_x).floor() as i32;
-            let y = (f64::from(rect.loc.y) * scale_y).floor() as i32;
-            let w = ((f64::from(rect.size.w) * scale_x).ceil() as i32).max(1);
-            let h = ((f64::from(rect.size.h) * scale_y).ceil() as i32).max(1);
+        for (index, (rect, _, _, _, _)) in regions.iter().enumerate().take(6) {
+            let x = (f64::from(rect[0]) * scale_x).floor() as i32;
+            let y = (f64::from(rect[1]) * scale_y).floor() as i32;
+            let w = ((f64::from(rect[2]) * scale_x).ceil() as i32).max(1);
+            let h = ((f64::from(rect[3]) * scale_y).ceil() as i32).max(1);
             let stored = average(&result_bytes, result_size, x, y, w, h);
             let mirrored = average(&result_bytes, result_size, x, result_size.h - y - h, w, h);
             line.push_str(&format!(
-                "; panel{index} {}x{}+{}+{} alpha {} (mirrored {}) rgb({},{},{})",
-                rect.size.w, rect.size.h, rect.loc.x, rect.loc.y, stored[3], mirrored[3], stored[0], stored[1], stored[2],
+                "; panel{index} {:.1}x{:.1}+{:.1}+{:.1} alpha {} (mirrored {}) rgb({},{},{})",
+                rect[2], rect[3], rect[0], rect[1], stored[3], mirrored[3], stored[0], stored[1], stored[2],
             ));
         }
         Some(line)
@@ -492,11 +524,15 @@ impl GpuBlur {
         let mask = renderer
             .compile_custom_texture_shader(MASK_FRAGMENT, &[
                 UniformName::new("size", UniformType::_2f),
+                UniformName::new("sub_offset", UniformType::_2f),
+                UniformName::new("exact_size", UniformType::_2f),
                 UniformName::new("radii", UniformType::_4f),
                 UniformName::new("cuts", UniformType::_4f),
                 UniformName::new("src_box", UniformType::_4f),
                 UniformName::new("crystal", UniformType::_1f),
                 UniformName::new("screen_edges", UniformType::_4f),
+                UniformName::new("panel_alpha", UniformType::_1f),
+                UniformName::new("inv_r", UniformType::_1f),
             ])
             .ok()?;
         let mode_bh = renderer.compile_custom_texture_shader(MODE_BLACKHOLE_FRAGMENT, &[
@@ -527,7 +563,63 @@ impl GpuBlur {
             scene_size: (0, 0).into(),
             result: None,
             result_size: (0, 0).into(),
+            rail_sample: None,
+            rail_read: None,
+            rail_pending: false,
+            rail_report: String::new(),
         })
+    }
+
+    /// Writes `$XDG_RUNTIME_DIR/voltrix-rail-brightness` ("top height v0..v31", logical pixels and 0..255 from the top)
+    /// when what is behind the left sidebar changes, windows included, so the shell can keep its icons readable.
+    fn report_rail_brightness(&mut self, renderer: &mut GlesRenderer, regions: &[crate::render::BlurRegion], logical: Size<i32, smithay::utils::Logical>) -> Option<()> {
+        const COLUMNS: i32 = 4;
+        const ROWS: i32 = 32;
+        // A read-back stalls the GPU, so at most about fifteen a second.
+        if !self.rail_pending || self.rail_read.is_some_and(|at| at.elapsed() < std::time::Duration::from_millis(66)) {
+            return None;
+        }
+        let rail = regions
+            .iter()
+            .map(|region| region.0)
+            .find(|rect| rect[0] <= 1.0 && rect[2] < 120.0 && f64::from(rect[3]) > f64::from(logical.h) * 0.6)?;
+        self.rail_pending = false;
+        self.rail_read = Some(std::time::Instant::now());
+
+        let blurred = self.chain.first()?.clone();
+        let size = blurred.size();
+        let scale_x = f64::from(size.w) / f64::from(logical.w.max(1));
+        let scale_y = f64::from(size.h) / f64::from(logical.h.max(1));
+        let source = Rectangle::<f64, Buffer>::new(
+            (0.0, f64::from(rail[1]).max(0.0) * scale_y).into(),
+            (f64::from(rail[2]).min(52.0) * scale_x, f64::from(rail[3]) * scale_y).into(),
+        );
+        if self.rail_sample.is_none() {
+            self.rail_sample = Some(Self::texture(renderer, (COLUMNS, ROWS).into())?);
+        }
+        let mut sample = self.rail_sample.clone()?;
+        {
+            let physical: Size<i32, Physical> = (COLUMNS, ROWS).into();
+            let full = Rectangle::<i32, Physical>::from_size(physical);
+            let mut framebuffer = renderer.bind(&mut sample).ok()?;
+            let mut frame = renderer.render(&mut framebuffer, physical, Transform::Normal).ok()?;
+            frame.render_texture_from_to(&blurred, source, full, &[full], &[], Transform::Normal, 1.0, None, &[]).ok()?;
+            let _ = frame.finish().ok()?;
+        }
+
+        let (read_size, bytes) = read_back(renderer, &sample)?;
+        let mut report = format!("{:.0} {:.0}", rail[1], rail[3]);
+        for row in 0..ROWS {
+            let [r, g, b, _] = average(&bytes, read_size, 0, row, COLUMNS, 1);
+            // Steps of 8, so noise in a playing video does not rewrite the file.
+            report.push_str(&format!(" {}", ((r * 299 + g * 587 + b * 114) / 1000) & !7));
+        }
+        if report != self.rail_report {
+            let path = std::path::Path::new(&std::env::var_os("XDG_RUNTIME_DIR")?).join("voltrix-rail-brightness");
+            std::fs::write(path, &report).ok()?;
+            self.rail_report = report;
+        }
+        Some(())
     }
 
     fn texture(renderer: &mut GlesRenderer, size: Size<i32, Buffer>) -> Option<GlesTexture> {
@@ -762,6 +854,9 @@ impl GpuBlur {
                 if Self::pass(renderer, &source, &mut target, &self.up, &uniform).is_none() { return false; }
             }
         }
+        self.rail_pending |= scene_changed;
+        self.report_rail_brightness(renderer, regions, logical);
+
         // Compose: transparent texture, then one masked draw per panel rectangle.
         let blurred = self.chain[0].clone();
         let Some(mut result) = self.result.clone() else { return false; };
@@ -772,23 +867,35 @@ impl GpuBlur {
         if frame.clear(Color32F::new(0.0, 0.0, 0.0, 0.0), &[full]).is_err() { return false; }
         let blurred_size = blurred.size();
         let is_crystal = crystal_style();
-        for (rect, radius, cuts, radii) in regions {
+        for (rect, radius, cuts, radii, panel_alpha) in regions {
             let scale_x = out.w as f64 / f64::from(logical.w.max(1));
             let scale_y = out.h as f64 / f64::from(logical.h.max(1));
-            let x = (f64::from(rect.loc.x) * scale_x).floor() as i32;
-            let y = (f64::from(rect.loc.y) * scale_y).floor() as i32;
-            let w = ((f64::from(rect.size.w) * scale_x).ceil() as i32).max(1);
-            let h = ((f64::from(rect.size.h) * scale_y).ceil() as i32).max(1);
-            let dest = Rectangle::<i32, Physical>::new((x, y).into(), (w, h).into()).intersection(full);
+            let px_x = f64::from(rect[0]) * scale_x;
+            let px_y = f64::from(rect[1]) * scale_y;
+            let px_w = f64::from(rect[2]) * scale_x;
+            let px_h = f64::from(rect[3]) * scale_y;
+            let x0 = px_x.floor() as i32;
+            let y0 = px_y.floor() as i32;
+            let x1 = (px_x + px_w).ceil() as i32;
+            let y1 = (px_y + px_h).ceil() as i32;
+            let dest = Rectangle::<i32, Physical>::new((x0, y0).into(), ((x1 - x0).max(1), (y1 - y0).max(1)).into()).intersection(full);
             let Some(dest) = dest else { continue; };
-            let screen_edges = if *radius < 0.0 {
-                (1.0f32, 1.0f32, 1.0f32, 1.0f32)
+            let sub_offset = ((px_x - f64::from(dest.loc.x)) as f32, (px_y - f64::from(dest.loc.y)) as f32);
+            let exact_size = (px_w.max(1.0) as f32, px_h.max(1.0) as f32);
+            let (screen_edges, inv_r) = if *radius < -1.5 {
+                // Sidebar with analytical top & bottom inverted rounded corners of radius (-*radius) on right edge.
+                ((if px_x <= 1.0 { 1.0f32 } else { 0.0f32 }, 0.0f32, 0.0f32, 0.0f32), (-*radius) * scale_x as f32)
+            } else if *radius < 0.0 {
+                ((1.0f32, 1.0f32, 1.0f32, 1.0f32), 0.0f32)
             } else {
                 (
-                    if dest.loc.x <= 1 { 1.0f32 } else { 0.0f32 },
-                    if dest.loc.y <= 1 { 1.0f32 } else { 0.0f32 },
-                    if dest.loc.x + dest.size.w >= out.w - 1 { 1.0f32 } else { 0.0f32 },
-                    if dest.loc.y + dest.size.h >= out.h - 1 { 1.0f32 } else { 0.0f32 },
+                    (
+                        if px_x <= 1.0 { 1.0f32 } else { 0.0f32 },
+                        if px_y <= 1.0 { 1.0f32 } else { 0.0f32 },
+                        if px_x + px_w >= f64::from(out.w) - 1.0 { 1.0f32 } else { 0.0f32 },
+                        if px_y + px_h >= f64::from(out.h) - 1.0 { 1.0f32 } else { 0.0f32 },
+                    ),
+                    0.0f32,
                 )
             };
             let eff_radii = (
@@ -805,6 +912,8 @@ impl GpuBlur {
             );
             let uniforms = [
                 Uniform::new("size", (dest.size.w as f32, dest.size.h as f32)),
+                Uniform::new("sub_offset", sub_offset),
+                Uniform::new("exact_size", exact_size),
                 Uniform::new("radii", eff_radii),
                 Uniform::new("cuts", eff_cuts),
                 Uniform::new("src_box", (
@@ -813,6 +922,8 @@ impl GpuBlur {
                 )),
                 Uniform::new("crystal", if is_crystal { 1.0f32 } else { 0.0f32 }),
                 Uniform::new("screen_edges", screen_edges),
+                Uniform::new("panel_alpha", *panel_alpha),
+                Uniform::new("inv_r", inv_r),
             ];
             if frame.render_texture_from_to(&blurred, src, dest, &[Rectangle::from_size(dest.size)], &[], Transform::Normal, 1.0, Some(&self.mask), &uniforms).is_err() {
                 return false;

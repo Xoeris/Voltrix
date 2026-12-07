@@ -25,4 +25,8 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
     <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Launcher/Cinematic.cs" Link="Cinematic.cs" />
+    <ProjectReference Include="../libraries/XIME/linux/XIME/XIME.Animation/XIME.Animation.csproj" />
+  </ItemGroup>
 </Project>
