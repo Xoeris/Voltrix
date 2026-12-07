@@ -129,6 +129,57 @@ public class ContextWrapper extends com.xoeris.raven.gen.ContextWrapperBase {
     }
 
     @Override
+    public File getDataDir() {
+        return base != null ? base.getDataDir() : dataDir;
+    }
+
+    @Override
+    public File getNoBackupFilesDir() {
+        if (base != null) return base.getNoBackupFilesDir();
+        File f = new File(dataDir, "no_backup");
+        f.mkdirs();
+        return f;
+    }
+
+    @Override
+    public File getDatabasePath(String name) {
+        if (base != null) return base.getDatabasePath(name);
+        if (name.startsWith("/")) return new File(name);
+        File dir = new File(dataDir, "databases");
+        dir.mkdirs();
+        return new File(dir, name);
+    }
+
+    @Override
+    public android.database.sqlite.SQLiteDatabase openOrCreateDatabase(String name, int mode,
+            android.database.sqlite.SQLiteDatabase.CursorFactory factory) {
+        return openOrCreateDatabase(name, mode, factory, null);
+    }
+
+    @Override
+    public android.database.sqlite.SQLiteDatabase openOrCreateDatabase(String name, int mode,
+            android.database.sqlite.SQLiteDatabase.CursorFactory factory, android.database.DatabaseErrorHandler errorHandler) {
+        if (base != null) return base.openOrCreateDatabase(name, mode, factory, errorHandler);
+        android.database.sqlite.SQLiteDatabase db =
+                android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(getDatabasePath(name).getPath(), factory);
+        if ((mode & MODE_ENABLE_WRITE_AHEAD_LOGGING) != 0) db.enableWriteAheadLogging();
+        return db;
+    }
+
+    @Override
+    public boolean deleteDatabase(String name) {
+        if (base != null) return base.deleteDatabase(name);
+        return android.database.sqlite.SQLiteDatabase.deleteDatabase(getDatabasePath(name));
+    }
+
+    @Override
+    public String[] databaseList() {
+        if (base != null) return base.databaseList();
+        String[] list = new File(dataDir, "databases").list();
+        return list != null ? list : new String[0];
+    }
+
+    @Override
     public synchronized SharedPreferences getSharedPreferences(String name, int mode) {
         if (base != null) return base.getSharedPreferences(name, mode);
         return prefsCache.computeIfAbsent(name, n -> {

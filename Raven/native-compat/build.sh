@@ -17,4 +17,7 @@ done
 gcc "${CFLAGS[@]}" -shared -Wl,-soname,liblog.so -o "$OUT/liblog.so" liblog.c
 gcc "${CFLAGS[@]}" -shared -Wl,-soname,libjnigraphics.so -o "$OUT/libjnigraphics.so" libjnigraphics.c
 gcc "${CFLAGS[@]}" -shared -Wl,-soname,libmediandk.so -o "$OUT/libmediandk.so" libmediandk.c
+# The bridge behind the android.database.sqlite shims: host SQLite, called from the JVM (not by APK libraries).
+JDK="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+gcc -O2 -fPIC -Wall -Wno-unused-parameter -shared -I"$JDK/include" -I"$JDK/include/linux" -o "$OUT/libravensqlite.so" ravensqlite.c -lsqlite3
 echo "built $(ls "$OUT"/*.so | wc -l) libraries in $PWD/$OUT"

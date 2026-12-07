@@ -73,6 +73,8 @@ public sealed class JvmExecutionEngine : IExecutionEngine
         // libraries they link against (libc.so, liblog.so, libmediandk.so, ...).
         string? appLibs = ExtractNativeLibs(request.ApkPath, Path.Combine(cacheDir, "..", "native-libs", pkg.FileSha256));
         string? compat = ResolveNativeCompatDir(Path.GetDirectoryName(shimsJar)!);
+        // The shims' own bridges (SQLite) load from here, whether or not the APK has native code.
+        if (compat != null) psi.ArgumentList.Add($"-Draven.native.compat={compat}");
         if (appLibs != null && compat != null)
         {
             string? inherited = Environment.GetEnvironmentVariable("LD_LIBRARY_PATH");
