@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <AssemblyName>Voltrix.Showcaser</AssemblyName>
+    <RootNamespace>Voltrix.Showcaser</RootNamespace>
+    <Product>Voltrix Showcaser</Product>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../libraries/XIME/linux/XIME/XIME.Animation/XIME.Animation.csproj" />
+    <!-- Reference the REAL Voltrix Launcher, Locker, and Manager via extern aliases so Showcaser hosts their actual live UIs -->
+    <ProjectReference Include="../Launcher/VoltDsk.csproj" Aliases="LauncherAsm" />
+    <ProjectReference Include="../Locker/VoltLck.csproj" Aliases="LockerAsm" />
+    <ProjectReference Include="../Manager/VoltMgr.csproj" Aliases="ManagerAsm" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.2" />
+    <PackageReference Include="Avalonia.Wayland" Version="12.1.2" />
+  </ItemGroup>
+</Project>
