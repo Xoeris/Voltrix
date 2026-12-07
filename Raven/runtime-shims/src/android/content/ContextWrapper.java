@@ -128,6 +128,40 @@ public class ContextWrapper extends com.xoeris.raven.gen.ContextWrapperBase {
         return list != null ? list : new String[0];
     }
 
+    private ContentResolver contentResolver;
+
+    @Override
+    public synchronized ContentResolver getContentResolver() {
+        if (base != null) return base.getContentResolver();
+        if (contentResolver == null) contentResolver = new ContentResolver(this);
+        return contentResolver;
+    }
+
+    @Override
+    public File getExternalFilesDir(String type) {
+        File root = new File(android.os.Environment.getExternalStorageDirectory(), "Android/data/" + getPackageName() + "/files");
+        File dir = type == null ? root : new File(root, type);
+        dir.mkdirs();
+        return dir;
+    }
+
+    @Override
+    public File[] getExternalFilesDirs(String type) {
+        return new File[] {getExternalFilesDir(type)};
+    }
+
+    @Override
+    public File getExternalCacheDir() {
+        File dir = new File(android.os.Environment.getExternalStorageDirectory(), "Android/data/" + getPackageName() + "/cache");
+        dir.mkdirs();
+        return dir;
+    }
+
+    @Override
+    public File[] getExternalCacheDirs() {
+        return new File[] {getExternalCacheDir()};
+    }
+
     @Override
     public File getDataDir() {
         return base != null ? base.getDataDir() : dataDir;

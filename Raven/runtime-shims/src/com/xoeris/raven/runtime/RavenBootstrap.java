@@ -34,6 +34,9 @@ public final class RavenBootstrap {
         String appClassName = args.length >= 7 ? args[6] : "";
 
         dataDir.mkdirs();
+        // The app's "external storage" stays inside its own data unless the user names a folder to share with it.
+        String external = System.getenv("RAVEN_EXTERNAL_STORAGE");
+        System.setProperty("raven.external", external != null && !external.isEmpty() ? external : new File(dataDir, "storage").getAbsolutePath());
         Looper.prepareMainLooper();
 
         ApkResourceStore resStore = new ApkResourceStore(apkFile);
