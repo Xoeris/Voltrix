@@ -55,27 +55,34 @@ void main() {
 }
 "#;
 
-/// Draws the blurred picture inside a rounded rectangle: premultiplied colour, alpha from a signed-distance mask, plus a
-/// slight saturation boost and a light tint so the glass reads as a material and not only as a blur.
+/// Draws the blurred picture inside a rounded rectangle: premultiplied colour, alpha from a signed-distance mask.
+/// - `crystal == 0.0`: classic matte frosted `Glass`.
+/// - `crystal >= 0.5`: iOS 26 Liquid Glass (blurred backdrop with convex optical meniscus refraction,
+///   crown-glass RGB chromatic dispersion, UIVibrancy, and razor-thin grazing Fresnel specular rim).
 const MASK_FRAGMENT: &str = r#"#version 100
 //_DEFINES_
 precision highp float;
 uniform sampler2D tex;
 uniform float alpha;
 varying vec2 v_coords;
-uniform vec2 size;      // destination rectangle in pixels of the final texture
-uniform float radius;   // corner radius in the same pixels
-uniform vec4 cuts;      // chamfer cut lengths in the same pixels: top-left, top-right, bottom-right, bottom-left
-uniform vec4 src_box;   // the sampled part of the blurred texture (x, y, w, h in texture coordinates 0..1)
-uniform float crystal;  // 1 = refractive Crystal edge, 0 = flat Glass, -1 = flat panel inside Crystal (no edge, Crystal tint)
+uniform vec2 size;          // destination rectangle in pixels of the final texture
+uniform vec4 radii;         // per-corner radii in pixels: top-left, top-right, bottom-right, bottom-left
+uniform vec4 cuts;          // chamfer cut lengths in the same pixels: top-left, top-right, bottom-right, bottom-left
+uniform vec4 src_box;       // the sampled part of the texture (x, y, w, h in texture coordinates 0..1)
+uniform float crystal;      // 0 = Glass, 1 = Liquid Glass (blurred + meniscus refraction + specular rim)
+uniform vec4 screen_edges;  // 1.0 on edges flush with screen border (left, top, right, bottom); all 1.0 = flat body
 void main() {
-    float fx = max(crystal, 0.0);
-    // v_coords address the blurred texture, not the panel: map them to 0..1 across the panel first.
+    // v_coords address the source texture, not the panel: map them to 0..1 across the panel first.
     vec2 local = (v_coords - src_box.xy) / src_box.zw;
     vec2 p = local * size;
     vec2 half_size = size * 0.5;
-    vec2 q = abs(p - half_size) - (half_size - vec2(radius));
-    float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+    vec2 delta = p - half_size;
+    float corner_r = delta.x < 0.0
+        ? (delta.y < 0.0 ? radii.x : radii.w)
+        : (delta.y < 0.0 ? radii.y : radii.z);
+    corner_r = min(corner_r, min(half_size.x, half_size.y));
+    vec2 q = abs(delta) - (half_size - vec2(corner_r));
+    float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner_r;
     // Chamfered corners: a point is outside when it lies on the corner side of the diagonal cut line.
     const float diag = 0.70710678;
     dist = max(dist, (cuts.x - (p.x + p.y)) * diag);
@@ -83,25 +90,59 @@ void main() {
     dist = max(dist, (cuts.z - ((size.x - p.x) + (size.y - p.y))) * diag);
     dist = max(dist, (cuts.w - (p.x + (size.y - p.y))) * diag);
     float coverage = clamp(0.5 - dist, 0.0, 1.0);
-    vec2 delta = p - half_size;
-    vec2 qgrad = abs(delta) - (half_size - vec2(radius));
-    vec2 normal = qgrad.x > qgrad.y ? vec2(sign(delta.x), 0.0) : vec2(0.0, sign(delta.y));
-    if (max(qgrad.x, qgrad.y) > 0.0) normal = normalize(max(qgrad, 0.0) * sign(delta));
-    // A few pixels of edge refraction bend the scene into the glass rim. The
-    // dark annulus and opposing highlights create the lens/black-hole outline.
-    vec2 warped_local = clamp(local + normal * fx * (2.2 / max(size, vec2(1.0))), vec2(0.0), vec2(1.0));
-    vec3 color = texture2D(tex, src_box.xy + warped_local * src_box.zw).rgb;
-    float luma = dot(color, vec3(0.299, 0.587, 0.114));
-    color = mix(vec3(luma), color, 1.18);
-    // Lighter glass: pull only slightly toward the panel dark tint colour (18,17,24), so the desktop shows through more.
-    color = mix(color, vec3(18.0, 17.0, 24.0) / 255.0, mix(0.35, 0.18, abs(crystal)));
-    float rim = exp(-abs(dist + 1.5) * 0.58) * fx;
-    float bevel = exp(-abs(dist + 4.0) * 0.42) * fx;
-    float edge_light = max(dot(normal, normalize(vec2(-0.55, -0.84))), 0.0);
-    color *= 1.0 - rim * 0.78;
-    color += vec3(0.48, 0.57, 0.72) * bevel * (0.12 + 0.23 * edge_light);
-    color += vec3(1.0) * rim * edge_light * 0.18;
-    gl_FragColor = vec4(color * coverage, coverage);
+    if (crystal < 0.5) {
+        vec3 color = texture2D(tex, src_box.xy + clamp(local, vec2(0.0), vec2(1.0)) * src_box.zw).rgb;
+        float luma = dot(color, vec3(0.299, 0.587, 0.114));
+        color = mix(vec3(luma), color, 1.18);
+        color = mix(color, vec3(18.0, 17.0, 24.0) / 255.0, 0.35);
+        gl_FragColor = vec4(color * coverage, coverage);
+        return;
+    }
+    vec2 normal = q.x > q.y ? vec2(sign(delta.x), 0.0) : vec2(0.0, sign(delta.y));
+    if (max(q.x, q.y) > 0.0) normal = normalize(max(q, 0.0) * sign(delta));
+    float bezel = clamp(min(size.x, size.y) * 0.20, 14.0, 26.0);
+    float flush = 0.0;
+    flush = max(flush, screen_edges.x * (1.0 - smoothstep(0.0, bezel, p.x)));
+    flush = max(flush, screen_edges.y * (1.0 - smoothstep(0.0, bezel, p.y)));
+    flush = max(flush, screen_edges.z * (1.0 - smoothstep(0.0, bezel, size.x - p.x)));
+    flush = max(flush, screen_edges.w * (1.0 - smoothstep(0.0, bezel, size.y - p.y)));
+    if (screen_edges.x > 0.5 && screen_edges.y > 0.5 && screen_edges.z > 0.5 && screen_edges.w > 0.5) {
+        flush = 1.0;
+    }
+    float live = 1.0 - flush;
+    float d = max(-dist, 0.0);
+    float u = 1.0 - clamp(d / bezel, 0.0, 1.0);
+    // Strong curved convex glass meniscus on the blurred backdrop (100% blurred, unmistakable 3D bevel).
+    float u2 = u * u;
+    float lens = (u2 / (1.0 - 0.62 * u2)) * 0.62;
+    vec2 disp_px = normal * (lens * bezel * 1.85 * live);
+    vec2 base_uv = src_box.xy + local * src_box.zw;
+    vec2 uv_per_px = src_box.zw / max(size, vec2(1.0));
+    vec2 disp_uv = disp_px * uv_per_px;
+    // Crown-glass RGB chromatic dispersion along the blurred meniscus refraction vector.
+    float r = texture2D(tex, clamp(base_uv + disp_uv * 0.84, vec2(0.001), vec2(0.999))).r;
+    float g = texture2D(tex, clamp(base_uv + disp_uv * 1.00, vec2(0.001), vec2(0.999))).g;
+    float b = texture2D(tex, clamp(base_uv + disp_uv * 1.18, vec2(0.001), vec2(0.999))).b;
+    vec3 c = vec3(r, g, b);
+    // Apple UIVibrancy: crisp saturation boost + clean subtle sky reflection across the glass body.
+    float luma = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(luma), c, 1.32);
+    float sky_sheen = mix(0.032, 0.006, clamp(local.y, 0.0, 1.0));
+    c = mix(c, vec3(0.94, 0.97, 1.0), 0.045) + vec3(sky_sheen);
+    // 3D Liquid Glass outer bevel: luminous curved meniscus band + subtle inner transition depth + glossy Fresnel rim.
+    float key_l = max(dot(normal, normalize(vec2(-0.58, -0.81))), 0.0);
+    float rim_l = max(dot(normal, normalize(vec2(0.58, 0.81))), 0.0);
+    float key_p = key_l * key_l;
+    float rim_p = rim_l * rim_l;
+    float bevel_curve = (u2 * sqrt(max(u, 0.0))) * live;
+    float inner_dip = exp(-((d - bezel * 0.52) * (d - bezel * 0.52)) / (bezel * bezel * 0.09)) * live;
+    c *= 1.0 - inner_dip * 0.085;
+    float spec_lip = exp(-((d - 1.0) * (d - 1.0)) / 0.85) * live;
+    float caustic = exp(-((d - 3.2) * (d - 3.2)) / 3.5) * live;
+    vec3 spec = vec3(0.96, 0.99, 1.0) * spec_lip * (0.18 + 0.68 * key_p + 0.44 * rim_p)
+              + vec3(0.90, 0.95, 1.0) * caustic * (0.06 + 0.14 * key_l + 0.08 * rim_l)
+              + vec3(0.92, 0.96, 1.0) * bevel_curve * (0.08 + 0.14 * key_l + 0.09 * rim_l);
+    gl_FragColor = vec4((c + spec) * coverage, coverage);
 }
 "#;
 
@@ -357,7 +398,7 @@ pub(crate) struct GpuBlur {
     result_size: Size<i32, Buffer>,
 }
 
-fn crystal_style() -> bool {
+pub(crate) fn crystal_style() -> bool {
     use std::sync::{Mutex, OnceLock};
     use std::time::{Duration, Instant};
     static CACHE: OnceLock<Mutex<(Instant, bool)>> = OnceLock::new();
@@ -428,7 +469,7 @@ impl GpuBlur {
             blurred_size.w, blurred_size.h, blurred_avg[0], blurred_avg[1], blurred_avg[2], result_size.w, result_size.h,
         );
         let (scale_x, scale_y) = (f64::from(result_size.w) / f64::from(logical.w.max(1)), f64::from(result_size.h) / f64::from(logical.h.max(1)));
-        for (index, (rect, _, _)) in regions.iter().enumerate().take(6) {
+        for (index, (rect, _, _, _)) in regions.iter().enumerate().take(6) {
             let x = (f64::from(rect.loc.x) * scale_x).floor() as i32;
             let y = (f64::from(rect.loc.y) * scale_y).floor() as i32;
             let w = ((f64::from(rect.size.w) * scale_x).ceil() as i32).max(1);
@@ -449,7 +490,14 @@ impl GpuBlur {
         let down = renderer.compile_custom_texture_shader(DOWN_FRAGMENT, &uniforms).ok()?;
         let up = renderer.compile_custom_texture_shader(UP_FRAGMENT, &uniforms).ok()?;
         let mask = renderer
-            .compile_custom_texture_shader(MASK_FRAGMENT, &[UniformName::new("size", UniformType::_2f), UniformName::new("radius", UniformType::_1f), UniformName::new("cuts", UniformType::_4f), UniformName::new("src_box", UniformType::_4f), UniformName::new("crystal", UniformType::_1f)])
+            .compile_custom_texture_shader(MASK_FRAGMENT, &[
+                UniformName::new("size", UniformType::_2f),
+                UniformName::new("radii", UniformType::_4f),
+                UniformName::new("cuts", UniformType::_4f),
+                UniformName::new("src_box", UniformType::_4f),
+                UniformName::new("crystal", UniformType::_1f),
+                UniformName::new("screen_edges", UniformType::_4f),
+            ])
             .ok()?;
         let mode_bh = renderer.compile_custom_texture_shader(MODE_BLACKHOLE_FRAGMENT, &[
             UniformName::new("size", UniformType::_2f),
@@ -723,7 +771,8 @@ impl GpuBlur {
         let full = Rectangle::<i32, Physical>::from_size(physical);
         if frame.clear(Color32F::new(0.0, 0.0, 0.0, 0.0), &[full]).is_err() { return false; }
         let blurred_size = blurred.size();
-        for (rect, radius, cuts) in regions {
+        let is_crystal = crystal_style();
+        for (rect, radius, cuts, radii) in regions {
             let scale_x = out.w as f64 / f64::from(logical.w.max(1));
             let scale_y = out.h as f64 / f64::from(logical.h.max(1));
             let x = (f64::from(rect.loc.x) * scale_x).floor() as i32;
@@ -732,20 +781,38 @@ impl GpuBlur {
             let h = ((f64::from(rect.size.h) * scale_y).ceil() as i32).max(1);
             let dest = Rectangle::<i32, Physical>::new((x, y).into(), (w, h).into()).intersection(full);
             let Some(dest) = dest else { continue; };
-            // The matching part of the (whole-output) blurred picture.
+            let screen_edges = if *radius < 0.0 {
+                (1.0f32, 1.0f32, 1.0f32, 1.0f32)
+            } else {
+                (
+                    if dest.loc.x <= 1 { 1.0f32 } else { 0.0f32 },
+                    if dest.loc.y <= 1 { 1.0f32 } else { 0.0f32 },
+                    if dest.loc.x + dest.size.w >= out.w - 1 { 1.0f32 } else { 0.0f32 },
+                    if dest.loc.y + dest.size.h >= out.h - 1 { 1.0f32 } else { 0.0f32 },
+                )
+            };
+            let eff_radii = (
+                radii[0] * scale_x as f32,
+                radii[1] * scale_x as f32,
+                radii[2] * scale_x as f32,
+                radii[3] * scale_x as f32,
+            );
+            let eff_cuts = (cuts[0] * scale_x as f32, cuts[1] * scale_x as f32, cuts[2] * scale_x as f32, cuts[3] * scale_x as f32);
+            // Single pass on blurred backdrop: keeps the outer bevel smoothly blurred while refracting optically.
             let src = Rectangle::<f64, Buffer>::new(
                 (f64::from(dest.loc.x) / f64::from(out.w) * f64::from(blurred_size.w), f64::from(dest.loc.y) / f64::from(out.h) * f64::from(blurred_size.h)).into(),
                 (f64::from(dest.size.w) / f64::from(out.w) * f64::from(blurred_size.w), f64::from(dest.size.h) / f64::from(out.h) * f64::from(blurred_size.h)).into(),
             );
             let uniforms = [
                 Uniform::new("size", (dest.size.w as f32, dest.size.h as f32)),
-                Uniform::new("radius", (*radius * scale_x as f32).max(0.0)),
-                Uniform::new("cuts", (cuts[0] * scale_x as f32, cuts[1] * scale_x as f32, cuts[2] * scale_x as f32, cuts[3] * scale_x as f32)),
+                Uniform::new("radii", eff_radii),
+                Uniform::new("cuts", eff_cuts),
                 Uniform::new("src_box", (
                     (src.loc.x / f64::from(blurred_size.w)) as f32, (src.loc.y / f64::from(blurred_size.h)) as f32,
                     (src.size.w / f64::from(blurred_size.w)) as f32, (src.size.h / f64::from(blurred_size.h)) as f32,
                 )),
-                Uniform::new("crystal", if !crystal_style() { 0.0f32 } else if *radius < 0.0 { -1.0f32 } else { 1.0f32 }),
+                Uniform::new("crystal", if is_crystal { 1.0f32 } else { 0.0f32 }),
+                Uniform::new("screen_edges", screen_edges),
             ];
             if frame.render_texture_from_to(&blurred, src, dest, &[Rectangle::from_size(dest.size)], &[], Transform::Normal, 1.0, Some(&self.mask), &uniforms).is_err() {
                 return false;

@@ -257,29 +257,30 @@ public partial class MainWindow
     private Grid? _sidebarBottomInvertedCorner;
 
     private Avalonia.Controls.Shapes.Path? _sidebarTopArc, _sidebarBottomArc;
+    private Avalonia.Controls.Shapes.Path? _sidebarTopTintPath, _sidebarTopBgPath;
+    private Avalonia.Controls.Shapes.Path? _sidebarBottomTintPath, _sidebarBottomBgPath;
 
     private void UpdateSidebarInvertedCorners(bool rounded)
     {
+        var shell = this.FindControl<GlassPanel>("SidebarShell");
         if (_sidebarTopInvertedCorner is null)
         {
             // Geometry is derived from the shell's real right-border thickness t so the arc centre-line sits
             // exactly on the straight line (c = t/2). Radius R=18; GlassPanel stops its line R+c-1 px from the ends.
             const double R = 18;
-            var t = this.FindControl<GlassPanel>("SidebarShell")?.BorderThickness.Right ?? 2;
+            var t = shell?.BorderThickness.Right ?? 2;
             if (t <= 0) t = 2;
             var c = t / 2;
             var size = R + t;
             string F(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-            // The sidebar is drawn by GlassPanel as: realtime tint, then Background. Paint the wedge with the same
-            // two layers (instead of one fixed dark colour) so it matches the sidebar and not the dark desktop.
-            var shell = this.FindControl<GlassPanel>("SidebarShell");
-            var tint = new SolidColorBrush(Color.FromArgb(shell?.BackdropTintOpacity ?? (byte)120, 18, 17, 24));
-            IBrush? shellBg = shell?.Background;
 
-            Grid Build(Avalonia.Layout.VerticalAlignment va, string wedge, string arc, out Avalonia.Controls.Shapes.Path arcPath)
+            Grid Build(Avalonia.Layout.VerticalAlignment va, string wedge, string arc,
+                out Avalonia.Controls.Shapes.Path tintPath, out Avalonia.Controls.Shapes.Path bgPath, out Avalonia.Controls.Shapes.Path arcPath)
             {
                 arcPath = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(arc), StrokeThickness = t };
                 var outsideClip = new RectangleGeometry(new Rect(t, 0, size - t, size));
+                tintPath = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(wedge), Clip = outsideClip };
+                bgPath = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(wedge), Clip = outsideClip };
                 return new Grid
                 {
                     Width = size,
@@ -289,32 +290,42 @@ public partial class MainWindow
                     Margin = new Thickness(-t, 0, 0, 0),
                     IsHitTestVisible = false,
                     ZIndex = 2000001,
-                    Children =
-                    {
-                        new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(wedge), Fill = tint, Clip = outsideClip },
-                        new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(wedge), Fill = shellBg, Clip = outsideClip },
-                        arcPath,
-                    }
+                    Children = { tintPath, bgPath, arcPath }
                 };
             }
 
             _sidebarTopInvertedCorner = Build(Avalonia.Layout.VerticalAlignment.Top,
                 $"M 0,0 L {F(c + R)},0 L {F(c + R)},{F(c)} A {F(R)},{F(R)} 0 0 0 {F(c)},{F(R + c)} L 0,{F(R + c)} Z",
-                $"M {F(c)},{F(R + c)} A {F(R)},{F(R)} 0 0 1 {F(c + R)},{F(c)}", out _sidebarTopArc);
+                $"M {F(c)},{F(R + c)} A {F(R)},{F(R)} 0 0 1 {F(c + R)},{F(c)}",
+                out _sidebarTopTintPath, out _sidebarTopBgPath, out _sidebarTopArc);
             _sidebarBottomInvertedCorner = Build(Avalonia.Layout.VerticalAlignment.Bottom,
                 $"M 0,{F(size)} L {F(c + R)},{F(size)} L {F(c + R)},{F(R + c)} A {F(R)},{F(R)} 0 0 1 {F(c)},{F(c)} L 0,{F(c)} Z",
-                $"M {F(c)},{F(c)} A {F(R)},{F(R)} 0 0 0 {F(c + R)},{F(R + c)}", out _sidebarBottomArc);
+                $"M {F(c)},{F(c)} A {F(R)},{F(R)} 0 0 0 {F(c + R)},{F(R + c)}",
+                out _sidebarBottomTintPath, out _sidebarBottomBgPath, out _sidebarBottomArc);
             Grid.SetColumn(_sidebarTopInvertedCorner, 1);
             Grid.SetColumn(_sidebarBottomInvertedCorner, 1);
             DesktopRoot.Children.Add(_sidebarTopInvertedCorner);
             DesktopRoot.Children.Add(_sidebarBottomInvertedCorner);
             Voltrix.Shared.AccentTheme.Changed += ApplySidebarArcColors;
         }
+        // Keep the wedge fill layers in exact 1:1 sync with GlassPanel.Render (Crystal, Glass, and Solid modes).
+        var baseTint = shell?.BackdropTintOpacity ?? (byte)120;
+        IBrush tintBrush = GlassPanel.SolidMode
+            ? new SolidColorBrush(Color.FromArgb(0xF0, 24, 23, 32))
+            : new SolidColorBrush(Color.FromArgb(
+                GlassPanel.RealtimeMode ? GlassPanel.EffectiveRealtimeTintOpacity(baseTint) : baseTint, 18, 17, 24));
+        var bgOpacity = GlassPanel.EffectiveRealtimeBgOpacity;
+        IBrush? shellBg = shell?.Background;
+        if (_sidebarTopTintPath is not null) _sidebarTopTintPath.Fill = tintBrush;
+        if (_sidebarBottomTintPath is not null) _sidebarBottomTintPath.Fill = tintBrush;
+        if (_sidebarTopBgPath is not null) { _sidebarTopBgPath.Fill = shellBg; _sidebarTopBgPath.Opacity = bgOpacity; }
+        if (_sidebarBottomBgPath is not null) { _sidebarBottomBgPath.Fill = shellBg; _sidebarBottomBgPath.Opacity = bgOpacity; }
+
         ApplySidebarArcColors();
         _sidebarTopInvertedCorner.IsVisible = rounded;
         if (_sidebarBottomInvertedCorner is not null)
             _sidebarBottomInvertedCorner.IsVisible = rounded;
-        this.FindControl<GlassPanel>("SidebarShell")?.InvalidateVisual();
+        shell?.InvalidateVisual();
     }
 
     // Arcs continue the sidebar's gold gradient: top = start of the gradient, bottom = its end colour.

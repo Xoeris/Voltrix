@@ -214,9 +214,9 @@ pub(crate) struct WallpaperBlurActive(pub Cell<bool>);
 pub(crate) struct WallpaperSceneSlot(pub RefCell<Option<SceneStash>>);
 #[derive(Default)]
 pub(crate) struct WallpaperCapture(pub RefCell<BackdropCaptureResources>);
-/// One panel: its rectangle, corner radius, and the diagonal cut length of its top-left, top-right, bottom-right and
-/// bottom-left corners (logical pixels; 0 = square corner) for the shell's chamfered "sci-fi" panels.
-pub(crate) type BlurRegion = (Rectangle<i32, Logical>, f32, [f32; 4]);
+/// One panel: its rectangle, style flag (`< 0.0` = flat/no-meniscus), chamfer cuts `(tl, tr, br, bl)`,
+/// and per-corner radii `(tl, tr, br, bl)` in logical pixels.
+pub(crate) type BlurRegion = (Rectangle<i32, Logical>, f32, [f32; 4], [f32; 4]);
 /// The finished blur element, type-erased because the renderer type is only known where it is built (udev).
 #[derive(Default)]
 pub(crate) struct BlurSlot(pub RefCell<Option<Box<dyn std::any::Any>>>);
@@ -314,7 +314,13 @@ pub(crate) struct BackdropCaptureResources {
 pub(crate) enum BlurLevel { Realtime, High, Balanced, Wallpaper, Off }
 
 impl BlurLevel {
-    fn capture_width(self) -> i32 { match self { Self::Realtime => 480, Self::High => 384, _ => 256 } }
+    fn capture_width(self) -> i32 {
+        match self {
+            Self::Realtime => if crate::gpu_blur::crystal_style() { 1440 } else { 480 },
+            Self::High => 384,
+            _ => 256,
+        }
+    }
     fn base_interval_ms(self) -> u64 { match self { Self::Realtime => 0, Self::High => 50, _ => 100 } }
 }
 

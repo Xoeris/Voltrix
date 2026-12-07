@@ -3593,10 +3593,18 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
                     let values = line.split_whitespace().filter_map(|value| value.parse::<f32>().ok()).collect::<Vec<_>>();
                     if values.len() >= 4 && values[2] >= 1.0 && values[3] >= 1.0 {
                         let cut = |index: usize| values.get(index).copied().unwrap_or(0.0).max(0.0);
+                        let r_flag = values.get(4).copied().unwrap_or(0.0);
+                        let r_def = r_flag.max(0.0);
+                        let radii = if values.len() >= 13 {
+                            [cut(9), cut(10), cut(11), cut(12)]
+                        } else {
+                            [r_def, r_def, r_def, r_def]
+                        };
                         blur_regions.push((
                             Rectangle::new(Point::from((values[0].round() as i32 + mirror_shift.x, values[1].round() as i32 + mirror_shift.y)), Size::from((values[2].round() as i32, values[3].round() as i32))),
-                            values.get(4).copied().unwrap_or(0.0),
+                            r_flag,
                             [cut(5), cut(6), cut(7), cut(8)],
+                            radii,
                         ));
                     }
                 }
@@ -3611,10 +3619,18 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
                     let values = line.split_whitespace().filter_map(|value| value.parse::<f32>().ok()).collect::<Vec<_>>();
                     if values.len() >= 4 && values[2] >= 1.0 && values[3] >= 1.0 {
                         let cut = |index: usize| values.get(index).copied().unwrap_or(0.0).max(0.0);
+                        let r_flag = values.get(4).copied().unwrap_or(0.0);
+                        let r_def = r_flag.max(0.0);
+                        let radii = if values.len() >= 13 {
+                            [cut(9), cut(10), cut(11), cut(12)]
+                        } else {
+                            [r_def, r_def, r_def, r_def]
+                        };
                         below_regions.push((
                             Rectangle::new(Point::from((values[0].round() as i32 + mirror_shift.x, values[1].round() as i32 + mirror_shift.y)), Size::from((values[2].round() as i32, values[3].round() as i32))),
-                            values.get(4).copied().unwrap_or(0.0),
+                            r_flag,
                             [cut(5), cut(6), cut(7), cut(8)],
+                            radii,
                         ));
                     }
                 }

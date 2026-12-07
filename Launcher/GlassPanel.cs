@@ -24,9 +24,15 @@ public sealed class GlassPanel : Decorator
     /// <summary>Real-time blur: the compositor draws the blurred desktop under the panel, so the panel paints only its tint.</summary>
     public static bool RealtimeMode { get; set; }
 
-    /// <summary>Crystal adds a refractive dark rim and fine inner/outer bevels to the backdrop glass.</summary>
+    /// <summary>Crystal enables 1:1 iOS Liquid Glass: luminous translucent veil + GPU optical meniscus refraction.</summary>
     public static bool CrystalMode { get; set; } = true;
     public static bool RoundedTheme { get; set; } = true;
+
+    public static byte EffectiveRealtimeTintOpacity(byte baseOpacity) =>
+        CrystalMode ? (byte)Math.Round(baseOpacity * 0.20) : baseOpacity;
+
+    public static double EffectiveRealtimeBgOpacity =>
+        RealtimeMode && CrystalMode && !SolidMode ? 0.25 : 1.0;
     private bool EffectiveChamfered => Chamfered && !RoundedTheme;
     private const double SidebarCornerR = 18;
     private bool IsSidebarShell => Name == "SidebarShell";
@@ -167,7 +173,7 @@ public sealed class GlassPanel : Decorator
         if (RealtimeMode && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var area = new Rect(Bounds.Size);
-            var tint = new SolidColorBrush(Color.FromArgb(BackdropTintOpacity, 18, 17, 24));
+            var tint = new SolidColorBrush(Color.FromArgb(EffectiveRealtimeTintOpacity(BackdropTintOpacity), 18, 17, 24));
             if (EffectiveChamfered) context.DrawGeometry(tint, null, CreateChamferGeometry(area, 48));
             else context.DrawRectangle(tint, null, FillShape(area));
         }
@@ -251,16 +257,25 @@ public sealed class GlassPanel : Decorator
         var outlineBrush = GoldGradientBorder && bounds.Width > 0 && bounds.Height > 0
             ? GetGoldOutlineBrush(bounds, GoldGradientBorderVerticalMirror)
             : BorderBrush;
+        var bgOpacity = EffectiveRealtimeBgOpacity;
         if (EffectiveChamfered)
         {
-            context.DrawGeometry(Background, null, CreateChamferGeometry(bounds, 48));
+            if (Background is not null)
+            {
+                using (bgOpacity < 1.0 ? context.PushOpacity(bgOpacity) : default)
+                    context.DrawGeometry(Background, null, CreateChamferGeometry(bounds, 48));
+            }
             if (outlineBrush is not null && BorderThickness.Top > 0)
                 context.DrawGeometry(null, new Pen(outlineBrush, BorderThickness.Top),
                     CreateChamferGeometry(bounds.Deflate(BorderThickness.Top / 2), Math.Max(0, 48 - BorderThickness.Top / 2)));
         }
         else
         {
-            context.DrawRectangle(Background, null, FillShape(bounds));
+            if (Background is not null)
+            {
+                using (bgOpacity < 1.0 ? context.PushOpacity(bgOpacity) : default)
+                    context.DrawRectangle(Background, null, FillShape(bounds));
+            }
             if (outlineBrush is not null && BorderThickness.Top > 0)
                 context.DrawRectangle(null, new Pen(outlineBrush, BorderThickness.Top),
                     // Concentric with the fill: the stroke sits half a width inside, so its radius shrinks by the
@@ -277,48 +292,7 @@ public sealed class GlassPanel : Decorator
                 context.DrawLine(pen, new Point(x, bounds.Top + inset), new Point(x, bounds.Bottom - inset));
             }
         }
-        if (CrystalMode && !SolidMode && bounds.Width > 8 && bounds.Height > 8 && !(RoundedTheme && IsSidebarShell))
-            DrawCrystalRim(context, bounds);
     }
-
-    private void DrawCrystalRim(DrawingContext context, Rect bounds)
-    {
-        var outer = CrystalGeometry(bounds.Deflate(0.8), 0.8);
-        var inner = CrystalGeometry(bounds.Deflate(2.1), 2.1);
-        var glint = new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(new Point(0, 0), RelativeUnit.Absolute),
-            EndPoint = new RelativePoint(new Point(bounds.Width, bounds.Height), RelativeUnit.Absolute),
-            GradientStops =
-            {
-                new GradientStop(Color.FromArgb(205, 245, 250, 255), 0.0),
-                new GradientStop(Color.FromArgb(80, 190, 215, 245), 0.24),
-                new GradientStop(Color.FromArgb(18, 225, 235, 255), 0.55),
-                new GradientStop(Color.FromArgb(95, 135, 160, 205), 1.0),
-            }
-        };
-        var darkRim = new Pen(new SolidColorBrush(Color.FromArgb(155, 3, 5, 12)), 3.2);
-        var bevel = new Pen(glint, 1.15);
-        var innerEdge = new Pen(new SolidColorBrush(Color.FromArgb(60, 255, 255, 255)), 0.8);
-        if (EffectiveChamfered)
-        {
-            context.DrawGeometry(null, darkRim, outer);
-            context.DrawGeometry(null, bevel, outer);
-            context.DrawGeometry(null, innerEdge, inner);
-        }
-        else
-        {
-            context.DrawRectangle(null, darkRim, new RoundedRect(bounds.Deflate(0.8), ReducedRadius(0.8)));
-            context.DrawRectangle(null, bevel, new RoundedRect(bounds.Deflate(0.8), ReducedRadius(0.8)));
-            context.DrawRectangle(null, innerEdge, new RoundedRect(bounds.Deflate(2.1), ReducedRadius(2.1)));
-        }
-    }
-
-    private Geometry CrystalGeometry(Rect bounds, double inset) => CreateChamferGeometry(bounds, Math.Max(0, 48 - inset));
-
-    private CornerRadius ReducedRadius(double inset) => new(
-        Math.Max(0, EffectiveCornerRadius.TopLeft - inset), Math.Max(0, EffectiveCornerRadius.TopRight - inset),
-        Math.Max(0, EffectiveCornerRadius.BottomRight - inset), Math.Max(0, EffectiveCornerRadius.BottomLeft - inset));
 
     private Geometry CreateChamferGeometry(Rect bounds, double cut) =>
         ChamferTopCorners ? ChamferGeometry.CreateTopCorners(bounds, cut)

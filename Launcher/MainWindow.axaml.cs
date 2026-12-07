@@ -4718,6 +4718,7 @@ public partial class MainWindow : Window
         GlassPanel.CrystalMode = style == "crystal";
         if (level == _blurLevel)
         {
+            UpdateSidebarInvertedCorners(GlassPanel.RoundedTheme);
             foreach (var panel in GetGlassPanels()) panel.InvalidateVisual();
             return;
         }
@@ -4736,6 +4737,7 @@ public partial class MainWindow : Window
             _backdropLastWriteUtc = default;   // force a reload of the newest captured frame
             QueueBackdropRefresh();
         }
+        UpdateSidebarInvertedCorners(GlassPanel.RoundedTheme);
         foreach (var panel in GetGlassPanels()) panel.InvalidateVisual();
     }
 
@@ -4768,13 +4770,40 @@ public partial class MainWindow : Window
             var bottom = Math.Max(Math.Max(c0.Y, c1.Y), Math.Max(c2.Y, c3.Y));
             if (right <= 0 || bottom <= 0 || right - left < 2 || bottom - top < 2) continue;
             var isChamfered = panel.Chamfered && !GlassPanel.RoundedTheme;
-            var radius = isChamfered ? 0 : (GlassPanel.RoundedTheme ? (panel.Name == "SidebarShell" ? -1 : 18) : panel.CornerRadius.TopLeft);
-            // The compositor's blur edge is anti-aliased and darker than the wallpaper; at the panel's exact outer
-            // edge it landed under the outline's soft edge as a thin dark line. Keep it 1.5px inside the outline.
+            var isTopFlush = GlassPanel.RoundedTheme && panel.ChamferBottomCorners;
+            var isBottomFlush = GlassPanel.RoundedTheme && (panel.ChamferTopCorners || panel.Name is "DockPanel" or "MiniDock" or "FavDock" or "FavDockPanel" or "FavDockShell");
+            double rTL, rTR, rBR, rBL;
+            double radiusFlag;
+            if (isChamfered)
+            {
+                radiusFlag = 0; rTL = rTR = rBR = rBL = 0;
+            }
+            else if (GlassPanel.RoundedTheme)
+            {
+                if (panel.Name == "SidebarShell") { radiusFlag = -1; rTL = rTR = rBR = rBL = 0; }
+                else if (isTopFlush) { radiusFlag = 18; rTL = 0; rTR = 0; rBR = 18; rBL = 18; }
+                else if (isBottomFlush) { radiusFlag = 18; rTL = 18; rTR = 18; rBR = 0; rBL = 0; }
+                else { radiusFlag = 18; rTL = rTR = rBR = rBL = 18; }
+            }
+            else
+            {
+                var cr = panel.CornerRadius;
+                rTL = cr.TopLeft; rTR = cr.TopRight; rBR = cr.BottomRight; rBL = cr.BottomLeft;
+                radiusFlag = Math.Max(Math.Max(rTL, rTR), Math.Max(rBR, rBL));
+            }
+            // Match GlassPanel.FillInset (half the outline stroke) so the glass rim kisses the inner edge of the
+            // gold border with zero dark gap, while keeping screen-flush edges (Dock bottom, Island top) flush.
             if (GlassPanel.RoundedTheme && panel.Name != "SidebarShell" && panel.BorderThickness.Top > 0 && right - left > 6 && bottom - top > 6)
             {
-                left += 1.5; top += 1.5; right -= 1.5; bottom -= 1.5;
-                radius = Math.Max(0, radius - 1.5);
+                var inset = panel.BorderThickness.Top * 0.5;
+                left += inset;
+                right -= inset;
+                if (!isTopFlush) top += inset;
+                if (!isBottomFlush) bottom -= inset;
+                if (rTL > 0) rTL = Math.Max(0, rTL - inset);
+                if (rTR > 0) rTR = Math.Max(0, rTR - inset);
+                if (rBR > 0) rBR = Math.Max(0, rBR - inset);
+                if (rBL > 0) rBL = Math.Max(0, rBL - inset);
             }
             // Chamfered panels cut 48 units (at most half the shorter side) off two corners, like GlassPanel draws them:
             // top corners for the Dock, bottom corners for the notification panel, otherwise top-left and bottom-right.
@@ -4786,22 +4815,7 @@ public partial class MainWindow : Window
                 else if (panel.ChamferBottomCorners) cutBottomLeft = cutBottomRight = cut;
                 else cutTopLeft = cutBottomRight = cut;
             }
-            lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {bottom - top:0.#} {radius:0.#} {cutTopLeft:0.#} {cutTopRight:0.#} {cutBottomRight:0.#} {cutBottomLeft:0.#}\n"));
-            if (GlassPanel.RoundedTheme && radius > 0)
-            {
-                if (panel.ChamferBottomCorners)
-                {
-                    // Upper popups (Dynamic Island, Notiland): fill top 18px strip squarely so top corners are 0,0.
-                    lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {Math.Min(radius + 14, bottom - top):0.#} -1 0 0 0 0\n"));
-                }
-                else if (panel.ChamferTopCorners || panel.Name is "DockPanel" or "MiniDock" or "FavDock" or "FavDockPanel" or "FavDockShell")
-                {
-                    // Lower popups (Dock, MiniDock, FavDock): fill bottom 18px strip squarely so bottom corners are 0,0.
-                    // Taller than the corner radius: the body's edge glow reaches ~14px in, and must not end at a visible step above the strip.
-                    var stripH = Math.Min(radius + 14, bottom - top);
-                    lines.Append(FormattableString.Invariant($"{left:0.#} {bottom - stripH:0.#} {right - left:0.#} {stripH:0.#} -1 0 0 0 0\n"));
-                }
-            }
+            lines.Append(FormattableString.Invariant($"{left:0.#} {top:0.#} {right - left:0.#} {bottom - top:0.#} {radiusFlag:0.#} {cutTopLeft:0.#} {cutTopRight:0.#} {cutBottomRight:0.#} {cutBottomLeft:0.#} {rTL:0.#} {rTR:0.#} {rBR:0.#} {rBL:0.#}\n"));
             if (panel.Name == "SidebarShell" && GlassPanel.RoundedTheme)
             {
                 const int cornerR = 18;
@@ -4810,8 +4824,8 @@ public partial class MainWindow : Window
                     var dy = cornerR - (y + 0.5);
                     var wStrip = cornerR - Math.Sqrt(Math.Max(0, cornerR * cornerR - dy * dy));
                     if (wStrip < 1.0) continue;
-                    lines.Append(FormattableString.Invariant($"{right:0.#} {top + y:0.#} {wStrip:0.#} 1 -1 0 0 0 0\n"));
-                    lines.Append(FormattableString.Invariant($"{right:0.#} {bottom - 1 - y:0.#} {wStrip:0.#} 1 -1 0 0 0 0\n"));
+                    lines.Append(FormattableString.Invariant($"{right - 1:0.#} {top + y:0.#} {wStrip + 1:0.#} 1 -1 0 0 0 0\n"));
+                    lines.Append(FormattableString.Invariant($"{right - 1:0.#} {bottom - 1 - y:0.#} {wStrip + 1:0.#} 1 -1 0 0 0 0\n"));
                 }
             }
         }
