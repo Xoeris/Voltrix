@@ -101,6 +101,8 @@ public final class RavenBootstrap {
                 window.destroy();
             }
             Log.i(TAG, "Activity lifecycle completed cleanly: " + entryClassName);
+            // The app's background threads would otherwise keep the process alive with no screen left.
+            if (isWindowMode) System.exit(0);
         } else {
             Method mainMethod = entryClass.getMethod("main", String[].class);
             mainMethod.invoke(null, (Object) new String[0]);
@@ -220,21 +222,31 @@ public final class RavenBootstrap {
         type.getMethod("create", Context.class).invoke(initializer, context);
     }
 
-    private static void runWaylandLoop(Activity activity, WaylandWindow window) {
+    private static void runWaylandLoop(Activity first, WaylandWindow window) {
         Handler mainHandler = new Handler(Looper.getMainLooper());
         Runnable frameTick = new Runnable() {
             @Override
             public void run() {
-                if (activity.isFinishing() || window.isClosed()) {
+                if (window.isClosed() || sStack.isEmpty()) {
                     Looper.getMainLooper().quitSafely();
                     return;
                 }
+                Activity top = sStack.get(sStack.size() - 1);
+                if (top != window.getActivity()) {
+                    window.show(top);
+                    top.setRavenInvalidateCallback(window::markDirty);
+                }
                 window.pollAndDispatchNativeEvents();
-                window.renderIfDirty();
+                try {
+                    window.renderIfDirty();
+                } catch (RuntimeException e) {
+                    Log.e(TAG, "Drawing " + top.getClass().getName() + " failed: " + e);
+                    e.printStackTrace();
+                }
                 mainHandler.postDelayed(this, 16); // ~60 FPS frame/event pump
             }
         };
-        window.renderIfDirty();
+        if (!window.isNativeWayland()) return;
         mainHandler.post(frameTick);
         Looper.loop();
     }

@@ -49,7 +49,7 @@ public final class WaylandWindow {
         return false;
     }
 
-    private final Activity activity;
+    private Activity activity;
     private int width;
     private int height;
     private Bitmap framebuffer;
@@ -76,6 +76,14 @@ public final class WaylandWindow {
 
     public void markDirty() { this.dirty = true; }
 
+    public Activity getActivity() { return activity; }
+
+    /** The window shows whichever Activity is on top of the stack. */
+    public void show(Activity next) {
+        this.activity = next;
+        this.dirty = true;
+    }
+
     public void resize(int newWidth, int newHeight) {
         int w = Math.max(1, newWidth);
         int h = Math.max(1, newHeight);
@@ -84,6 +92,19 @@ public final class WaylandWindow {
         this.height = h;
         this.framebuffer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         this.dirty = true;
+    }
+
+    /** Debugging: RAVEN_DUMP_FRAME=<file.png> keeps the last drawn frame there. */
+    private void saveFrameIfAsked() {
+        String path = System.getenv("RAVEN_DUMP_FRAME");
+        if (path == null || path.isEmpty()) return;
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        image.setRGB(0, 0, width, height, framebuffer.getRawArgbPixels(), 0, width);
+        try {
+            javax.imageio.ImageIO.write(image, "png", new File(path));
+        } catch (java.io.IOException e) {
+            android.util.Log.w("WaylandWindow", "Could not save the frame: " + e);
+        }
     }
 
     public void renderIfDirty() {
@@ -104,6 +125,7 @@ public final class WaylandWindow {
             canvas.dispose();
         }
         dirty = false;
+        saveFrameIfAsked();
 
         if (nativeHandle != 0) {
             nativePresent(nativeHandle, framebuffer.getRawArgbPixels(), width, height);
