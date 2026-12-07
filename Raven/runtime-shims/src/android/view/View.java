@@ -139,6 +139,7 @@ public class View extends com.xoeris.raven.gen.ViewBase {
     public boolean isPressed() { return pressed; }
 
     public void setInvalidateCallback(Runnable cb) { this.invalidateCallback = cb; }
+    public final Runnable getRavenInvalidateCallback() { return invalidateCallback; }
 
     public void invalidate() {
         if (invalidateCallback != null) invalidateCallback.run();
@@ -187,7 +188,11 @@ public class View extends com.xoeris.raven.gen.ViewBase {
             canvas.drawRect(0, 0, getWidth(), getHeight(), bg);
         }
         onDraw(canvas);
+        dispatchDraw(canvas);
     }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {}
 
     protected void onDraw(Canvas canvas) {}
 

@@ -1,5 +1,6 @@
 # Voltrix default apps. ~/.config/mimeapps.list (Settings > General > Default browser) overrides this.
 [Default Applications]
+application/vnd.android.package-archive=voltrix-raven.desktop
 x-scheme-handler/http=voltrix-aurevia.desktop
 x-scheme-handler/https=voltrix-aurevia.desktop
 text/html=voltrix-aurevia.desktop

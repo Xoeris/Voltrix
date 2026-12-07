@@ -26,7 +26,7 @@ if [[ -f "$STUB_JAR" ]]; then
     # Hand-written shims that shadow SDK classes extend a generated base so every SDK method still exists.
     for cls in android.util.Log android.os.Looper android.os.MessageQueue android.os.Message android.os.Handler android.os.Bundle \
                android.view.View android.view.ViewGroup android.view.LayoutInflater android.view.KeyEvent android.view.MotionEvent \
-               android.view.Gravity android.widget.Button android.widget.TextView android.widget.LinearLayout android.graphics.Typeface \
+               android.view.Gravity android.widget.Button android.widget.TextView android.widget.LinearLayout android.widget.FrameLayout android.widget.RelativeLayout android.graphics.Typeface \
                android.graphics.Rect android.graphics.Color android.graphics.Paint android.graphics.Bitmap android.graphics.RectF \
                android.graphics.Canvas android.animation.ValueAnimator android.content.Intent android.content.ComponentName android.view.ViewConfiguration android.view.Choreographer android.content.res.AssetManager android.os.SystemClock android.content.res.Configuration android.os.LocaleList; do
         python3 "$SHIMGEN" "$GEN_DIR" auto "$cls"

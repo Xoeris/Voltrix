@@ -76,7 +76,7 @@ public class TextView extends com.xoeris.raven.gen.TextViewBase {
     @Override
     protected void onDraw(Canvas canvas) {
         String s = text.toString();
-        if (s.isEmpty()) return;
+        if (s == null || s.isEmpty()) return;
 
         float textW = textPaint.measureText(s);
         float textH = -textPaint.ascent() + textPaint.descent();

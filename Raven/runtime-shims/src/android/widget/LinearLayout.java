@@ -39,6 +39,18 @@ public class LinearLayout extends com.xoeris.raven.gen.LinearLayoutBase {
         super(context);
     }
 
+    @Override
+    public LayoutParams generateLayoutParams(android.util.AttributeSet attrs) {
+        LayoutParams params = new LayoutParams(getContext(), attrs);
+        android.content.res.TypedArray a = getContext().obtainStyledAttributes(attrs, new int[] {0x010100b3}); // layout_gravity
+        params.gravity = a.getInt(0, -1);
+        a.recycle();
+        a = getContext().obtainStyledAttributes(attrs, new int[] {0x01010181}); // layout_weight
+        params.weight = a.getFloat(0, 0f);
+        a.recycle();
+        return params;
+    }
+
     public int getOrientation() { return orientation; }
     public void setOrientation(int orientation) { this.orientation = orientation; invalidate(); }
 

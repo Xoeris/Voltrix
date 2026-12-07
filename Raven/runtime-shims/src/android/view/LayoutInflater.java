@@ -168,9 +168,16 @@ public class LayoutInflater extends com.xoeris.raven.res.RavenInflaterCore {
                 default -> { }
             }
         }
-        ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(lpW, lpH);
-        lp.setMargins(marginLeft != 0 ? marginLeft : margin, marginTop != 0 ? marginTop : margin, marginRight != 0 ? marginRight : margin, marginBottom != 0 ? marginBottom : margin);
-        view.setLayoutParams(lp);
+        // The parent knows which attributes its children may carry (gravity, rules, constraints).
+        ViewGroup.LayoutParams own = parent == null ? null : parent.generateLayoutParams((android.util.AttributeSet) p);
+        if (own != null) {
+            own.width = lpW;
+            own.height = lpH;
+        }
+        ViewGroup.LayoutParams params = own != null ? own : new ViewGroup.MarginLayoutParams(lpW, lpH);
+        ViewGroup.MarginLayoutParams lp = params instanceof ViewGroup.MarginLayoutParams ? (ViewGroup.MarginLayoutParams) params : null;
+        if (lp != null) lp.setMargins(marginLeft != 0 ? marginLeft : margin, marginTop != 0 ? marginTop : margin, marginRight != 0 ? marginRight : margin, marginBottom != 0 ? marginBottom : margin);
+        view.setLayoutParams(params);
     }
 
     private static int layoutSize(com.xoeris.raven.res.ArscTable.Value v, ApkResourceStore store) {

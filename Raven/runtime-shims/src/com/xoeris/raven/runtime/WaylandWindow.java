@@ -107,6 +107,15 @@ public final class WaylandWindow {
         }
     }
 
+    private static void dumpViews(View view, String indent) {
+        android.util.Log.i("Views", indent + view.getClass().getName() + " " + view.getLeft() + "," + view.getTop() + " "
+                + view.getWidth() + "x" + view.getHeight() + (view instanceof android.widget.TextView ? " text='" + ((android.widget.TextView) view).getText() + "' color=" + Integer.toHexString(((android.widget.TextView) view).getCurrentTextColor()) : "") + (view.getVisibility() == View.VISIBLE ? "" : " hidden(" + view.getVisibility() + ")"));
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) dumpViews(group.getChildAt(i), indent + "  ");
+        }
+    }
+
     public void renderIfDirty() {
         if (!dirty) return;
         View root = activity.getContentView();
@@ -119,6 +128,13 @@ public final class WaylandWindow {
 
         framebuffer.eraseColor(0xFFF8FAFC); // Default RAVEN light theme backdrop
         Canvas canvas = new Canvas(framebuffer);
+        // The theme's android:windowBackground, when it is a plain colour.
+        android.content.res.TypedArray theme = activity.obtainStyledAttributes(new int[] {0x01010054});
+        if (theme != null) {
+            int background = theme.getColor(0, 0);
+            if (background != 0) canvas.drawColor(background);
+            theme.recycle();
+        }
         try {
             root.draw(canvas);
         } finally {
@@ -126,6 +142,7 @@ public final class WaylandWindow {
         }
         dirty = false;
         saveFrameIfAsked();
+        if (System.getenv("RAVEN_DUMP_VIEWS") != null) dumpViews(root, "");
 
         if (nativeHandle != 0) {
             nativePresent(nativeHandle, framebuffer.getRawArgbPixels(), width, height);

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=RAVEN
+GenericName=Android app runtime
+Comment=Run an Android app (.apk)
+Exec=/usr/local/bin/vlt.raven run %f
+Icon=application-vnd.android.package-archive
+Terminal=false
+NoDisplay=true
+MimeType=application/vnd.android.package-archive;
+Categories=System;

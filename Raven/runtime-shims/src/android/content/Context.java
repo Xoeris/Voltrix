@@ -22,4 +22,6 @@ public abstract class Context extends ContextLenient {
 
     @Override public android.content.res.AssetManager getAssets() { return getResources().getAssets(); }
     @Override public android.graphics.drawable.Drawable getDrawable(int id) { return getResources().getDrawable(id); }
+    public int getColor(int id) { return getResources().getColor(id); }
+    public android.content.res.ColorStateList getColorStateList(int id) { return android.content.res.ColorStateList.valueOf(getColor(id)); }
 }

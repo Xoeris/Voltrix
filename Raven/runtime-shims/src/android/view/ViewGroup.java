@@ -85,13 +85,46 @@ public abstract class ViewGroup extends com.xoeris.raven.gen.ViewGroupBase {
             child.setLayoutParams(new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         }
         children.add(child);
+        if (getRavenInvalidateCallback() != null) child.setInvalidateCallback(getRavenInvalidateCallback());
         invalidate();
     }
 
     public void addView(View child, LayoutParams params) {
         child.setLayoutParams(params);
         children.add(child);
+        if (getRavenInvalidateCallback() != null) child.setInvalidateCallback(getRavenInvalidateCallback());
         invalidate();
+    }
+
+    public static int getChildMeasureSpec(int spec, int padding, int childDimension) {
+        int mode = View.MeasureSpec.getMode(spec);
+        int size = Math.max(0, View.MeasureSpec.getSize(spec) - padding);
+        if (childDimension >= 0) return View.MeasureSpec.makeMeasureSpec(childDimension, View.MeasureSpec.EXACTLY);
+        if (mode == View.MeasureSpec.UNSPECIFIED) return View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.UNSPECIFIED);
+        if (childDimension == LayoutParams.MATCH_PARENT && mode == View.MeasureSpec.EXACTLY) {
+            return View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY);
+        }
+        return View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.AT_MOST);
+    }
+
+    @Override
+    protected void measureChild(View child, int parentWidthSpec, int parentHeightSpec) {
+        LayoutParams params = child.getLayoutParams();
+        child.measure(getChildMeasureSpec(parentWidthSpec, paddingLeft + paddingRight, params.width),
+                getChildMeasureSpec(parentHeightSpec, paddingTop + paddingBottom, params.height));
+    }
+
+    @Override
+    protected void measureChildWithMargins(View child, int parentWidthSpec, int widthUsed, int parentHeightSpec, int heightUsed) {
+        LayoutParams params = child.getLayoutParams();
+        MarginLayoutParams m = params instanceof MarginLayoutParams ? (MarginLayoutParams) params : new MarginLayoutParams(0, 0);
+        child.measure(getChildMeasureSpec(parentWidthSpec, paddingLeft + paddingRight + m.leftMargin + m.rightMargin + widthUsed, params.width),
+                getChildMeasureSpec(parentHeightSpec, paddingTop + paddingBottom + m.topMargin + m.bottomMargin + heightUsed, params.height));
+    }
+
+    @Override
+    public LayoutParams generateLayoutParams(android.util.AttributeSet attrs) {
+        return new MarginLayoutParams(getContext(), attrs);
     }
 
     public int getChildCount() { return children.size(); }
@@ -106,17 +139,20 @@ public abstract class ViewGroup extends com.xoeris.raven.gen.ViewGroupBase {
     }
 
     @Override
-    public void draw(Canvas canvas) {
-        super.draw(canvas);
-        if (getVisibility() != VISIBLE) return;
+    protected void dispatchDraw(Canvas canvas) {
         for (View child : children) {
-            if (child.getVisibility() != VISIBLE) continue;
-            canvas.save();
-            canvas.translate(child.getLeft(), child.getTop());
-            canvas.clipRect(0, 0, child.getWidth(), child.getHeight());
-            child.draw(canvas);
-            canvas.restore();
+            if (child.getVisibility() == VISIBLE) drawChild(canvas, child, 0);
         }
+    }
+
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        canvas.save();
+        canvas.translate(child.getLeft(), child.getTop());
+        canvas.clipRect(0, 0, child.getWidth(), child.getHeight());
+        child.draw(canvas);
+        canvas.restore();
+        return false;
     }
 
     @Override

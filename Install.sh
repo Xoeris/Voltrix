@@ -255,7 +255,7 @@ if selected terminal; then
     rm -f "$xalme_wrapper"
 fi
 if [[ "$COMPONENTS" != all && -d /usr/lib/voltrix ]]; then
-    for sub_comp in filewave:filewave arx:arx doc:doc msc:msc aur:aurevia medialux:medialux afx:afx hide:hide ide:ide terminal:terminal settings:settings; do
+    for sub_comp in filewave:filewave arx:arx doc:doc msc:msc aur:aurevia medialux:medialux afx:afx hide:hide ide:ide terminal:terminal settings:settings raven:raven; do
         comp_name="${sub_comp%%:*}"
         sub_dir="${sub_comp#*:}"
         if ! selected "$comp_name" && [[ ! -d "$BUILD_DIR/shell/$sub_dir" && -d "/usr/lib/voltrix/$sub_dir" ]]; then
@@ -274,6 +274,16 @@ if [[ "$COMPONENTS" != all && -d /usr/lib/voltrix ]]; then
 fi
 "${INSTALL_PRIV[@]}" install -Dm755 "$COMPOSITOR_DIR/target/release/voltrix-compositor" /usr/local/bin/voltrix-compositor
 "${INSTALL_PRIV[@]}" bash "$COMPOSITOR_DIR/install-tree.sh" "$BUILD_DIR/shell" /usr/lib/voltrix
+# After the tree above, which replaces /usr/lib/voltrix.
+if selected raven && [[ -x "$ROOT_DIR/build/raven/raven-run" ]]; then
+    "${INSTALL_PRIV[@]}" mkdir -p /usr/lib/voltrix/raven
+    "${INSTALL_PRIV[@]}" cp -a "$ROOT_DIR/build/raven/." /usr/lib/voltrix/raven/
+    "${INSTALL_PRIV[@]}" install -Dm755 "$ROOT_DIR/Raven/vlt.raven" /usr/local/bin/vlt.raven
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Raven/voltrix-raven.desktop" /usr/share/applications/voltrix-raven.desktop
+    "${INSTALL_PRIV[@]}" install -Dm644 "$ROOT_DIR/Manager/portal/voltrix-mimeapps.list" /etc/xdg/voltrix-mimeapps.list
+    "${INSTALL_PRIV[@]}" update-desktop-database -q /usr/share/applications 2>/dev/null || true
+    CHANGES+=("Installed RAVEN; .apk files open with it.")
+fi
 "${INSTALL_PRIV[@]}" install -Dm644 "$COMPOSITOR_DIR/share/wayland-sessions/voltrix.desktop" /usr/share/wayland-sessions/voltrix.desktop
 "${INSTALL_PRIV[@]}" bash "$COMPOSITOR_DIR/install-tree.sh" "$BUILD_DIR/session" /usr/lib/voltrix-session
 if selected launcher; then
