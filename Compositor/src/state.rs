@@ -3514,6 +3514,59 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
         window.start_black_hole_in(geometry, target, crate::shell::ssd::SHRINK_DURATION, 0.0, true, false);
     }
 
+    /// Latches `blur-regions-{idx}.tsv` into output user data; called on shell surface Wayland commit so
+    /// Frame N's GPU blur matches Frame N's Avalonia layout/outline with zero phase lag.
+    pub(crate) fn sync_blur_regions_from_disk(&self) {
+        let Some(directory) = self.frame_asset_dir.as_ref() else { return; };
+        let mut ordered_outputs = self.space.outputs().cloned().collect::<Vec<_>>();
+        ordered_outputs.sort_by_key(|output| (!output.name().starts_with("eDP"), output.name()));
+        let parse_regions = |text: &str, shift_x: f32, shift_y: f32| -> Vec<crate::render::BlurRegion> {
+            let mut regions = Vec::new();
+            for line in text.lines() {
+                let values = line.split_whitespace().filter_map(|value| value.parse::<f32>().ok()).collect::<Vec<_>>();
+                if values.len() >= 4 && values[2] >= 1.0 && values[3] >= 1.0 {
+                    let cut = |idx: usize| values.get(idx).copied().unwrap_or(0.0).max(0.0);
+                    let r_flag = values.get(4).copied().unwrap_or(0.0);
+                    let r_def = r_flag.max(0.0);
+                    let radii = if values.len() >= 13 {
+                        [cut(9), cut(10), cut(11), cut(12)]
+                    } else {
+                        [r_def, r_def, r_def, r_def]
+                    };
+                    let alpha = values.get(13).copied().unwrap_or(1.0).clamp(0.0, 1.0);
+                    regions.push((
+                        [values[0] + shift_x, values[1] + shift_y, values[2], values[3]],
+                        r_flag,
+                        [cut(5), cut(6), cut(7), cut(8)],
+                        radii,
+                        alpha,
+                    ));
+                }
+            }
+            regions
+        };
+        for (index, output) in ordered_outputs.iter().enumerate() {
+            let source = projection_source(output);
+            let mirror_shift = match (self.space.output_geometry(&source), self.space.output_geometry(output)) {
+                (Some(from), Some(to)) => from.loc - to.loc,
+                _ => Default::default(),
+            };
+            let idx = ordered_outputs.iter().position(|other| *other == source).unwrap_or(index);
+            let blur_text = fs::read_to_string(directory.join(format!("blur-regions-{idx}.tsv"))).unwrap_or_default();
+            let blur_regions = parse_regions(&blur_text, mirror_shift.x as f32, mirror_shift.y as f32);
+            output.user_data().insert_if_missing(crate::render::BlurRegions::default);
+            if let Some(target) = output.user_data().get::<crate::render::BlurRegions>() {
+                if *target.0.borrow() != blur_regions { *target.0.borrow_mut() = blur_regions; }
+            }
+            let below_text = fs::read_to_string(directory.join(format!("blur-below-regions-{idx}.tsv"))).unwrap_or_default();
+            let below_regions = parse_regions(&below_text, mirror_shift.x as f32, mirror_shift.y as f32);
+            output.user_data().insert_if_missing(crate::render::BlurBelowRegions::default);
+            if let Some(target) = output.user_data().get::<crate::render::BlurBelowRegions>() {
+                if *target.0.borrow() != below_regions { *target.0.borrow_mut() = below_regions; }
+            }
+        }
+    }
+
     fn publish_dock_state(&mut self) {
         // A window that was minimized and then closed by its program (a splash screen, a window hidden to the tray) must not stay
         // in the list: it has no name or application id any more, so the Dock showed it as a blank "Application" that could not be
@@ -3579,65 +3632,11 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
                 let path = directory.join(format!("overlay-pointer-{index}"));
                 if fs::read_to_string(&path).ok().as_deref() != Some(value.as_str()) { let _ = fs::write(path, value); }
             }
-            // Panel shapes for the real-time GPU blur: "x y width height radius" per line, output-local logical pixels.
-            {
-                let source = projection_source(output);
-                               let mirror_shift = match (self.space.output_geometry(&source), self.space.output_geometry(output)) {
-                    (Some(from), Some(to)) => from.loc - to.loc,
-                    _ => Default::default(),
-                };
-                let index = ordered_outputs.iter().position(|other| *other == source).unwrap_or(index);
-                let blur_text = fs::read_to_string(directory.join(format!("blur-regions-{index}.tsv"))).unwrap_or_default();
-                let mut blur_regions = Vec::new();
-                for line in blur_text.lines() {
-                    let values = line.split_whitespace().filter_map(|value| value.parse::<f32>().ok()).collect::<Vec<_>>();
-                    if values.len() >= 4 && values[2] >= 1.0 && values[3] >= 1.0 {
-                        let cut = |index: usize| values.get(index).copied().unwrap_or(0.0).max(0.0);
-                        let r_flag = values.get(4).copied().unwrap_or(0.0);
-                        let r_def = r_flag.max(0.0);
-                        let radii = if values.len() >= 13 {
-                            [cut(9), cut(10), cut(11), cut(12)]
-                        } else {
-                            [r_def, r_def, r_def, r_def]
-                        };
-                        blur_regions.push((
-                            Rectangle::new(Point::from((values[0].round() as i32 + mirror_shift.x, values[1].round() as i32 + mirror_shift.y)), Size::from((values[2].round() as i32, values[3].round() as i32))),
-                            r_flag,
-                            [cut(5), cut(6), cut(7), cut(8)],
-                            radii,
-                        ));
-                    }
-                }
-                output.user_data().insert_if_missing(crate::render::BlurRegions::default);
-                if let Some(target) = output.user_data().get::<crate::render::BlurRegions>() {
-                    if *target.0.borrow() != blur_regions { *target.0.borrow_mut() = blur_regions; }
-                }
-                // The blur that belongs UNDER the app windows (the maximize-gap strips), published in its own file.
-                let below_text = fs::read_to_string(directory.join(format!("blur-below-regions-{index}.tsv"))).unwrap_or_default();
-                let mut below_regions = Vec::new();
-                for line in below_text.lines() {
-                    let values = line.split_whitespace().filter_map(|value| value.parse::<f32>().ok()).collect::<Vec<_>>();
-                    if values.len() >= 4 && values[2] >= 1.0 && values[3] >= 1.0 {
-                        let cut = |index: usize| values.get(index).copied().unwrap_or(0.0).max(0.0);
-                        let r_flag = values.get(4).copied().unwrap_or(0.0);
-                        let r_def = r_flag.max(0.0);
-                        let radii = if values.len() >= 13 {
-                            [cut(9), cut(10), cut(11), cut(12)]
-                        } else {
-                            [r_def, r_def, r_def, r_def]
-                        };
-                        below_regions.push((
-                            Rectangle::new(Point::from((values[0].round() as i32 + mirror_shift.x, values[1].round() as i32 + mirror_shift.y)), Size::from((values[2].round() as i32, values[3].round() as i32))),
-                            r_flag,
-                            [cut(5), cut(6), cut(7), cut(8)],
-                            radii,
-                        ));
-                    }
-                }
-                output.user_data().insert_if_missing(crate::render::BlurBelowRegions::default);
-                if let Some(target) = output.user_data().get::<crate::render::BlurBelowRegions>() {
-                    if *target.0.borrow() != below_regions { *target.0.borrow_mut() = below_regions; }
-                }
+            // Panel shapes are normally latched on VoltDsk's Wayland commit (`sync_blur_regions_from_disk`);
+            // only bootstrap here if this output has not received any regions yet.
+            let needs_bootstrap = output.user_data().get::<crate::render::BlurRegions>().is_none_or(|r| r.0.borrow().is_empty());
+            if needs_bootstrap {
+                self.sync_blur_regions_from_disk();
             }
             let path = directory.join(format!("overlay-regions-{index}.tsv"));
             let contents = fs::read_to_string(path).unwrap_or_default();

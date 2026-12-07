@@ -214,9 +214,9 @@ pub(crate) struct WallpaperBlurActive(pub Cell<bool>);
 pub(crate) struct WallpaperSceneSlot(pub RefCell<Option<SceneStash>>);
 #[derive(Default)]
 pub(crate) struct WallpaperCapture(pub RefCell<BackdropCaptureResources>);
-/// One panel: its rectangle, style flag (`< 0.0` = flat/no-meniscus), chamfer cuts `(tl, tr, br, bl)`,
-/// and per-corner radii `(tl, tr, br, bl)` in logical pixels.
-pub(crate) type BlurRegion = (Rectangle<i32, Logical>, f32, [f32; 4], [f32; 4]);
+/// One panel: exact logical float rect `[x, y, w, h]`, style flag (`< 0.0` = flat/no-meniscus),
+/// chamfer cuts `(tl, tr, br, bl)`, per-corner radii `(tl, tr, br, bl)`, and cumulative panel opacity `(0..1)`.
+pub(crate) type BlurRegion = ([f32; 4], f32, [f32; 4], [f32; 4], f32);
 /// The finished blur element, type-erased because the renderer type is only known where it is built (udev).
 #[derive(Default)]
 pub(crate) struct BlurSlot(pub RefCell<Option<Box<dyn std::any::Any>>>);

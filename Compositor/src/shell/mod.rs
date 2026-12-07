@@ -432,6 +432,9 @@ impl<BackendData: Backend> CompositorHandler for AnvilState<BackendData> {
             }
             if let Some(window) = self.window_for_surface(&root) {
                 window.0.on_commit();
+                if window.is_shell_surface() {
+                    self.sync_blur_regions_from_disk();
+                }
 
                 if &root == surface {
                     let (buffer_offset, detached_null_buffer) = with_states(surface, |states| {

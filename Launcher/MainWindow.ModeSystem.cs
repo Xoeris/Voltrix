@@ -322,9 +322,10 @@ public partial class MainWindow
         if (_sidebarBottomBgPath is not null) { _sidebarBottomBgPath.Fill = shellBg; _sidebarBottomBgPath.Opacity = bgOpacity; }
 
         ApplySidebarArcColors();
-        _sidebarTopInvertedCorner.IsVisible = rounded;
+        var showCorners = rounded && !GlassPanel.HideChromeInCrystal;
+        _sidebarTopInvertedCorner.IsVisible = showCorners;
         if (_sidebarBottomInvertedCorner is not null)
-            _sidebarBottomInvertedCorner.IsVisible = rounded;
+            _sidebarBottomInvertedCorner.IsVisible = showCorners;
         shell?.InvalidateVisual();
     }
 

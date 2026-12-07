@@ -28,6 +28,8 @@ public sealed class GlassPanel : Decorator
     public static bool CrystalMode { get; set; } = true;
     public static bool RoundedTheme { get; set; } = true;
 
+    public static bool HideChromeInCrystal => RealtimeMode && CrystalMode && !SolidMode;
+
     public static byte EffectiveRealtimeTintOpacity(byte baseOpacity) =>
         CrystalMode ? (byte)Math.Round(baseOpacity * 0.20) : baseOpacity;
 
@@ -170,6 +172,7 @@ public sealed class GlassPanel : Decorator
 
     public override void Render(DrawingContext context)
     {
+        if (HideChromeInCrystal) return;
         if (RealtimeMode && Bounds.Width > 0 && Bounds.Height > 0)
         {
             var area = new Rect(Bounds.Size);
