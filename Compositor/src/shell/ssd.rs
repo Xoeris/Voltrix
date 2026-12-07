@@ -164,57 +164,99 @@ impl WindowAnimation {
 
     pub fn frame(self, now: Instant) -> (smithay::utils::Rectangle<f64, Logical>, f32) {
         let raw = self.progress(now);
-        let mix = |a: i32, b: i32, k: f64| a as f64 + (b as f64 - a as f64) * k;
+        let lerp = |a: f64, b: f64, k: f64| a + (b - a) * k;
+        // Rectangle between `from` and `to`, travelling centre to centre. `squeeze` stretches the window along the
+        // direction it travels and narrows it across (negative values do the opposite), like the shell's MorphAnimator.
+        let between = |t: f64, squeeze: f64| {
+            let centre = |r: smithay::utils::Rectangle<i32, Logical>| (
+                r.loc.x as f64 + r.size.w as f64 * 0.5,
+                r.loc.y as f64 + r.size.h as f64 * 0.5,
+            );
+            let (from, to) = (centre(self.from), centre(self.to));
+            let mut w = lerp(self.from.size.w as f64, self.to.size.w as f64, t);
+            let mut h = lerp(self.from.size.h as f64, self.to.size.h as f64, t);
+            if (to.0 - from.0).abs() >= (to.1 - from.1).abs() {
+                w *= 1.0 + squeeze;
+                h *= 1.0 - squeeze * 0.65;
+            } else {
+                h *= 1.0 + squeeze;
+                w *= 1.0 - squeeze * 0.65;
+            }
+            let (w, h) = (w.max(1.0), h.max(1.0));
+            smithay::utils::Rectangle::<f64, Logical>::new(
+                (lerp(from.0, to.0, t) - w * 0.5, lerp(from.1, to.1, t) - h * 0.5).into(),
+                (w, h).into(),
+            )
+        };
+        let ease_out_cubic = |x: f64| 1.0 - (1.0 - x.clamp(0.0, 1.0)).powi(3);
 
         match self.curve {
-            // Morph open (BlackHoleOut) and Morph close (BlackHoleIn) with spring-overshoot morph easing + smooth fade.
-            AnimationCurve::BlackHoleIn | AnimationCurve::BlackHoleOut => {
-                let closing = self.curve == AnimationCurve::BlackHoleIn;
-                let t = if closing {
-                    // Smooth accelerating morph back to origin.
-                    let r2 = raw * raw;
-                    r2 * (1.5 - 0.5 * raw)
-                } else {
-                    // Spring-morph overshoot (BackEaseOut with subtle ~4% settle, matching MorphAnimator).
-                    let u = raw - 1.0;
-                    const S: f64 = 0.65;
-                    1.0 + (S + 1.0) * u * u * u + S * u * u
-                };
-                let lerp = |a: f64, b: f64, k: f64| a + (b - a) * k;
-                let centre = |r: smithay::utils::Rectangle<i32, Logical>| (
-                    r.loc.x as f64 + r.size.w as f64 * 0.5,
-                    r.loc.y as f64 + r.size.h as f64 * 0.5,
-                );
-                let (from, to) = (centre(self.from), centre(self.to));
-                let w = mix(self.from.size.w, self.to.size.w, t).max(1.0);
-                let h = mix(self.from.size.h, self.to.size.h, t).max(1.0);
-                let rect = smithay::utils::Rectangle::new(
-                    (lerp(from.0, to.0, t) - w * 0.5, lerp(from.1, to.1, t) - h * 0.5).into(),
-                    (w, h).into(),
-                );
-                let opacity = if self.no_fade {
-                    1.0
-                } else if closing {
-                    (1.0 - raw * raw).clamp(0.0, 1.0) as f32
-                } else {
-                    (raw / 0.45).clamp(0.0, 1.0) as f32
-                };
-                (rect, opacity)
+            // Open and restore: the window springs out of its icon, overshoots a little and settles.
+            AnimationCurve::BlackHoleOut => {
+                let (t, decay) = spring(raw, OPEN_DAMPING);
+                let squeeze = SQUEEZE * ((raw * SPRING_SPAN / 0.75).min(1.0) * std::f64::consts::PI).sin() * decay;
+                let opacity = if self.no_fade { 1.0 } else { ease_out_cubic(raw * SPRING_SPAN / 0.42) as f32 };
+                (between(t, if raw >= 1.0 { 0.0 } else { squeeze }), opacity)
             }
+            // Minimize and close: ease in and out into the icon with a small anticipatory squeeze.
+            AnimationCurve::BlackHoleIn => {
+                let t = ease_in_out_quint(raw);
+                let squeeze = -SQUEEZE * 0.65 * (raw * std::f64::consts::PI).sin();
+                let opacity = if self.no_fade { 1.0 } else { (1.0 - raw * raw).clamp(0.0, 1.0) as f32 };
+                (between(t, squeeze), opacity)
+            }
+            // Maximize, restore from maximized and snapping: a firmer spring. The workspace zoom (no_fade) keeps a plain ease.
             AnimationCurve::Smooth => {
-                // Subtle spring-morph curve for maximize/unmaximize/resize transitions.
-                let u = raw - 1.0;
-                const S: f64 = 0.45;
-                let t = 1.0 + (S + 1.0) * u * u * u + S * u * u;
+                let t = if self.no_fade {
+                    let u = raw - 1.0;
+                    const S: f64 = 0.45;
+                    1.0 + (S + 1.0) * u * u * u + S * u * u
+                } else {
+                    spring(raw, RESIZE_DAMPING).0
+                };
+                let mix = |a: i32, b: i32| lerp(a as f64, b as f64, t);
                 let rect = smithay::utils::Rectangle::new(
-                    (mix(self.from.loc.x, self.to.loc.x, t), mix(self.from.loc.y, self.to.loc.y, t)).into(),
-                    (mix(self.from.size.w, self.to.size.w, t).max(1.0), mix(self.from.size.h, self.to.size.h, t).max(1.0)).into(),
+                    (mix(self.from.loc.x, self.to.loc.x), mix(self.from.loc.y, self.to.loc.y)).into(),
+                    (mix(self.from.size.w, self.to.size.w).max(1.0), mix(self.from.size.h, self.to.size.h).max(1.0)).into(),
                 );
                 let opacity = if self.no_fade { 1.0 } else if self.unmap_on_finish || self.close_on_finish { (1.0 - raw).clamp(0.0, 1.0) as f32 } else { 1.0 };
                 (rect, opacity)
             }
         }
     }
+}
+
+/// Window motion timings, matching the Welcomer's morph feel.
+pub const GROW_DURATION: Duration = Duration::from_millis(700);
+pub const SHRINK_DURATION: Duration = Duration::from_millis(440);
+pub const TERMINATE_DURATION: Duration = Duration::from_millis(260);
+pub const RESIZE_DURATION: Duration = Duration::from_millis(360);
+const OPEN_DAMPING: f64 = 0.76;
+const RESIZE_DAMPING: f64 = 0.82;
+const SQUEEZE: f64 = 0.03;
+/// An animation lasts this many spring response times, by which point the spring is visually at rest.
+const SPRING_SPAN: f64 = 1.45;
+
+/// Underdamped spring from 0 to 1 over `raw` in 0..=1, with the remaining decay envelope. Exactly 1 at the end.
+fn spring(raw: f64, damping: f64) -> (f64, f64) {
+    if raw >= 1.0 { return (1.0, 0.0); }
+    let omega = std::f64::consts::TAU;
+    let time = raw.max(0.0) * SPRING_SPAN;
+    let root = (1.0 - damping * damping).sqrt();
+    let decay = (-damping * omega * time).exp();
+    let phase = omega * root * time;
+    (1.0 - decay * (phase.cos() + damping / root * phase.sin()), decay)
+}
+
+fn ease_in_out_quint(t: f64) -> f64 {
+    if t < 0.5 { 16.0 * t.powi(5) } else { 1.0 - (-2.0 * t + 2.0).powi(5) / 2.0 }
+}
+
+/// Where a window with no icon to come from rises from: slightly smaller and a little below its place.
+pub fn rise_from(target: smithay::utils::Rectangle<i32, Logical>) -> smithay::utils::Rectangle<i32, Logical> {
+    let mut rect = centered_scaled_rect(target, 0.86);
+    rect.loc.y += 26;
+    rect
 }
 
 #[derive(Debug, Clone)]
@@ -921,7 +963,7 @@ impl WindowElement {
             from,
             to,
             started: now,
-            duration: Duration::from_millis(160),
+            duration: RESIZE_DURATION,
             unmap_on_finish,
             close_on_finish: false,
             blur_from: 0.0,
@@ -931,11 +973,11 @@ impl WindowElement {
         });
     }
 
-    /// Centered Shrink animation (used by Minimize, Close, and Terminate/End Task).
+    /// Morph into the icon (Minimize, Close and Terminate/End Task).
     pub fn start_black_hole_in(
         &self,
         from: smithay::utils::Rectangle<i32, Logical>,
-        _to: smithay::utils::Rectangle<i32, Logical>,
+        to: smithay::utils::Rectangle<i32, Logical>,
         duration: Duration,
         _blur_to: f32,
         unmap_on_finish: bool,
@@ -950,7 +992,6 @@ impl WindowElement {
                 (rect.size.w.round().max(1.0) as i32, rect.size.h.round().max(1.0) as i32).into(),
             )
         }).unwrap_or(from);
-        let to = centered_scaled_rect(from, 0.04);
         state.launch_animation_deadline = None;
         state.animation_configure_pending = false;
         state.animation_configure_sent_at = None;
@@ -959,7 +1000,7 @@ impl WindowElement {
             from,
             to,
             started: now,
-            duration: duration.min(Duration::from_millis(180)),
+            duration,
             unmap_on_finish,
             close_on_finish,
             blur_from: 0.0,
@@ -969,17 +1010,18 @@ impl WindowElement {
         });
     }
 
-    /// Centered Grow animation (used by Launch and Restore/Unminimize).
+    /// Morph out of the icon (Launch and Restore/Unminimize). Reverses smoothly from wherever a running animation is.
     pub fn start_black_hole_out(
         &self,
-        _from: smithay::utils::Rectangle<i32, Logical>,
+        from: smithay::utils::Rectangle<i32, Logical>,
         to: smithay::utils::Rectangle<i32, Logical>,
         duration: Duration,
         _blur_from: f32,
     ) {
         let now = Instant::now();
         let mut state = self.decoration_state();
-        let from = centered_scaled_rect(to, 0.04);
+        let from = state.animation.map(|animation| animation.frame(now).0.to_i32_round())
+            .unwrap_or(if from == to { rise_from(to) } else { from });
         state.animation_configure_pending = false;
         state.animation_configure_sent_at = None;
         state.animation_x11_geometry = None;
@@ -987,7 +1029,7 @@ impl WindowElement {
             from,
             to,
             started: now,
-            duration: duration.min(Duration::from_millis(190)),
+            duration,
             unmap_on_finish: false,
             close_on_finish: false,
             blur_from: 0.0,
@@ -1022,7 +1064,7 @@ impl WindowElement {
         from: smithay::utils::Rectangle<i32, Logical>,
         target: smithay::utils::Rectangle<i32, Logical>,
     ) {
-        self.start_black_hole_in(from, target, Duration::from_millis(220), 0.0, false, true);
+        self.start_black_hole_in(from, target, SHRINK_DURATION, 0.0, false, true);
     }
 
     pub fn start_launch_animation(
@@ -1093,8 +1135,8 @@ impl WindowElement {
 
         let clicked_icon = exact_icon.or_else(take_launch_click);
         if clicked_icon.is_some() { self.decoration_state().icon_target = clicked_icon; }
-        let from = morph_from.or(clicked_icon).unwrap_or_else(|| center_singularity(target));
-        self.start_black_hole_out(from, target, Duration::from_millis(240), 0.0);
+        let from = morph_from.or(clicked_icon).unwrap_or_else(|| rise_from(target));
+        self.start_black_hole_out(from, target, GROW_DURATION, 0.0);
         self.decoration_state().launch_animation_deadline = None;
     }
 }
@@ -1134,13 +1176,6 @@ pub fn icon_origin_for_app(
         }
     }
     best
-}
-
-pub fn center_singularity(rect: smithay::utils::Rectangle<i32, Logical>) -> smithay::utils::Rectangle<i32, Logical> {
-    smithay::utils::Rectangle::new(
-        (rect.loc.x + rect.size.w / 2 - 24, rect.loc.y + rect.size.h / 2 - 24).into(),
-        (48, 48).into(),
-    )
 }
 
 static LAUNCH_CLICK: std::sync::Mutex<Option<(smithay::utils::Rectangle<i32, Logical>, Instant)>> = std::sync::Mutex::new(None);
@@ -1185,6 +1220,27 @@ mod morph_tests {
         let (last, gone) = animation.frame(started + Duration::from_millis(400));
         assert!((last.size.w - 48.0).abs() < 1.0 && (last.size.h - 48.0).abs() < 1.0 && (last.loc.x - 776.0).abs() < 1.0 && gone < 0.001);
         assert_eq!(animation.blur(started + Duration::from_millis(300)), 0.0);
+    }
+}
+
+#[cfg(test)]
+mod spring_tests {
+    use super::*;
+
+    #[test]
+    fn an_opening_window_grows_out_of_its_icon_overshoots_and_settles() {
+        let started = Instant::now();
+        let window = smithay::utils::Rectangle::new((100, 50).into(), (1200, 700).into());
+        let animation = WindowAnimation {
+            from: icon_rect((800, 870)), to: window, started, duration: GROW_DURATION, unmap_on_finish: false,
+            close_on_finish: false, blur_from: 0.0, blur_to: 0.0, no_fade: false, curve: AnimationCurve::BlackHoleOut,
+        };
+        let (first, hidden) = animation.frame(started);
+        assert!((first.size.w - 48.0).abs() < 1.0 && (first.size.h - 48.0).abs() < 1.0 && hidden < 0.001);
+        let widest = (1..700).map(|ms| animation.frame(started + Duration::from_millis(ms)).0.size.w).fold(0.0, f64::max);
+        assert!(widest > 1200.0 && widest < 1260.0, "small overshoot: {widest}");
+        let (last, solid) = animation.frame(started + GROW_DURATION);
+        assert!((last.size.w - 1200.0).abs() < 0.001 && (last.loc.y - 50.0).abs() < 0.001 && solid == 1.0);
     }
 }
 

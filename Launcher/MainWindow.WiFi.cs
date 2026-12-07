@@ -35,10 +35,7 @@ public partial class MainWindow
         WiFiLoginPanel.Margin = new Thickness(76 + SystemQuickPanel.Width + 16, 16, 0, 0);
         WiFiLoginPanel.Wallpaper = SystemQuickPanel.Wallpaper;
         WiFiLoginPanel.Desktop = this;
-        var motion = (Avalonia.Media.TranslateTransform)WiFiLoginPanel.RenderTransform!;
-        if (!WiFiLoginPanel.IsVisible) motion.X = -WiFiLoginPanel.Width - 20;
-        WiFiLoginPanel.IsVisible = true;
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => motion.X = 0, Avalonia.Threading.DispatcherPriority.Render);
+        XIME.Animation.MorphAnimator.MorphOpenFromEdge(WiFiLoginPanel, XIME.Animation.MorphEdge.Left);
         PublishOverlayRegions();
     }
 
@@ -47,7 +44,7 @@ public partial class MainWindow
         _wifiReturnToWireless = true;
         _quickPanelHideTimer.Stop();
         WiFiPassword.Text = "";
-        WiFiLoginPanel.IsVisible = false;
+        XIME.Animation.MorphAnimator.MorphCloseToEdge(WiFiLoginPanel, XIME.Animation.MorphEdge.Left, PublishOverlayRegions);
         e.Handled = true;
         PublishOverlayRegions();
     }
@@ -220,7 +217,7 @@ public partial class MainWindow
             createdProfile = null;
             profile = null;
             WiFiPassword.Text = "";
-            WiFiLoginPanel.IsVisible = false;
+            XIME.Animation.MorphAnimator.MorphCloseToEdge(WiFiLoginPanel, XIME.Animation.MorphEdge.Left, PublishOverlayRegions);
             await RefreshQuickPanelAsync();
         }
         catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException)

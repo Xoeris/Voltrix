@@ -2515,12 +2515,12 @@ fn warp_element<'a>(
     Some(OutputRenderElements::from(CustomRenderElements::Blur(element)))
 }
 
-/// Captures closing windows and renders their centered Shrink animation without funnel/blackhole warping.
-/// Live opening/minimizing/restoring windows render directly via `WindowAnimationTransform` (pure Grow & Shrink).
+/// Captures closing windows and renders their morph into the icon without funnel/blackhole warping.
+/// Live opening/minimizing/restoring windows render directly via `WindowAnimationTransform`.
 fn update_window_warps<'a>(output: &Output, renderer: &mut UdevRenderer<'a>, space: &Space<WindowElement>, cross_gpu: bool)
     -> Vec<OutputRenderElements<UdevRenderer<'a>, WindowRenderElement<UdevRenderer<'a>>>>
 {
-    use crate::shell::ssd::{centered_scaled_rect, AnimationCurve, WindowAnimation};
+    use crate::shell::ssd::{AnimationCurve, WindowAnimation, SHRINK_DURATION};
     use smithay::backend::renderer::{element::{texture::TextureRenderElement, Id, Kind}, multigpu::MultiTexture, Renderer};
     crate::render::clear_warped();
     let mut out = Vec::new();
@@ -2546,7 +2546,7 @@ fn update_window_warps<'a>(output: &Output, renderer: &mut UdevRenderer<'a>, spa
             ghost.geometry = bbox;
         });
     }
-    // Closing windows: play a clean centered Shrink + fade on the captured texture once the window actually closes.
+    // Closing windows: morph the captured picture into the app's icon once the window actually closes.
     let alive: std::collections::HashSet<u64> = space.elements().map(|w| w.decoration_state().frame_id).collect();
     let mut finished = Vec::new();
     crate::render::CLOSE_GHOSTS.with(|ghosts| {
@@ -2561,9 +2561,9 @@ fn update_window_warps<'a>(output: &Output, renderer: &mut UdevRenderer<'a>, spa
             let started = *ghost.gone_at.get_or_insert(now);
             let animation = WindowAnimation {
                 from: ghost.geometry,
-                to: centered_scaled_rect(ghost.geometry, 0.04),
+                to: ghost.target,
                 started,
-                duration: Duration::from_millis(170),
+                duration: SHRINK_DURATION,
                 unmap_on_finish: false,
                 close_on_finish: false,
                 blur_from: 0.0,

@@ -152,7 +152,8 @@ public partial class MainWindow
         var directory = FrameDirectory;
         // The compositor treats Esc as "cancel" while this file exists.
         if (!string.IsNullOrWhiteSpace(directory)) { try { File.WriteAllText(Path.Combine(directory, "capture-menu-active"), "1"); } catch (IOException) { } }
-        CaptureMenu.IsVisible = true;
+        // Opens with a morph; it still closes at once so it is never part of the picture.
+        XIME.Animation.MorphAnimator.MorphOpenFromEdge(CaptureMenu, XIME.Animation.MorphEdge.Top);
         _overlayRegionSignature = "";
         PublishOverlayRegions();
         if (GlassPanel.RealtimeMode) PublishBlurRegions();

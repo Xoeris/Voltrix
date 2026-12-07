@@ -3312,7 +3312,7 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
             let target = Rectangle::new(location, size);
             let from = window.decoration_state().minimized_target.take().unwrap_or(target);
             self.space.map_element(window.clone(), location, true);
-            window.start_black_hole_out(from, target, Duration::from_millis(240), 0.0);
+            window.start_black_hole_out(from, target, crate::shell::ssd::GROW_DURATION, 0.0);
             self.space.raise_element(&window, true);
             self.raise_shell_overlay();
             self.seat.get_keyboard().unwrap().set_focus(
@@ -3443,7 +3443,7 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
     pub fn animate_terminate_window(&mut self, window: &crate::shell::WindowElement) {
         if let Some(geometry) = self.space.element_bbox(window) {
             let target = self.icon_target_for(window, geometry);
-            window.start_black_hole_in(geometry, target, Duration::from_millis(170), 0.0, false, false);
+            window.start_black_hole_in(geometry, target, crate::shell::ssd::TERMINATE_DURATION, 0.0, false, false);
         }
     }
 
@@ -3511,7 +3511,7 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
             decoration.minimize_restore_geometry = Some(geometry);
             decoration.minimized_target = Some(target);
         }
-        window.start_black_hole_in(geometry, target, Duration::from_millis(220), 0.0, true, false);
+        window.start_black_hole_in(geometry, target, crate::shell::ssd::SHRINK_DURATION, 0.0, true, false);
     }
 
     fn publish_dock_state(&mut self) {
@@ -3955,7 +3955,7 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
                     window.decoration_state().animation_configure_sent_at = None;
                     if let Some(geometry) = self.space.element_bbox(&window) {
                         let from = self.icon_target_for(&window, geometry);
-                        window.start_black_hole_out(from, geometry, Duration::from_millis(300), 0.1);
+                        window.start_black_hole_out(from, geometry, crate::shell::ssd::GROW_DURATION, 0.0);
                     } else {
                         window.decoration_state().animation = None;
                     }

@@ -92,10 +92,10 @@ public partial class MainWindow : Window
     private Bitmap? _backdropBitmap;
     private readonly DispatcherTimer _launcherToggleTimer = new() { Interval = TimeSpan.FromMilliseconds(35) };
     private readonly DispatcherTimer _hardwarePopupHideTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
-    private readonly DispatcherTimer _hardwarePopupCloseTimer = new() { Interval = TimeSpan.FromMilliseconds(260) };
+    private readonly DispatcherTimer _hardwarePopupCloseTimer = new() { Interval = TimeSpan.FromSeconds(Cinematic.CloseSeconds + 0.04) };
     private readonly DispatcherTimer _hardwarePopupVolumeSyncTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly DispatcherTimer _brightnessPopupHideTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
-    private readonly DispatcherTimer _brightnessPopupCloseTimer = new() { Interval = TimeSpan.FromMilliseconds(260) };
+    private readonly DispatcherTimer _brightnessPopupCloseTimer = new() { Interval = TimeSpan.FromSeconds(Cinematic.CloseSeconds + 0.04) };
     private readonly DispatcherTimer _screenshotFlashPeakTimer = new() { Interval = TimeSpan.FromMilliseconds(110) };
     private readonly DispatcherTimer _screenshotFlashCloseTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private readonly DispatcherTimer _sidebarBlobTimer = new() { Interval = TimeSpan.FromMilliseconds(80) };
@@ -213,6 +213,7 @@ public partial class MainWindow : Window
     public MainWindow(int displayIndex = 0)
     {
         InitializeComponent();
+        WireCinematicOverlays();
         // Button marks left-button press/release as handled, so handlers attached to the button itself
         // never run for a left drag. Tunnel handlers on the list see the events first and also when handled.
         DockAppsList.AddHandler(InputElement.PointerPressedEvent, DockApp_PointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -7959,11 +7960,9 @@ public partial class MainWindow : Window
         RecentAppsPanel.Height = Math.Max(1, DesktopRoot.Bounds.Height - 200);
         RecentAppsScrollViewer.Offset = new Vector(0, 0);
         RebuildRecentAppsGrid(tasks);
+        MorphAnimator.MorphOpen(null, RecentAppsPanel, DesktopRoot);
         if (!RecentAppsOverlay.IsVisible)
-        {
             RecentAppsOverlay.Opacity = 0;
-            ((TranslateTransform)RecentAppsPanel.RenderTransform!).Y = 24;
-        }
         RecentAppsOverlay.IsVisible = true;
         RecentAppsOverlay.IsHitTestVisible = true;
         if (!_recentPreviewFramesActive)
@@ -7976,7 +7975,6 @@ public partial class MainWindow : Window
             if (generation == _recentAppsTransitionGeneration && _recentAppsVisible)
             {
                 RecentAppsOverlay.Opacity = 1;
-                ((TranslateTransform)RecentAppsPanel.RenderTransform!).Y = 0;
             }
         }, DispatcherPriority.Render);
         Dispatcher.UIThread.Post(PublishRecentTaskPreviews, DispatcherPriority.Render);
@@ -8220,8 +8218,9 @@ public partial class MainWindow : Window
         _recentAppsAltTabMode = false;
         var generation = ++_recentAppsTransitionGeneration;
         RecentAppsOverlay.IsHitTestVisible = false;
+        if (RecentAppsOverlay.IsVisible)
+            MorphAnimator.MorphClose(RecentAppsPanel, null, DesktopRoot);
         RecentAppsOverlay.Opacity = 0;
-        ((TranslateTransform)RecentAppsPanel.RenderTransform!).Y = 24;
         _ = FinishRecentAppsCloseAsync(generation);
         var directory = Environment.GetEnvironmentVariable("VOLTRIX_FRAME_ASSET_DIR");
         if (!string.IsNullOrWhiteSpace(directory))
@@ -8245,7 +8244,7 @@ public partial class MainWindow : Window
 
     private async Task FinishRecentAppsCloseAsync(int generation)
     {
-        await Task.Delay(240);
+        await Task.Delay(TimeSpan.FromSeconds(Cinematic.CloseSeconds + 0.04));
         if (generation != _recentAppsTransitionGeneration || _recentAppsVisible) return;
         RecentAppsOverlay.IsVisible = false;
         RecentAppsBackdrop.Source = null;

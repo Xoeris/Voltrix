@@ -173,7 +173,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
                 decoration.minimize_restore_geometry = Some(geometry);
                 decoration.minimized_target = Some(target);
             }
-            window.start_black_hole_in(geometry, target, std::time::Duration::from_millis(220), 0.0, true, false);
+            window.start_black_hole_in(geometry, target, crate::shell::ssd::SHRINK_DURATION, 0.0, true, false);
         }
         self.wallpaper_minimize_active = !self.wallpaper_minimized_frames.is_empty();
     }
@@ -213,7 +213,7 @@ impl<BackendData: Backend> AnvilState<BackendData> {
             let target = smithay::utils::Rectangle::new(location, size);
             let from = window.decoration_state().minimized_target.take().unwrap_or(target);
             self.space.map_element(window.clone(), location, true);
-            window.start_black_hole_out(from, target, std::time::Duration::from_millis(240), 0.0);
+            window.start_black_hole_out(from, target, crate::shell::ssd::GROW_DURATION, 0.0);
         }
     }
 

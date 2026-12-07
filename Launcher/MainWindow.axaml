@@ -163,9 +163,6 @@
                       Background="#3319181F" BorderBrush="#334C4854" BorderThickness="3" Padding="{Binding #SystemQuickPanel.Padding}" Chamfered="True" CornerRadius="0"
                       GoldGradientBorder="True" RenderTransformOrigin="0%,50%"
                       PointerEntered="QuickPanel_PointerEntered" PointerExited="QuickPanel_PointerExited">
-      <local:GlassPanel.RenderTransform><TranslateTransform X="-365"><TranslateTransform.Transitions>
-        <Transitions><DoubleTransition Property="X" Duration="0:0:0.26" Easing="CubicEaseOut" /></Transitions>
-      </TranslateTransform.Transitions></TranslateTransform></local:GlassPanel.RenderTransform>
       <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
         <shared:MarqueeTextBlock Name="WiFiLoginTitle" Margin="{Binding #QuickPanelTitle.Margin}" Text="Wireless" FontSize="23.33" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}"/>
         <StackPanel Grid.Row="1" Margin="8,0,0,0" Spacing="3.33">
@@ -781,11 +778,9 @@
           </Grid>
         </local:GlassPanel>
 
-        <local:GlassPanel Name="WindowTitlebarMenu" Focusable="True" Chamfered="True" MinWidth="240" IsVisible="False" Opacity="0" Background="#3319181F" BorderBrush="#665B5566" BorderThickness="1"
+        <local:GlassPanel Name="WindowTitlebarMenu" Focusable="True" Chamfered="True" MinWidth="240" IsVisible="False" Background="#3319181F" BorderBrush="#665B5566" BorderThickness="1"
                 PointerEntered="WindowTitlebarMenu_PointerEntered" PointerExited="WindowTitlebarMenu_PointerExited"
                 CornerRadius="0" Padding="12,8,12,24">
-          <local:GlassPanel.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.18" Easing="CubicEaseOut" /></Transitions></local:GlassPanel.Transitions>
-          <local:GlassPanel.RenderTransform><TranslateTransform Y="8"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.18" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform></local:GlassPanel.RenderTransform>
           <Grid RowDefinitions="42,Auto">
             <shared:MarqueeTextBlock Name="WindowMenuTitle" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="44,0,6,2"
                        FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" MaxWidth="190" TextTrimming="CharacterEllipsis" />
@@ -906,15 +901,12 @@
     </Border>
     <local:ChamferBorder Name="PauseTint" Grid.ColumnSpan="2" ZIndex="999998" Background="#33101620" IsVisible="False" IsHitTestVisible="False" />
     <Grid Name="RecentAppsOverlay" Grid.Column="1" ZIndex="1000002" Background="Transparent" IsVisible="False" Opacity="0" PointerPressed="RecentAppsOverlay_PointerPressed">
-      <Grid.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></Grid.Transitions>
+      <Grid.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.34" Easing="CubicEaseOut" /></Transitions></Grid.Transitions>
       <Image Name="RecentAppsBackdrop" Stretch="Fill" IsHitTestVisible="False" RenderOptions.BitmapInterpolationMode="HighQuality" />
       <Border Background="#55000000" IsHitTestVisible="False" />
       <local:GlassPanel Name="RecentAppsPanel" Chamfered="True" Width="787" Height="507" Margin="100"
               HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="0" Padding="17.33"
               Background="#FF1C1B24" BorderBrush="#887B7688" BorderThickness="1" Focusable="True">
-        <local:GlassPanel.RenderTransform>
-          <TranslateTransform Y="24"><TranslateTransform.Transitions><Transitions><DoubleTransition Property="Y" Duration="0:0:0.20" Easing="CubicEaseOut" /></Transitions></TranslateTransform.Transitions></TranslateTransform>
-        </local:GlassPanel.RenderTransform>
         <Grid RowDefinitions="Auto,*" RowSpacing="12">
           <StackPanel Spacing="2.67">
             <shared:MarqueeTextBlock Text="Recent-System" FontSize="16.66" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" />

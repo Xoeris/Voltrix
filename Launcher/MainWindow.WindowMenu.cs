@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using XIME.Animation;
 
 namespace VoltDsk;
 
@@ -155,48 +156,28 @@ public partial class MainWindow
         if (visible)
         {
             _windowMenuLeaveTimer?.Stop();
-            var generation = ++_windowMenuTransitionGeneration;
+            ++_windowMenuTransitionGeneration;
             _windowMenuOpen = true;
-            if (!WindowTitlebarMenu.IsVisible)
-            {
-                WindowTitlebarMenu.Opacity = 0;
-                ((TranslateTransform)WindowTitlebarMenu.RenderTransform!).Y = 8;
-            }
-            WindowTitlebarMenu.IsVisible = true;
             DockMenuOverlay.IsHitTestVisible = true;
+            MorphAnimator.MorphOpen(null, WindowTitlebarMenu, DesktopRoot);
             WindowTitlebarMenu.Focus();
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (generation != _windowMenuTransitionGeneration || !_windowMenuOpen) return;
-                WindowTitlebarMenu.Opacity = 1;
-                ((TranslateTransform)WindowTitlebarMenu.RenderTransform!).Y = 0;
-            }, DispatcherPriority.Render);
             return;
         }
         if (!_windowMenuOpen) return;
         _windowMenuLeaveTimer?.Stop();
         _windowMenuOpen = false;
         WindowMenuMoveModeDropdown.IsVisible = false;
-        var closeGeneration = ++_windowMenuTransitionGeneration;
+        ++_windowMenuTransitionGeneration;
         if (!_dockMenuOpen)
             DockMenuOverlay.IsHitTestVisible = false;
-        WindowTitlebarMenu.Opacity = 0;
-        ((TranslateTransform)WindowTitlebarMenu.RenderTransform!).Y = 8;
-        _overlayRegionSignature = "";
-        PublishOverlayRegions();
-        _ = FinishWindowMenuCloseAsync(closeGeneration);
-    }
-
-    private async Task FinishWindowMenuCloseAsync(int generation)
-    {
-        await Task.Delay(200);
-        if (generation == _windowMenuTransitionGeneration && !_windowMenuOpen)
+        MorphAnimator.MorphClose(WindowTitlebarMenu, null, DesktopRoot, () =>
         {
-            WindowTitlebarMenu.IsVisible = false;
             _overlayRegionSignature = "";
             PublishOverlayRegions();
             if (GlassPanel.RealtimeMode) PublishBlurRegions();
-        }
+        });
+        _overlayRegionSignature = "";
+        PublishOverlayRegions();
     }
 
     private void WindowTitlebarMenu_PointerEntered(object? sender, PointerEventArgs e)
