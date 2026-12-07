@@ -11,6 +11,13 @@ public static class DexToJvmTranslator
 {
     private enum RegKind : byte { Int, Float, Long, Double, Ref }
 
+    // Per-method translation context used by EmitLoad/EmitStore to map Dalvik registers onto typed JVM locals.
+    [ThreadStatic] private static int s_regBase;
+    [ThreadStatic] private static JvmClassWriter? s_cw;
+    // Registers tested with if-eqz/if-nez: Dalvik uses them as int or reference interchangeably (null/false merge),
+    // so a store to one clears its sibling typed local and the test reads both.
+    [ThreadStatic] private static HashSet<int>? s_ambiguous;
+
     private readonly record struct BranchFixup(int PatchOffset, int BranchStartPc, int TargetDexPc);
 
     public static int TranslateApkToJar(string apkPath, string outputJarPath)
@@ -97,13 +104,33 @@ public static class DexToJvmTranslator
         int insSize = code.InsSize;
         // JVM locals: [0 .. insSize-1] hold incoming JVM params; [insSize .. insSize+regCount-1] hold Dalvik v0..v(regCount-1).
         int regBase = insSize;
-        int maxLocals = insSize + regCount + 4;
+        // Every Dalvik register owns four JVM locals, each of ONE verifier type for the whole method (the JIT trusts that when
+        // verification is off): +0 reference, +1 int (floats live there as raw bits), +2..+3 long (doubles as raw bits).
+        int maxLocals = insSize + regCount * 4 + 4;
+        s_regBase = regBase;
+        s_cw = cw;
+        s_ambiguous = new HashSet<int>();
+        for (int scan = 0; scan < code.Insns.Length; scan += GetInstructionWidth(code.Insns, scan))
+        {
+            ushort sw = code.Insns[scan];
+            int sop = sw & 0xFF;
+            if (sop is 0x38 or 0x39) s_ambiguous.Add((sw >> 8) & 0xFF);
+            else if (sop is 0x32 or 0x33) { s_ambiguous.Add((sw >> 8) & 0x0F); s_ambiguous.Add((sw >> 12) & 0x0F); }
+        }
         var regKinds = new RegKind[Math.Max(regCount, 1)];
 
         var jvmCode = new List<byte>(code.Insns.Length * 4);
         var dexToJvmPc = new Dictionary<int, int>();
         var fixups = new List<BranchFixup>();
         var wideFixups = new List<BranchFixup>(); // 32-bit offsets (tableswitch / lookupswitch)
+
+        // 0. Give every typed local a defined value so no path ever reads an unset local.
+        for (int r = 0; r < regCount; r++)
+        {
+            jvmCode.Add(0x01); EmitStore(jvmCode, RegKind.Ref, regBase + r);       // aconst_null
+            jvmCode.Add(0x03); EmitStore(jvmCode, RegKind.Int, regBase + r);       // iconst_0
+            jvmCode.Add(0x09); EmitStore(jvmCode, RegKind.Long, regBase + r);      // lconst_0
+        }
 
         // 1. Method prologue: copy incoming JVM params (0..insSize-1) into Dalvik top registers (regCount - insSize .. regCount - 1)
         int paramJvmSlot = 0;
@@ -501,12 +528,30 @@ public static class DexToJvmTranslator
                     int vA = (w0 >> 8) & 0x0F;
                     int vB = (w0 >> 12) & 0x0F;
                     short off = unchecked((short)insns[pc + 1]);
-                    bool isRef = regKinds[vA] == RegKind.Ref || regKinds[vB] == RegKind.Ref;
-                    if (isRef && op is 0x32 or 0x33)
+                    if (op is 0x32 or 0x33)
                     {
+                        // Equality on references or ints: the registers are int/reference-ambiguous (see s_ambiguous), so
+                        // compare both typed locals; the sibling of each is always cleared, so this is exact.
                         EmitLoad(jvmCode, RegKind.Ref, regBase + vA);
                         EmitLoad(jvmCode, RegKind.Ref, regBase + vB);
-                        EmitBranch(jvmCode, op == 0x32 ? (byte)0xA5 : (byte)0xA6, pc + off, fixups); // if_acmpeq / if_acmpne
+                        if (op == 0x33)
+                        {
+                            EmitBranch(jvmCode, 0xA6, pc + off, fixups);                   // if_acmpne target
+                            EmitLoad(jvmCode, RegKind.Int, regBase + vA);
+                            EmitLoad(jvmCode, RegKind.Int, regBase + vB);
+                            EmitBranch(jvmCode, 0xA0, pc + off, fixups);                   // if_icmpne target
+                        }
+                        else
+                        {
+                            int skipAt = jvmCode.Count;
+                            jvmCode.Add(0xA6); jvmCode.Add(0); jvmCode.Add(0);             // if_acmpne skip
+                            EmitLoad(jvmCode, RegKind.Int, regBase + vA);
+                            EmitLoad(jvmCode, RegKind.Int, regBase + vB);
+                            EmitBranch(jvmCode, 0x9F, pc + off, fixups);                   // if_icmpeq target
+                            int skip = jvmCode.Count - skipAt;
+                            jvmCode[skipAt + 1] = (byte)(skip >> 8);
+                            jvmCode[skipAt + 2] = (byte)skip;
+                        }
                     }
                     else
                     {
@@ -523,10 +568,26 @@ public static class DexToJvmTranslator
                 {
                     int vA = (w0 >> 8) & 0xFF;
                     short off = unchecked((short)insns[pc + 1]);
-                    if (regKinds[vA] == RegKind.Ref && op is 0x38 or 0x39)
+                    if (op is 0x38 or 0x39)
                     {
+                        // Null-or-zero test over both typed locals (see s_ambiguous).
                         EmitLoad(jvmCode, RegKind.Ref, regBase + vA);
-                        EmitBranch(jvmCode, op == 0x38 ? (byte)0xC6 : (byte)0xC7, pc + off, fixups); // ifnull / ifnonnull
+                        if (op == 0x39)
+                        {
+                            EmitBranch(jvmCode, 0xC7, pc + off, fixups);                   // ifnonnull target
+                            EmitLoad(jvmCode, RegKind.Int, regBase + vA);
+                            EmitBranch(jvmCode, 0x9A, pc + off, fixups);                   // ifne target
+                        }
+                        else
+                        {
+                            int skipAt = jvmCode.Count;
+                            jvmCode.Add(0xC7); jvmCode.Add(0); jvmCode.Add(0);             // ifnonnull skip
+                            EmitLoad(jvmCode, RegKind.Int, regBase + vA);
+                            EmitBranch(jvmCode, 0x99, pc + off, fixups);                   // ifeq target
+                            int skip = jvmCode.Count - skipAt;
+                            jvmCode[skipAt + 1] = (byte)(skip >> 8);
+                            jvmCode[skipAt + 2] = (byte)skip;
+                        }
                     }
                     else
                     {
@@ -888,11 +949,14 @@ public static class DexToJvmTranslator
         DexImage dex, JvmClassWriter cw, List<byte> code, ushort[] insns, int nextPc,
         int vA, int lit, int regBase, RegKind[] regKinds)
     {
-        if (lit == 0 && IsLikelyRefUse(dex, insns, nextPc, vA))
+        if (lit == 0)
         {
+            // Dalvik's 0 is both the int zero and null: write both typed locals; the use decides which one is read.
             code.Add(0x01); // aconst_null
             EmitStore(code, RegKind.Ref, regBase + vA);
-            regKinds[vA] = RegKind.Ref;
+            code.Add(0x03); // iconst_0
+            EmitStore(code, RegKind.Int, regBase + vA);
+            regKinds[vA] = IsLikelyRefUse(dex, insns, nextPc, vA) ? RegKind.Ref : RegKind.Int;
             return;
         }
         EmitIntConst(cw, code, lit);
@@ -1130,32 +1194,61 @@ public static class DexToJvmTranslator
         EmitU2(code, cpIdx);
     }
 
+    /// <summary>JVM local for a Dalvik register in a given kind; incoming-parameter slots (below regBase) are left alone.</summary>
+    private static int TypedSlot(int localIdx, RegKind kind)
+    {
+        if (localIdx < s_regBase) return localIdx;
+        int baseSlot = s_regBase + (localIdx - s_regBase) * 4;
+        return kind switch
+        {
+            RegKind.Ref => baseSlot,
+            RegKind.Int or RegKind.Float => baseSlot + 1,
+            _ => baseSlot + 2,
+        };
+    }
+
+    private static void EmitLocalOp(List<byte> code, byte op, int slot)
+    {
+        if (slot <= 0xFF) { code.Add(op); code.Add((byte)slot); }
+        else { code.Add(0xC4); code.Add(op); EmitU2(code, (ushort)slot); }
+    }
+
     private static void EmitLoad(List<byte> code, RegKind kind, int localIdx)
     {
+        bool isParam = localIdx < s_regBase;
+        // Registers keep floats and doubles as raw bits in the int and long locals.
         byte op = kind switch
         {
-            RegKind.Int => 0x15,    // iload
-            RegKind.Long => 0x16,   // lload
-            RegKind.Float => 0x17,  // fload
-            RegKind.Double => 0x18, // dload
-            _ => 0x19,              // aload
+            RegKind.Int => 0x15,
+            RegKind.Long => 0x16,
+            RegKind.Float => isParam ? (byte)0x17 : (byte)0x15,
+            RegKind.Double => isParam ? (byte)0x18 : (byte)0x16,
+            _ => 0x19,
         };
-        if (localIdx <= 0xFF) { code.Add(op); code.Add((byte)localIdx); }
-        else { code.Add(0xC4); code.Add(op); EmitU2(code, (ushort)localIdx); }
+        EmitLocalOp(code, op, TypedSlot(localIdx, kind));
+        if (!isParam && kind == RegKind.Float) { code.Add(0xB8); EmitU2(code, s_cw!.AddMethodref("java/lang/Float", "intBitsToFloat", "(I)F")); }
+        else if (!isParam && kind == RegKind.Double) { code.Add(0xB8); EmitU2(code, s_cw!.AddMethodref("java/lang/Double", "longBitsToDouble", "(J)D")); }
     }
 
     private static void EmitStore(List<byte> code, RegKind kind, int localIdx)
     {
+        bool isParam = localIdx < s_regBase;
+        if (!isParam && kind == RegKind.Float) { code.Add(0xB8); EmitU2(code, s_cw!.AddMethodref("java/lang/Float", "floatToRawIntBits", "(F)I")); }
+        else if (!isParam && kind == RegKind.Double) { code.Add(0xB8); EmitU2(code, s_cw!.AddMethodref("java/lang/Double", "doubleToRawLongBits", "(D)J")); }
         byte op = kind switch
         {
-            RegKind.Int => 0x36,    // istore
-            RegKind.Long => 0x37,   // lstore
-            RegKind.Float => 0x38,  // fstore
-            RegKind.Double => 0x39, // dstore
-            _ => 0x3A,              // astore
+            RegKind.Int => 0x36,
+            RegKind.Long => 0x37,
+            RegKind.Float => isParam ? (byte)0x38 : (byte)0x36,
+            RegKind.Double => isParam ? (byte)0x39 : (byte)0x37,
+            _ => 0x3A,
         };
-        if (localIdx <= 0xFF) { code.Add(op); code.Add((byte)localIdx); }
-        else { code.Add(0xC4); code.Add(op); EmitU2(code, (ushort)localIdx); }
+        EmitLocalOp(code, op, TypedSlot(localIdx, kind));
+        if (!isParam && s_ambiguous != null && s_ambiguous.Contains(localIdx - s_regBase))
+        {
+            if (kind == RegKind.Ref) { code.Add(0x03); EmitLocalOp(code, 0x36, TypedSlot(localIdx, RegKind.Int)); }        // iconst_0, istore
+            else if (kind is RegKind.Int or RegKind.Float) { code.Add(0x01); EmitLocalOp(code, 0x3A, TypedSlot(localIdx, RegKind.Ref)); } // aconst_null, astore
+        }
     }
 
     private static void EmitU2(List<byte> code, ushort v)
