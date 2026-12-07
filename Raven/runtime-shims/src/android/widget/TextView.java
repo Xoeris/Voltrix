@@ -8,7 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 
 public class TextView extends com.xoeris.raven.gen.TextViewBase {
-    protected final Paint textPaint = new Paint();
+    protected final android.text.TextPaint textPaint = new android.text.TextPaint();
     private CharSequence text = "";
     private int gravity = Gravity.LEFT | Gravity.TOP;
 
@@ -25,6 +25,12 @@ public class TextView extends com.xoeris.raven.gen.TextViewBase {
     }
 
     public CharSequence getText() { return text; }
+    public android.text.TextPaint getPaint() { return textPaint; }
+    public float getTextSize() { return textPaint.getTextSize(); }
+    public Typeface getTypeface() { return textPaint.getTypeface(); }
+    public int getGravity() { return gravity; }
+    public int getCurrentTextColor() { return textPaint.getColor(); }
+    public void setTextSize(int unit, float size) { setTextSize(android.util.TypedValue.applyDimension(unit, size, getResources().getDisplayMetrics())); }
 
     public void setText(CharSequence text) {
         this.text = text != null ? text : "";

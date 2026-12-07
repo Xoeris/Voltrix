@@ -50,6 +50,21 @@ public class View extends com.xoeris.raven.gen.ViewBase {
     }
 
     public Context getContext() { return context; }
+
+    private ViewTreeObserver treeObserver;
+    /** The platform class has no public constructor and nothing here dispatches layout yet, so listeners are accepted and never fire. */
+    public ViewTreeObserver getViewTreeObserver() {
+        if (treeObserver == null) {
+            try {
+                java.lang.reflect.Constructor<ViewTreeObserver> c = ViewTreeObserver.class.getDeclaredConstructor();
+                c.setAccessible(true);
+                treeObserver = c.newInstance();
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("ViewTreeObserver unavailable", e);
+            }
+        }
+        return treeObserver;
+    }
     public android.content.res.Resources getResources() { return context.getResources(); }
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }

@@ -18,6 +18,16 @@ public abstract class ViewGroup extends com.xoeris.raven.gen.ViewGroupBase {
             this.width = width;
             this.height = height;
         }
+
+        public LayoutParams(LayoutParams source) { this(source.width, source.height); }
+
+        public LayoutParams(Context context, android.util.AttributeSet attrs) {
+            // android:layout_width / layout_height
+            android.content.res.TypedArray a = context.obtainStyledAttributes(attrs, new int[] { 0x010100f4, 0x010100f5 });
+            width = a.getLayoutDimension(0, WRAP_CONTENT);
+            height = a.getLayoutDimension(1, WRAP_CONTENT);
+            a.recycle();
+        }
     }
 
     public static class MarginLayoutParams extends LayoutParams {
@@ -26,6 +36,30 @@ public abstract class ViewGroup extends com.xoeris.raven.gen.ViewGroupBase {
         public MarginLayoutParams(int width, int height) {
             super(width, height);
         }
+
+        public MarginLayoutParams(LayoutParams source) { super(source); }
+
+        public MarginLayoutParams(MarginLayoutParams source) {
+            super(source);
+            setMargins(source.leftMargin, source.topMargin, source.rightMargin, source.bottomMargin);
+        }
+
+        public MarginLayoutParams(Context context, android.util.AttributeSet attrs) {
+            super(context, attrs);
+            // android:layout_margin, layout_marginLeft/Top/Right/Bottom
+            android.content.res.TypedArray a = context.obtainStyledAttributes(attrs, new int[] { 0x010100f6, 0x010100f7, 0x010100f8, 0x010100f9, 0x010100fa });
+            int all = a.getDimensionPixelSize(0, 0);
+            leftMargin = a.getDimensionPixelSize(1, all);
+            topMargin = a.getDimensionPixelSize(2, all);
+            rightMargin = a.getDimensionPixelSize(3, all);
+            bottomMargin = a.getDimensionPixelSize(4, all);
+            a.recycle();
+        }
+
+        public void setMarginStart(int start) { leftMargin = start; }
+        public void setMarginEnd(int end) { rightMargin = end; }
+        public int getMarginStart() { return leftMargin; }
+        public int getMarginEnd() { return rightMargin; }
 
         public void setMargins(int l, int t, int r, int b) {
             leftMargin = l;

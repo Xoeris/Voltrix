@@ -80,12 +80,20 @@ public class Activity extends com.xoeris.raven.gen.ActivityBase {
     protected void onDestroy() {}
 
     public void finish() {
+        if (finishing) return;
         finishing = true;
-        Looper main = Looper.getMainLooper();
-        if (main != null) {
-            main.quitSafely();
-        }
+        com.xoeris.raven.runtime.RavenBootstrap.onFinish(this);
     }
+
+    private android.content.Intent intent;
+    public LayoutInflater getLayoutInflater() { return LayoutInflater.from(this); }
+    public android.content.Intent getIntent() { return intent != null ? intent : new android.content.Intent(); }
+    public void setIntent(android.content.Intent i) { intent = i; }
+
+    @Override public void startActivity(android.content.Intent i) { com.xoeris.raven.runtime.RavenBootstrap.launch(this, i); }
+    @Override public void startActivity(android.content.Intent i, android.os.Bundle options) { com.xoeris.raven.runtime.RavenBootstrap.launch(this, i); }
+    public void startActivityForResult(android.content.Intent i, int requestCode) { com.xoeris.raven.runtime.RavenBootstrap.launch(this, i); }
+    public void startActivityForResult(android.content.Intent i, int requestCode, android.os.Bundle options) { com.xoeris.raven.runtime.RavenBootstrap.launch(this, i); }
 
     public boolean isFinishing() {
         return finishing;

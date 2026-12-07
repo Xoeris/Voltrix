@@ -69,6 +69,7 @@ public class Lenient {
                         else if (n.equals("<init>")) { emitCtor(target, className, d); }
                         else if (className.equals("android/view/Window") && emitWindow(target, n, d)) { }
                         else if (className.equals("android/content/res/Resources$Theme") && emitTheme(target, n, d)) { }
+                        else if ((acc & Opcodes.ACC_STATIC) != 0 && STATIC_HOOKS.containsKey(className + "." + n)) { emitStaticHook(target, STATIC_HOOKS.get(className + "." + n), n, d); }
                         else emitDefault(target, Type.getReturnType(d));
                         target.visitMaxs(0, 0);
                         target.visitEnd();
@@ -84,6 +85,20 @@ public class Lenient {
             }
         }, ClassReader.SKIP_FRAMES);
         return cw.toByteArray();
+    }
+
+    /** Static SDK methods whose real behaviour lives in a hand-written hooks class with the same name and signature. */
+    static final Map<String, String> STATIC_HOOKS = new HashMap<>();
+    static {
+        for (String m : new String[] { "applyDimension", "complexToFloat", "complexToDimension", "complexToDimensionPixelSize", "complexToDimensionPixelOffset" })
+            STATIC_HOOKS.put("android/util/TypedValue." + m, "android/util/TypedValueHooks");
+    }
+
+    static void emitStaticHook(MethodVisitor mv, String owner, String n, String d) {
+        int slot = 0;
+        for (Type t : Type.getArgumentTypes(d)) { mv.visitVarInsn(t.getOpcode(Opcodes.ILOAD), slot); slot += t.getSize(); }
+        mv.visitMethodInsn(Opcodes.INVOKESTATIC, owner, n, d, false);
+        mv.visitInsn(Type.getReturnType(d).getOpcode(Opcodes.IRETURN));
     }
 
     /** Resources.Theme is final; its methods call android.content.res.ThemeHooks with the Theme (as Object) first. */
@@ -155,22 +170,16 @@ public class Lenient {
         String sup = SUPER.get(cls);
         if (sup == null) sup = "java/lang/Object";
         List<String> supCtors = CTORS.get(sup);
-        // Forward the real arguments when the super class has a constructor with the same descriptor (views need their Context
-        // and AttributeSet); else forward just a leading Context when the super takes one; else default arguments.
-        if (supCtors != null && supCtors.contains(desc)) {
+        // Forward the longest leading run of the arguments that the super class has a constructor for: views keep their
+        // Context and AttributeSet, and e.g. LayoutParams(w, h, gravity) still sets the parent's width and height.
+        Type[] mine = Type.getArgumentTypes(desc);
+        for (int n = mine.length; n > 0 && supCtors != null; n--) {
+            String prefix = Type.getMethodDescriptor(Type.VOID_TYPE, Arrays.copyOf(mine, n));
+            if (!supCtors.contains(prefix)) continue;
             mv.visitVarInsn(Opcodes.ALOAD, 0);
             int slot = 1;
-            for (Type t : Type.getArgumentTypes(desc)) { mv.visitVarInsn(t.getOpcode(Opcodes.ILOAD), slot); slot += t.getSize(); }
-            mv.visitMethodInsn(Opcodes.INVOKESPECIAL, sup, "<init>", desc, false);
-            mv.visitInsn(Opcodes.RETURN);
-            return;
-        }
-        Type[] mine = Type.getArgumentTypes(desc);
-        String ctxOnly = "(Landroid/content/Context;)V";
-        if (supCtors != null && supCtors.contains(ctxOnly) && mine.length > 0 && mine[0].getDescriptor().equals("Landroid/content/Context;")) {
-            mv.visitVarInsn(Opcodes.ALOAD, 0);
-            mv.visitVarInsn(Opcodes.ALOAD, 1);
-            mv.visitMethodInsn(Opcodes.INVOKESPECIAL, sup, "<init>", ctxOnly, false);
+            for (int i = 0; i < n; i++) { mv.visitVarInsn(mine[i].getOpcode(Opcodes.ILOAD), slot); slot += mine[i].getSize(); }
+            mv.visitMethodInsn(Opcodes.INVOKESPECIAL, sup, "<init>", prefix, false);
             mv.visitInsn(Opcodes.RETURN);
             return;
         }

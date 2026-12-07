@@ -48,11 +48,10 @@ public final class RavenBootstrap {
 
         if (Activity.class.isAssignableFrom(entryClass)) {
             Activity activity = (Activity) entryClass.getDeclaredConstructor().newInstance();
-            activity.attachRavenApplication(application);
-            activity.attachRavenContext(appContext);
-            int manifestTheme = resStore.manifestTheme(packageName, entryClassName);
-            if (manifestTheme != 0) activity.setTheme(manifestTheme);
-            Log.i(TAG, "Activity theme: 0x" + Integer.toHexString(manifestTheme) + " (" + (resStore.table() != null ? resStore.table().nameOf(manifestTheme) : "no arsc") + ")");
+            sApplication = application; sContext = appContext; sStore = resStore; sPackage = packageName;
+            attach(activity, entryClassName);
+            activity.setIntent(new android.content.Intent(appContext, entryClass));
+            sStack.add(activity);
 
             boolean isWindowMode = "window".equalsIgnoreCase(mode);
             boolean isUiSmoke = "ui-smoke".equalsIgnoreCase(mode);
@@ -83,13 +82,17 @@ public final class RavenBootstrap {
                 runUiSmokeSequence(activity, window);
             } else if (isWindowMode && window != null && window.isNativeWayland()) {
                 runWaylandLoop(activity, window);
-            } else if (!activity.isFinishing()) {
+            } else if (!sStack.isEmpty()) {
                 Looper.loop();
             }
 
-            activity.performPause();
-            activity.performStop();
-            activity.performDestroy();
+            for (int i = sStack.size() - 1; i >= 0; i--) {
+                Activity a = sStack.get(i);
+                a.performPause();
+                a.performStop();
+                a.performDestroy();
+            }
+            sStack.clear();
             if (window != null) {
                 window.destroy();
             }
@@ -99,6 +102,62 @@ public final class RavenBootstrap {
             mainMethod.invoke(null, (Object) new String[0]);
             Log.i(TAG, "Console entrypoint completed cleanly: " + entryClassName);
         }
+    }
+
+    private static android.app.Application sApplication;
+    private static Context sContext;
+    private static ApkResourceStore sStore;
+    private static String sPackage;
+    private static final java.util.ArrayList<Activity> sStack = new java.util.ArrayList<>();
+
+    private static void attach(Activity activity, String className) {
+        activity.attachRavenApplication(sApplication);
+        activity.attachRavenContext(sContext);
+        int theme = sStore.manifestTheme(sPackage, className);
+        if (theme != 0) activity.setTheme(theme);
+        Log.i(TAG, "Activity theme: 0x" + Integer.toHexString(theme) + " (" + (sStore.table() != null ? sStore.table().nameOf(theme) : "no arsc") + ")");
+    }
+
+    /** startActivity: runs the target Activity's lifecycle on the main looper once the caller returns. Implicit intents have no target here. */
+    public static void launch(Activity from, android.content.Intent intent) {
+        android.content.ComponentName cn = intent == null ? null : intent.getComponent();
+        if (cn == null) {
+            Log.w(TAG, "startActivity: implicit intent ignored (action=" + (intent == null ? null : intent.getAction()) + ")");
+            return;
+        }
+        String cls = cn.getClassName();
+        if (cls.startsWith(".")) cls = sPackage + cls;
+        final String className = cls;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                Activity a = (Activity) Class.forName(className).getDeclaredConstructor().newInstance();
+                Log.i(TAG, "Starting " + className);
+                attach(a, className);
+                a.setIntent(intent);
+                if (from != null && sStack.contains(from)) from.performPause();
+                sStack.add(a);
+                a.performCreate(null);
+                a.performStart();
+                a.performResume();
+                if (from != null && sStack.contains(from)) from.performStop();
+            } catch (Throwable t) {
+                sStack.removeIf(x -> x.getClass().getName().equals(className) && !x.isFinishing() && x != from && x.getIntent() == intent);
+                Log.e(TAG, "Could not start " + className + ": " + t);
+                t.printStackTrace();
+            }
+        });
+    }
+
+    /** Activity.finish(): tears it down on the main looper; the looper stops when no Activity is left. */
+    public static void onFinish(Activity a) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (sStack.remove(a)) {
+                a.performPause();
+                a.performStop();
+                a.performDestroy();
+            }
+            if (sStack.isEmpty()) Looper.getMainLooper().quitSafely();
+        });
     }
 
     /** Instantiates the manifest's Application class (relative names resolve against the package) and runs its onCreate(). */

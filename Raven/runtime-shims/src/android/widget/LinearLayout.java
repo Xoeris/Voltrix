@@ -17,6 +17,11 @@ public class LinearLayout extends com.xoeris.raven.gen.LinearLayoutBase {
             super(width, height);
         }
 
+        public LayoutParams(ViewGroup.LayoutParams source) { super(source); }
+        public LayoutParams(ViewGroup.MarginLayoutParams source) { super(source); }
+        public LayoutParams(LayoutParams source) { super((ViewGroup.MarginLayoutParams) source); weight = source.weight; gravity = source.gravity; }
+        public LayoutParams(Context context, android.util.AttributeSet attrs) { super(context, attrs); }
+
         public LayoutParams(int width, int height, float weight) {
             super(width, height);
             this.weight = weight;

@@ -54,7 +54,10 @@ public final class ArscTable {
         }
     }
 
-    public Entry get(int id) { return entries.get(id); }
+    public Entry get(int id) {
+        Entry e = entries.get(id);
+        return e != null || (id >>> 24) != 0x01 ? e : FrameworkRes.entry(id);
+    }
     public int idOf(String type, String key) { Integer i = byName.get(type + "/" + key); return i == null ? 0 : i; }
     public String nameOf(int id) { return names.get(id); }
     public Iterable<Entry> all() { return entries.values(); }
