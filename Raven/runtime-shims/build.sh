@@ -28,13 +28,13 @@ if [[ -f "$STUB_JAR" ]]; then
                android.view.View android.view.ViewGroup android.view.LayoutInflater android.view.KeyEvent android.view.MotionEvent \
                android.view.Gravity android.widget.Button android.widget.TextView android.widget.LinearLayout android.graphics.Typeface \
                android.graphics.Rect android.graphics.Color android.graphics.Paint android.graphics.Bitmap android.graphics.RectF \
-               android.graphics.Canvas android.os.SystemClock android.content.res.Configuration android.os.LocaleList; do
+               android.graphics.Canvas android.animation.ValueAnimator android.content.Intent android.os.SystemClock android.content.res.Configuration android.os.LocaleList; do
         python3 "$SHIMGEN" "$GEN_DIR" auto "$cls"
     done
 else
     echo "warning: $STUB_JAR missing; framework shims will be incomplete" >&2
 fi
-mapfile -t JAVA_FILES < <(find "$SCRIPT_DIR/src" -name '*.java' | sort)
+mapfile -t JAVA_FILES < <(find "$SCRIPT_DIR/src" -name '*.java' -not -path '*/com/xoeris/raven/res/*' | sort)
 CP_ARGS=(); [[ -f "$STUB_JAR" ]] && CP_ARGS=(-cp "$STUB_JAR")
 # Pass 1: generated bases against the SDK stubs only (hand-written shims would hide the stubs' nested types, e.g. Resources.Theme).
 if [[ -d "$GEN_DIR" ]]; then

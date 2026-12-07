@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 public class RavenWindow extends android.view.Window {
     private final Context context;
     private final LinearLayout decor;
+    private final android.widget.FrameLayout contentParent;   // android.R.id.content
     private View content;
     private Runnable onContentChanged;
 
@@ -17,6 +18,9 @@ public class RavenWindow extends android.view.Window {
         super(context);
         this.context = context;
         this.decor = new LinearLayout(context);
+        this.contentParent = new android.widget.FrameLayout(context);
+        this.contentParent.setId(0x01020002);
+        this.decor.addView(contentParent);
     }
 
     public void setContentChangedListener(Runnable r) { this.onContentChanged = r; }
@@ -24,8 +28,8 @@ public class RavenWindow extends android.view.Window {
 
     private void install(View v, ViewGroup.LayoutParams lp) {
         content = v;
-        decor.removeAllViews();
-        if (v != null) decor.addView(v);
+        contentParent.removeAllViews();
+        if (v != null) contentParent.addView(v);
         if (onContentChanged != null) onContentChanged.run();
     }
 
@@ -33,9 +37,10 @@ public class RavenWindow extends android.view.Window {
     public void setContentView(int layoutResID) { install(LayoutInflater.from(context).inflate(layoutResID, decor, false), null); }
     public void setContentView(View view) { install(view, null); }
     public void setContentView(View view, ViewGroup.LayoutParams params) { install(view, params); }
-    public void addContentView(View view, ViewGroup.LayoutParams params) { decor.addView(view); }
+    public void addContentView(View view, ViewGroup.LayoutParams params) { contentParent.addView(view); }
     public LayoutInflater getLayoutInflater() { return LayoutInflater.from(context); }
     public View getDecorView() { return decor; }
+    @Override public <T extends View> T findViewById(int id) { return decor.findViewById(id); }
     public View peekDecorView() { return decor; }
     public View getCurrentFocus() { return null; }
     public void takeSurface(android.view.SurfaceHolder.Callback2 a0) {  }

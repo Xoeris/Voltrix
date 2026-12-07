@@ -30,7 +30,7 @@ public class Activity extends com.xoeris.raven.gen.ActivityBase {
         if (window == null) {
             window = new com.xoeris.raven.runtime.RavenWindow(this);
             window.setCallback(this);
-            window.setContentChangedListener(() -> { View v = window.getContentView(); if (v != null) setContentView(v); });
+            window.setContentChangedListener(() -> { View v = window.getContentView(); if (v != null) installContent(v); });
         }
         return window;
     }
@@ -51,11 +51,12 @@ public class Activity extends com.xoeris.raven.gen.ActivityBase {
         }
     }
 
-    public void setContentView(int layoutResID) {
-        setContentView(LayoutInflater.from(this).inflate(layoutResID, null));
-    }
+    public void setContentView(int layoutResID) { getWindow().setContentView(layoutResID); }
 
-    public void setContentView(View view) {
+    public void setContentView(View view) { getWindow().setContentView(view); }
+
+    /** Called by the Window when its content view changes (never goes back through setContentView: subclasses override that). */
+    private void installContent(View view) {
         this.contentView = view;
         if (view != null && onInvalidate != null) {
             view.setInvalidateCallback(onInvalidate);

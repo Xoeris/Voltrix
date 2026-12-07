@@ -154,6 +154,26 @@ public class Lenient {
     static void emitCtor(MethodVisitor mv, String cls, String desc) {
         String sup = SUPER.get(cls);
         if (sup == null) sup = "java/lang/Object";
+        List<String> supCtors = CTORS.get(sup);
+        // Forward the real arguments when the super class has a constructor with the same descriptor (views need their Context
+        // and AttributeSet); else forward just a leading Context when the super takes one; else default arguments.
+        if (supCtors != null && supCtors.contains(desc)) {
+            mv.visitVarInsn(Opcodes.ALOAD, 0);
+            int slot = 1;
+            for (Type t : Type.getArgumentTypes(desc)) { mv.visitVarInsn(t.getOpcode(Opcodes.ILOAD), slot); slot += t.getSize(); }
+            mv.visitMethodInsn(Opcodes.INVOKESPECIAL, sup, "<init>", desc, false);
+            mv.visitInsn(Opcodes.RETURN);
+            return;
+        }
+        Type[] mine = Type.getArgumentTypes(desc);
+        String ctxOnly = "(Landroid/content/Context;)V";
+        if (supCtors != null && supCtors.contains(ctxOnly) && mine.length > 0 && mine[0].getDescriptor().equals("Landroid/content/Context;")) {
+            mv.visitVarInsn(Opcodes.ALOAD, 0);
+            mv.visitVarInsn(Opcodes.ALOAD, 1);
+            mv.visitMethodInsn(Opcodes.INVOKESPECIAL, sup, "<init>", ctxOnly, false);
+            mv.visitInsn(Opcodes.RETURN);
+            return;
+        }
         String superDesc = pickSuperCtor(sup);
         mv.visitVarInsn(Opcodes.ALOAD, 0);
         for (Type t : Type.getArgumentTypes(superDesc)) pushDefault(mv, t);

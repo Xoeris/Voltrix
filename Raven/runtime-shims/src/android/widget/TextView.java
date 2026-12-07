@@ -12,6 +12,10 @@ public class TextView extends com.xoeris.raven.gen.TextViewBase {
     private CharSequence text = "";
     private int gravity = Gravity.LEFT | Gravity.TOP;
 
+    public TextView(Context context, android.util.AttributeSet attrs) { this(context); }
+    public TextView(Context context, android.util.AttributeSet attrs, int defStyleAttr) { this(context); }
+    public TextView(Context context, android.util.AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context); }
+
     public TextView(Context context) {
         super(context);
         textPaint.setColor(0xFF1F242D);

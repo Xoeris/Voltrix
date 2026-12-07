@@ -11,6 +11,10 @@ public class Button extends com.xoeris.raven.gen.ButtonBase {
     private static final int NORMAL_BG = 0xFF3B82F6;
     private static final int PRESSED_BG = 0xFF2563EB;
 
+    public Button(Context context, android.util.AttributeSet attrs) { this(context); }
+    public Button(Context context, android.util.AttributeSet attrs, int defStyleAttr) { this(context); }
+    public Button(Context context, android.util.AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context); }
+
     public Button(Context context) {
         super(context);
         setTextColor(0xFFFFFFFF);

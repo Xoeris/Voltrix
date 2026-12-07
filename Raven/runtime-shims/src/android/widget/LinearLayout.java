@@ -26,6 +26,10 @@ public class LinearLayout extends com.xoeris.raven.gen.LinearLayoutBase {
     private int orientation = HORIZONTAL;
     private int gravity = Gravity.LEFT | Gravity.TOP;
 
+    public LinearLayout(Context context, android.util.AttributeSet attrs) { this(context); }
+    public LinearLayout(Context context, android.util.AttributeSet attrs, int defStyleAttr) { this(context); }
+    public LinearLayout(Context context, android.util.AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context); }
+
     public LinearLayout(Context context) {
         super(context);
     }

@@ -38,6 +38,10 @@ public abstract class ViewGroup extends com.xoeris.raven.gen.ViewGroupBase {
     protected final List<View> children = new ArrayList<>();
     private View touchTarget;
 
+    public ViewGroup(Context context, android.util.AttributeSet attrs) { this(context); }
+    public ViewGroup(Context context, android.util.AttributeSet attrs, int defStyleAttr) { this(context); }
+    public ViewGroup(Context context, android.util.AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context); }
+
     public ViewGroup(Context context) {
         super(context);
     }

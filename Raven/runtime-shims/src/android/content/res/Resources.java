@@ -73,6 +73,72 @@ public class Resources extends com.xoeris.raven.gen.ResourcesBase {
         outValue.changingConfigurations = 0;
     }
 
+    /** Path of the file a resource points at (xml, layout, drawable, raw...). */
+    private String filePath(int id) {
+        com.xoeris.raven.res.ArscTable t = store != null ? store.table() : null;
+        com.xoeris.raven.res.ArscTable.Entry e = t != null ? t.get(id) : null;
+        if (e == null || e.complex || e.value == null || e.value.type != com.xoeris.raven.res.ArscTable.TYPE_STRING)
+            throw com.xoeris.raven.res.ThemeBridge.notFound("File resource ID #0x" + Integer.toHexString(id));
+        return e.value.str;
+    }
+
+    @Override
+    public XmlResourceParser getXml(int id) {
+        byte[] bytes = store.readFile(filePath(id));
+        if (bytes == null) throw com.xoeris.raven.res.ThemeBridge.notFound("XML resource ID #0x" + Integer.toHexString(id));
+        return new RavenXmlParser(bytes);
+    }
+
+    @Override public XmlResourceParser getLayout(int id) { return getXml(id); }
+    @Override public XmlResourceParser getAnimation(int id) { return getXml(id); }
+
+    @Override
+    public java.io.InputStream openRawResource(int id) {
+        byte[] bytes = store.readFile(filePath(id));
+        if (bytes == null) throw com.xoeris.raven.res.ThemeBridge.notFound("Raw resource ID #0x" + Integer.toHexString(id));
+        return new java.io.ByteArrayInputStream(bytes);
+    }
+
+    /** Attributes of an XML element with no theme (view style and the element's own attributes only). */
+    @Override
+    public TypedArray obtainAttributes(android.util.AttributeSet set, int[] attrs) {
+        if (store == null || store.resolver() == null) return RavenTypedArray.empty();
+        return RavenTypedArray.obtain(store.resolver(), new java.util.ArrayList<>(),
+                set instanceof com.xoeris.raven.res.AttrSource src ? src : null, attrs, 0, 0);
+    }
+
+    /**
+     * Drawable for a resource id. Real drawing is not implemented yet: XML drawables become the matching framework
+     * Drawable class (so type checks like AppCompat's vector setup pass), colours become ColorDrawable, images BitmapDrawable.
+     */
+    @Override
+    public android.graphics.drawable.Drawable getDrawable(int id) {
+        com.xoeris.raven.res.ArscTable t = store != null ? store.table() : null;
+        com.xoeris.raven.res.ArscTable.Entry e = t != null ? t.get(id) : null;
+        if (e == null || e.complex || e.value == null) throw com.xoeris.raven.res.ThemeBridge.notFound("Drawable resource ID #0x" + Integer.toHexString(id));
+        com.xoeris.raven.res.ArscTable.Value v = e.value;
+        if (v.type != com.xoeris.raven.res.ArscTable.TYPE_STRING) return new android.graphics.drawable.ColorDrawable(v.data);
+        if (!v.str.endsWith(".xml")) return new android.graphics.drawable.BitmapDrawable();
+        RavenXmlParser p = (RavenXmlParser) getXml(id);
+        try {
+            int ev;
+            while ((ev = p.next()) != org.xmlpull.v1.XmlPullParser.START_TAG && ev != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) { }
+        } catch (RuntimeException ex) { /* fall through with whatever the parser is on */ }
+        String tag = p.getName();
+        if (tag == null) return new android.graphics.drawable.ColorDrawable(0);
+        switch (tag) {
+            case "vector": return new android.graphics.drawable.VectorDrawable();
+            case "selector": return new android.graphics.drawable.StateListDrawable();
+            case "layer-list": return new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[0]);
+            case "shape": return new android.graphics.drawable.GradientDrawable();
+            case "ripple": return new android.graphics.drawable.RippleDrawable(null, null, null);
+            case "inset": return new android.graphics.drawable.InsetDrawable((android.graphics.drawable.Drawable) null, 0);
+            case "animated-vector": return new android.graphics.drawable.AnimatedVectorDrawable();
+            case "bitmap": case "nine-patch": return new android.graphics.drawable.BitmapDrawable();
+            default: return new android.graphics.drawable.ColorDrawable(0);
+        }
+    }
+
     private Configuration configuration;
     private android.util.DisplayMetrics displayMetrics;
 

@@ -19,125 +19,170 @@ public class LayoutInflater extends com.xoeris.raven.gen.LayoutInflaterBase {
         return new LayoutInflater(context);
     }
 
-    public View inflate(int resource, ViewGroup root) {
+    public View inflate(int resource, ViewGroup root) { return inflate(resource, root, root != null); }
+
+    public View inflate(int resource, ViewGroup root, boolean attachToRoot) {
         Resources res = context.getResources();
-        ApkResourceStore store = res != null ? res.getStore() : null;
-        if (store == null) {
-            throw new IllegalStateException("No APK resources loaded for LayoutInflater.");
+        android.content.res.XmlResourceParser parser = res.getLayout(resource);
+        try {
+            return inflate(parser, root, attachToRoot);
+        } finally {
+            parser.close();
         }
-        ApkResourceStore.AxmlNode rootNode = store.loadLayout(resource);
-        if (rootNode == null) {
-            throw new IllegalArgumentException("Layout resource not found: 0x" + Integer.toHexString(resource));
-        }
-        View inflated = inflateNode(rootNode, root);
-        if (root != null) {
-            root.addView(inflated);
-        }
-        return inflated;
     }
 
-    private View inflateNode(ApkResourceStore.AxmlNode node, ViewGroup parent) {
-        View view = createViewByTag(node.name);
-        Resources res = context.getResources();
-        ApkResourceStore store = res.getStore();
+    public View inflate(org.xmlpull.v1.XmlPullParser parser, ViewGroup root) { return inflate(parser, root, root != null); }
 
-        int lpW = ViewGroup.LayoutParams.WRAP_CONTENT;
-        int lpH = ViewGroup.LayoutParams.WRAP_CONTENT;
-        int margin = 0, marginTop = 0, marginBottom = 0;
-
-        for (ApkResourceStore.AxmlAttr a : node.attrs) {
-            switch (a.name()) {
-                case "id" -> view.setId(a.data());
-                case "layout_width" -> lpW = decodeLayoutSize(a);
-                case "layout_height" -> lpH = decodeLayoutSize(a);
-                case "layout_margin" -> margin = Math.round(decodeDimen(a, store));
-                case "layout_marginTop" -> marginTop = Math.round(decodeDimen(a, store));
-                case "layout_marginBottom" -> marginBottom = Math.round(decodeDimen(a, store));
-                case "padding" -> {
-                    int p = Math.round(decodeDimen(a, store));
-                    view.setPadding(p, p, p, p);
-                }
-                case "background" -> {
-                    Integer c = decodeColor(a, store);
-                    if (c != null) view.setBackgroundColor(c);
-                }
-                case "orientation" -> {
-                    if (view instanceof LinearLayout ll) {
-                        ll.setOrientation(a.data());
-                    }
-                }
-                case "gravity" -> {
-                    if (view instanceof LinearLayout ll) ll.setGravity(a.data());
-                    else if (view instanceof TextView tv) tv.setGravity(a.data());
-                }
-                case "text" -> {
-                    if (view instanceof TextView tv) {
-                        if (a.dataType() == 0x01) {
-                            tv.setText(res.getString(a.data()));
-                        } else if (a.rawValue() != null) {
-                            tv.setText(a.rawValue());
-                        }
-                    }
-                }
-                case "textSize" -> {
-                    if (view instanceof TextView tv) {
-                        tv.setTextSize(decodeDimen(a, store));
-                    }
-                }
-                case "textColor" -> {
-                    if (view instanceof TextView tv) {
-                        Integer c = decodeColor(a, store);
-                        if (c != null) tv.setTextColor(c);
-                    }
-                }
+    public View inflate(org.xmlpull.v1.XmlPullParser parser, ViewGroup root, boolean attachToRoot) {
+        try {
+            int ev;
+            while ((ev = parser.next()) != org.xmlpull.v1.XmlPullParser.START_TAG && ev != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) { }
+            if (ev != org.xmlpull.v1.XmlPullParser.START_TAG) throw new android.view.InflateException("No start tag found");
+            android.util.AttributeSet attrs = (android.util.AttributeSet) parser;
+            View result;
+            if ("merge".equals(parser.getName())) {
+                if (root == null || !attachToRoot) throw new android.view.InflateException("<merge /> can be used only with a valid ViewGroup root and attachToRoot=true");
+                inflateChildren(parser, root);
+                return root;
             }
+            result = createViewFromTag(parser, attrs, root);
+            if (result instanceof ViewGroup vg) inflateChildren(parser, vg);
+            if (root != null && attachToRoot) root.addView(result, result.getLayoutParams());
+            return root != null && attachToRoot ? root : result;
+        } catch (android.view.InflateException e) {
+            throw e;
+        } catch (Exception e) {
+            android.view.InflateException ie = new android.view.InflateException(e.getMessage(), e);
+            throw ie;
         }
+    }
 
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(lpW, lpH);
-        lp.setMargins(margin, marginTop != 0 ? marginTop : margin, margin, marginBottom != 0 ? marginBottom : margin);
-        view.setLayoutParams(lp);
-
-        if (view instanceof ViewGroup vg) {
-            for (ApkResourceStore.AxmlNode childNode : node.children) {
-                View child = inflateNode(childNode, vg);
-                vg.addView(child, child.getLayoutParams());
+    private void inflateChildren(org.xmlpull.v1.XmlPullParser parser, ViewGroup parent) throws Exception {
+        int depth = parser.getDepth();
+        int ev;
+        while ((ev = parser.next()) != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            if (ev == org.xmlpull.v1.XmlPullParser.END_TAG && parser.getDepth() <= depth) return;
+            if (ev != org.xmlpull.v1.XmlPullParser.START_TAG) continue;
+            String name = parser.getName();
+            android.util.AttributeSet attrs = (android.util.AttributeSet) parser;
+            if ("include".equals(name)) {
+                int layout = attrs.getAttributeResourceValue(null, "layout", 0);
+                int idOverride = attrs.getAttributeResourceValue(RavenAndroidNs, "id", View.NO_ID);
+                if (layout == 0) throw new android.view.InflateException("<include /> must specify a valid layout reference");
+                int before = parent.getChildCount();
+                inflate(layout, parent, true);
+                if (idOverride != View.NO_ID && parent.getChildCount() > before) parent.getChildAt(before).setId(idOverride);
+                skipElement(parser);
+                continue;
             }
+            if ("requestFocus".equals(name) || "tag".equals(name)) { skipElement(parser); continue; }
+            View child = createViewFromTag(parser, attrs, parent);
+            if (child instanceof ViewGroup vg) inflateChildren(parser, vg);
+            parent.addView(child, child.getLayoutParams());
         }
+    }
+
+    private static void skipElement(org.xmlpull.v1.XmlPullParser parser) throws Exception {
+        int depth = parser.getDepth();
+        int ev;
+        while ((ev = parser.next()) != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) if (ev == org.xmlpull.v1.XmlPullParser.END_TAG && parser.getDepth() <= depth) return;
+    }
+
+    private static final String RavenAndroidNs = "http://schemas.android.com/apk/res/android";
+
+    private static ViewGroup.LayoutParams defaultParams(ViewGroup parent) {
+        return new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private View createViewFromTag(org.xmlpull.v1.XmlPullParser parser, android.util.AttributeSet attrs, ViewGroup parent) throws Exception {
+        String name = parser.getName();
+        if ("view".equals(name)) name = attrs.getAttributeValue(null, "class");
+        View view = instantiate(name, attrs);
+        applyAttributes(view, (android.content.res.RavenXmlParser) parser, parent);
         return view;
     }
 
-    private View createViewByTag(String tag) {
-        return switch (tag) {
-            case "LinearLayout", "android.widget.LinearLayout" -> new LinearLayout(context);
-            case "Button", "android.widget.Button" -> new Button(context);
-            case "TextView", "android.widget.TextView" -> new TextView(context);
-            default -> new View(context);
-        };
+    private View instantiate(String name, android.util.AttributeSet attrs) throws Exception {
+        name = name.replace('/', '.');
+        Class<?> cls = null;
+        if (name.indexOf('.') >= 0) cls = Class.forName(name, true, LayoutInflater.class.getClassLoader());
+        else {
+            for (String prefix : new String[] { "android.widget.", "android.view.", "android.webkit." }) {
+                try { cls = Class.forName(prefix + name, true, LayoutInflater.class.getClassLoader()); break; } catch (ClassNotFoundException ignored) { }
+            }
+            if (cls == null) throw new android.view.InflateException("Class not found: " + name);
+        }
+        try {
+            return (View) cls.getConstructor(Context.class, android.util.AttributeSet.class).newInstance(context, attrs);
+        } catch (NoSuchMethodException e) {
+            return (View) cls.getConstructor(Context.class).newInstance(context);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            Throwable c = e.getCause();
+            if (c instanceof RuntimeException re) throw re;
+            if (c instanceof Error er) throw er;
+            throw e;
+        }
     }
 
-    private static int decodeLayoutSize(ApkResourceStore.AxmlAttr a) {
-        if (a.dataType() == 0x10) {
-            return a.data(); // MATCH_PARENT (-1) or WRAP_CONTENT (-2)
+    private void applyAttributes(View view, android.content.res.RavenXmlParser p, ViewGroup parent) {
+        Resources res = context.getResources();
+        ApkResourceStore store = res.getStore();
+        int lpW = ViewGroup.LayoutParams.WRAP_CONTENT, lpH = ViewGroup.LayoutParams.WRAP_CONTENT;
+        int margin = 0, marginTop = 0, marginBottom = 0, marginLeft = 0, marginRight = 0;
+        for (int i = 0; i < p.getAttributeCount(); i++) {
+            if (!android.content.res.RavenXmlParser.ANDROID_NS.equals(p.getAttributeNamespace(i))) continue;
+            com.xoeris.raven.res.ArscTable.Value v = p.attrValue(i);
+            switch (p.getAttributeName(i)) {
+                case "id" -> { if (v.type == com.xoeris.raven.res.ArscTable.TYPE_REFERENCE) view.setId(v.data); }
+                case "layout_width" -> lpW = layoutSize(v, store);
+                case "layout_height" -> lpH = layoutSize(v, store);
+                case "layout_margin" -> margin = Math.round(dimen(v, store));
+                case "layout_marginTop" -> marginTop = Math.round(dimen(v, store));
+                case "layout_marginBottom" -> marginBottom = Math.round(dimen(v, store));
+                case "layout_marginLeft", "layout_marginStart" -> marginLeft = Math.round(dimen(v, store));
+                case "layout_marginRight", "layout_marginEnd" -> marginRight = Math.round(dimen(v, store));
+                case "visibility" -> view.setVisibility(v.data == 1 ? View.INVISIBLE : v.data == 2 ? View.GONE : View.VISIBLE);
+                case "padding" -> { int px = Math.round(dimen(v, store)); view.setPadding(px, px, px, px); }
+                case "background" -> { Integer c = color(v, store); if (c != null) view.setBackgroundColor(c); }
+                case "orientation" -> { if (view instanceof LinearLayout ll) ll.setOrientation(v.data); }
+                case "gravity" -> {
+                    if (view instanceof LinearLayout ll) ll.setGravity(v.data);
+                    else if (view instanceof TextView tv) tv.setGravity(v.data);
+                }
+                case "text" -> {
+                    if (view instanceof TextView tv) {
+                        if (v.type == com.xoeris.raven.res.ArscTable.TYPE_REFERENCE) tv.setText(res.getString(v.data));
+                        else if (v.str != null) tv.setText(v.str);
+                    }
+                }
+                case "textSize" -> { if (view instanceof TextView tv) tv.setTextSize(dimen(v, store)); }
+                case "textColor" -> { if (view instanceof TextView tv) { Integer c = color(v, store); if (c != null) tv.setTextColor(c); } }
+                default -> { }
+            }
         }
-        if (a.dataType() == 0x05) {
-            return Math.round(Resources.decodeDimensionPx(a.data()));
-        }
-        return ViewGroup.LayoutParams.WRAP_CONTENT;
+        ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(lpW, lpH);
+        lp.setMargins(marginLeft != 0 ? marginLeft : margin, marginTop != 0 ? marginTop : margin, marginRight != 0 ? marginRight : margin, marginBottom != 0 ? marginBottom : margin);
+        view.setLayoutParams(lp);
     }
 
-    private static float decodeDimen(ApkResourceStore.AxmlAttr a, ApkResourceStore store) {
-        if (a.dataType() == 0x05) return Resources.decodeDimensionPx(a.data());
-        if (a.dataType() == 0x01 && store != null) {
-            Integer raw = store.getIntValue(a.data());
+    private static int layoutSize(com.xoeris.raven.res.ArscTable.Value v, ApkResourceStore store) {
+        if (v.type == com.xoeris.raven.res.ArscTable.TYPE_DIMENSION) return Math.round(Resources.decodeDimensionPx(v.data));
+        if (v.type == com.xoeris.raven.res.ArscTable.TYPE_REFERENCE) return Math.round(dimen(v, store));
+        return v.data == -1 || v.data == -2 ? v.data : ViewGroup.LayoutParams.WRAP_CONTENT;
+    }
+
+    private static float dimen(com.xoeris.raven.res.ArscTable.Value v, ApkResourceStore store) {
+        if (v.type == com.xoeris.raven.res.ArscTable.TYPE_DIMENSION) return Resources.decodeDimensionPx(v.data);
+        if (v.type == com.xoeris.raven.res.ArscTable.TYPE_REFERENCE && store != null) {
+            Integer raw = store.getIntValue(v.data);
             if (raw != null) return Resources.decodeDimensionPx(raw);
         }
-        return a.data();
+        return v.data;
     }
 
-    private static Integer decodeColor(ApkResourceStore.AxmlAttr a, ApkResourceStore store) {
-        if (a.dataType() >= 0x1C && a.dataType() <= 0x1F) return a.data();
-        if (a.dataType() == 0x01 && store != null) return store.getIntValue(a.data());
-        if (a.rawValue() != null && a.rawValue().startsWith("#")) return Color.parseColor(a.rawValue());
+    private static Integer color(com.xoeris.raven.res.ArscTable.Value v, ApkResourceStore store) {
+        if (v.type >= 0x1C && v.type <= 0x1F) return v.data;
+        if (v.type == com.xoeris.raven.res.ArscTable.TYPE_REFERENCE && store != null) return store.getIntValue(v.data);
         return null;
     }
 }

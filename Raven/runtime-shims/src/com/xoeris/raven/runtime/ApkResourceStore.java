@@ -95,6 +95,17 @@ public final class ApkResourceStore {
         return intValues.get(resId);
     }
 
+    /** Bytes of a file inside the APK (e.g. res/xml/foo.xml), or null. */
+    public byte[] readFile(String path) {
+        if (path == null || apkFile == null) return null;
+        try (ZipFile zip = new ZipFile(apkFile)) {
+            ZipEntry entry = zip.getEntry(path);
+            return entry == null ? null : readAll(zip.getInputStream(entry));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     public AxmlNode loadLayout(int layoutResId) {
         String path = stringValues.get(layoutResId);
         if (path == null || apkFile == null) return null;

@@ -41,11 +41,16 @@ public class View extends com.xoeris.raven.gen.ViewBase {
     private boolean pressed;
     private Runnable invalidateCallback;
 
+    public View(Context context, android.util.AttributeSet attrs) { this(context); }
+    public View(Context context, android.util.AttributeSet attrs, int defStyleAttr) { this(context); }
+    public View(Context context, android.util.AttributeSet attrs, int defStyleAttr, int defStyleRes) { this(context); }
+
     public View(Context context) {
         this.context = context;
     }
 
     public Context getContext() { return context; }
+    public android.content.res.Resources getResources() { return context.getResources(); }
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
 

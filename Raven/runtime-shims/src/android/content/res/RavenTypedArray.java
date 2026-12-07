@@ -1,17 +1,12 @@
 package android.content.res;
 
 import com.xoeris.raven.res.ArscTable;
+import com.xoeris.raven.res.AttrSource;
 import com.xoeris.raven.res.StyleResolver;
 import java.util.List;
 
 /** TypedArray backed by resolved arsc values. Same package as the SDK class because its constructor is package-private. */
 public final class RavenTypedArray extends TypedArray {
-    /** Source of attributes written directly on a view (XML attribute set), by attribute resource id. */
-    public interface AttrSource {
-        ArscTable.Value get(int attrId);
-        int styleResId();            // the view's style="@style/..." id, or 0
-    }
-
     private final int[] types, datas, refIds;
     private final String[] strs;
     private final int length;
