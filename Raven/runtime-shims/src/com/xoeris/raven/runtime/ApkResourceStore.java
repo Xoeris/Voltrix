@@ -91,6 +91,30 @@ public final class ApkResourceStore {
         }
     }
 
+    /** Classes the manifest asks androidx.startup to run before Application.onCreate. */
+    public java.util.List<String> startupInitializers() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (apkFile == null) return names;
+        try (ZipFile zip = new ZipFile(apkFile)) {
+            ZipEntry entry = zip.getEntry("AndroidManifest.xml");
+            if (entry == null) return names;
+            for (AxmlNode app : parseAxml(readAll(zip.getInputStream(entry))).children) {
+                if (!app.name.equals("application")) continue;
+                for (AxmlNode provider : app.children) {
+                    AxmlAttr name = provider.name.equals("provider") ? provider.getAttr("name") : null;
+                    if (name == null || !"androidx.startup.InitializationProvider".equals(name.rawValue())) continue;
+                    for (AxmlNode meta : provider.children) {
+                        AxmlAttr key = meta.getAttr("name");
+                        if (meta.name.equals("meta-data") && key != null && key.rawValue() != null) names.add(key.rawValue());
+                    }
+                }
+            }
+        } catch (IOException e) {
+            android.util.Log.w("ApkResourceStore", "Could not read startup initializers: " + e);
+        }
+        return names;
+    }
+
     public String getString(int resId) {
         return stringValues.get(resId);
     }

@@ -69,6 +69,37 @@ public class View extends com.xoeris.raven.gen.ViewBase {
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
 
+    private float alpha = 1f, translationX, translationY, translationZ, scaleX = 1f, scaleY = 1f, rotation, rotationX, rotationY;
+    private ViewPropertyAnimator propertyAnimator;
+
+    public float getAlpha() { return alpha; }
+    public void setAlpha(float value) { alpha = value; invalidate(); }
+    public float getTranslationX() { return translationX; }
+    public void setTranslationX(float value) { translationX = value; invalidate(); }
+    public float getTranslationY() { return translationY; }
+    public void setTranslationY(float value) { translationY = value; invalidate(); }
+    public float getTranslationZ() { return translationZ; }
+    public void setTranslationZ(float value) { translationZ = value; invalidate(); }
+    public float getScaleX() { return scaleX; }
+    public void setScaleX(float value) { scaleX = value; invalidate(); }
+    public float getScaleY() { return scaleY; }
+    public void setScaleY(float value) { scaleY = value; invalidate(); }
+    public float getRotation() { return rotation; }
+    public void setRotation(float value) { rotation = value; invalidate(); }
+    public float getRotationX() { return rotationX; }
+    public void setRotationX(float value) { rotationX = value; invalidate(); }
+    public float getRotationY() { return rotationY; }
+    public void setRotationY(float value) { rotationY = value; invalidate(); }
+    public float getX() { return getLeft() + translationX; }
+    public void setX(float value) { setTranslationX(value - getLeft()); }
+    public float getY() { return getTop() + translationY; }
+    public void setY(float value) { setTranslationY(value - getTop()); }
+
+    public synchronized ViewPropertyAnimator animate() {
+        if (propertyAnimator == null) propertyAnimator = new ViewPropertyAnimator(this);
+        return propertyAnimator;
+    }
+
     public int getVisibility() { return visibility; }
     public void setVisibility(int visibility) { this.visibility = visibility; invalidate(); }
 

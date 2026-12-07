@@ -40,11 +40,19 @@ public static class DexToJvmTranslator
         using (var outZip = new ZipArchive(outFs, ZipArchiveMode.Create))
         {
             var written = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var dexEntry in dexEntries)
+            var images = dexEntries.Select(dexEntry =>
             {
                 using var ms = new MemoryStream();
                 using (var s = dexEntry.Open()) s.CopyTo(ms);
-                var image = DexCodeReader.Read(ms.ToArray());
+                return DexCodeReader.Read(ms.ToArray());
+            }).ToList();
+
+            // Calls into an interface need a different constant, and the interface may be in another dex file.
+            foreach (var cls in images.SelectMany(image => image.Classes))
+                if ((cls.AccessFlags & 0x0200) != 0) Interfaces.TryAdd(cls.InternalName, true);
+
+            foreach (var image in images)
+            {
 
                 foreach (var cls in image.Classes)
                 {
@@ -64,6 +72,18 @@ public static class DexToJvmTranslator
         File.Move(tempJar, outputJarPath, overwrite: true);
         return classCount;
     }
+
+    /// <summary>Interfaces known to the translator: the platform ones apps commonly call statics on, plus the APK's own.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Interfaces = new(
+        new[]
+        {
+            "java/util/List", "java/util/Set", "java/util/Map", "java/util/Map$Entry", "java/util/Comparator",
+            "java/util/stream/Stream", "java/util/function/Function", "java/util/function/Predicate"
+        }.Select(name => KeyValuePair.Create(name, true)));
+
+    private static ushort StaticOrSpecialRef(JvmClassWriter cw, DexMethodInfo m) => Interfaces.ContainsKey(m.OwnerInternal)
+        ? cw.AddInterfaceMethodref(m.OwnerInternal, m.Name, m.Proto.JvmDescriptor)
+        : cw.AddMethodref(m.OwnerInternal, m.Name, m.Proto.JvmDescriptor);
 
     public static byte[] TranslateClass(DexImage dex, DexClassFull cls)
     {
@@ -729,7 +749,7 @@ public static class DexToJvmTranslator
                     if (invokeStatic)
                     {
                         jvmCode.Add(0xB8); // invokestatic
-                        EmitU2(jvmCode, cw.AddMethodref(m.OwnerInternal, m.Name, m.Proto.JvmDescriptor));
+                        EmitU2(jvmCode, StaticOrSpecialRef(cw, m));
                     }
                     else if (invokeInterface)
                     {
@@ -741,7 +761,7 @@ public static class DexToJvmTranslator
                     else if (invokeSpecial)
                     {
                         jvmCode.Add(0xB7); // invokespecial
-                        EmitU2(jvmCode, cw.AddMethodref(m.OwnerInternal, m.Name, m.Proto.JvmDescriptor));
+                        EmitU2(jvmCode, StaticOrSpecialRef(cw, m));
                     }
                     else
                     {

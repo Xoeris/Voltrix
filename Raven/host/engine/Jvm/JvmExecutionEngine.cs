@@ -38,7 +38,7 @@ public sealed class JvmExecutionEngine : IExecutionEngine
 
         string shimsJar = ResolveShimsJar(request.ShimsJarPath);
         string? nativeLib = ResolveNativeLib(request.NativeLibPath);
-        string translatedJar = Path.Combine(cacheDir, $"{pkg.FileSha256}.jar");
+        string translatedJar = Path.Combine(cacheDir, $"{pkg.FileSha256}-t2.jar");
 
         var transSw = Stopwatch.StartNew();
         if (!File.Exists(translatedJar))

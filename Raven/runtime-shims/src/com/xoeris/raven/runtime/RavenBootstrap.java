@@ -34,6 +34,7 @@ public final class RavenBootstrap {
         String appClassName = args.length >= 7 ? args[6] : "";
 
         dataDir.mkdirs();
+        if (apkFile != null) System.setProperty("raven.apk", apkFile.getAbsolutePath());
         // The app's "external storage" stays inside its own data unless the user names a folder to share with it.
         String external = System.getenv("RAVEN_EXTERNAL_STORAGE");
         System.setProperty("raven.external", external != null && !external.isEmpty() ? external : new File(dataDir, "storage").getAbsolutePath());
@@ -43,7 +44,7 @@ public final class RavenBootstrap {
         Resources resources = new Resources(resStore);
         Context appContext = new ContextWrapper(packageName, dataDir, resources);
 
-        android.app.Application application = createApplication(packageName, appClassName, appContext);
+        android.app.Application application = createApplication(packageName, appClassName, appContext, resStore.startupInitializers());
         ((ContextWrapper) appContext).setRavenApplication(application);
 
         Log.i(TAG, "Booting " + packageName + " -> " + entryClassName + " (mode=" + mode + ", dataDir=" + dataDir + ")");
@@ -164,7 +165,7 @@ public final class RavenBootstrap {
     }
 
     /** Instantiates the manifest's Application class (relative names resolve against the package) and runs its onCreate(). */
-    private static android.app.Application createApplication(String packageName, String className, Context base) throws Exception {
+    private static android.app.Application createApplication(String packageName, String className, Context base, java.util.List<String> initializers) throws Exception {
         String name = className == null ? "" : className.trim();
         if (name.startsWith(".")) name = packageName + name;
         android.app.Application app;
@@ -174,8 +175,49 @@ public final class RavenBootstrap {
             app = (android.app.Application) Class.forName(name).getDeclaredConstructor().newInstance();
         }
         app.attachRavenContext(base);
+        ((ContextWrapper) base).setRavenApplication(app);
+        declareToAppInitializer(initializers, app);
+        java.util.Set<Class<?>> done = new java.util.HashSet<>();
+        for (String initializer : initializers) {
+            try {
+                runInitializer(Class.forName(initializer), app, done);
+            } catch (Throwable t) {
+                Log.w(TAG, "Startup initializer " + initializer + " failed: " + t);
+                (t.getCause() != null ? t.getCause() : t).printStackTrace();
+            }
+        }
         app.onCreate();
         return app;
+    }
+
+    /** Tells androidx.startup's own registry which initializers the manifest declares; some check before running. */
+    @SuppressWarnings("unchecked")
+    private static void declareToAppInitializer(java.util.List<String> initializers, Context context) {
+        if (initializers.isEmpty()) return;
+        try {
+            Class<?> type = Class.forName("androidx.startup.AppInitializer");
+            Object registry = type.getMethod("getInstance", Context.class).invoke(null, context);
+            java.util.Set<Object> declared = new java.util.HashSet<>();
+            for (String name : initializers) declared.add(Class.forName(name));
+            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                if (!java.util.Set.class.isAssignableFrom(field.getType()) || !field.getName().equals("mDiscovered")) continue;
+                field.setAccessible(true);
+                ((java.util.Set<Object>) field.get(registry)).addAll(declared);
+            }
+        } catch (ReflectiveOperationException e) {
+            Log.w(TAG, "androidx.startup registry not available: " + e);
+        }
+    }
+
+    /** What androidx.startup does: an initializer's dependencies first, each class once. */
+    private static void runInitializer(Class<?> type, Context context, java.util.Set<Class<?>> done) throws Exception {
+        if (!done.add(type)) return;
+        Object initializer = type.getDeclaredConstructor().newInstance();
+        Object dependencies = type.getMethod("dependencies").invoke(initializer);
+        if (dependencies instanceof java.util.List<?>) {
+            for (Object dependency : (java.util.List<?>) dependencies) runInitializer((Class<?>) dependency, context, done);
+        }
+        type.getMethod("create", Context.class).invoke(initializer, context);
     }
 
     private static void runWaylandLoop(Activity activity, WaylandWindow window) {

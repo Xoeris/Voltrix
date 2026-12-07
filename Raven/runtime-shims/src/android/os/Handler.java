@@ -28,6 +28,12 @@ public class Handler extends com.xoeris.raven.gen.HandlerBase {
         this.queue = looper.getQueue();
     }
 
+    /** Hidden on Android, reached by reflection from androidx. There are no vsync barriers here, so every handler is "async". */
+    public Handler(Looper looper, Callback callback, boolean async) { this(looper, callback); }
+
+    public static Handler createAsync(Looper looper) { return new Handler(looper); }
+    public static Handler createAsync(Looper looper, Callback callback) { return new Handler(looper, callback); }
+
     public Looper getLooper() { return looper; }
 
     public void handleMessage(Message msg) {}

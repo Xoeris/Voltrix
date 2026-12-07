@@ -90,4 +90,13 @@ public class TextView extends com.xoeris.raven.gen.TextViewBase {
         }
         canvas.drawText(s, x, y, textPaint);
     }
+
+    private android.text.InputFilter[] filters = new android.text.InputFilter[0];
+
+    public android.text.InputFilter[] getFilters() { return filters; }
+
+    public void setFilters(android.text.InputFilter[] value) {
+        if (value == null) throw new IllegalArgumentException();
+        filters = value;
+    }
 }

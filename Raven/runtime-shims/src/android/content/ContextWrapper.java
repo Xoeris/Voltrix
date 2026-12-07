@@ -52,6 +52,16 @@ public class ContextWrapper extends com.xoeris.raven.gen.ContextWrapperBase {
     }
 
     @Override
+    public String getPackageCodePath() {
+        return System.getProperty("raven.apk", "");
+    }
+
+    @Override
+    public String getPackageResourcePath() {
+        return getPackageCodePath();
+    }
+
+    @Override
     public String getPackageName() {
         return base != null ? base.getPackageName() : packageName;
     }
@@ -126,6 +136,25 @@ public class ContextWrapper extends com.xoeris.raven.gen.ContextWrapperBase {
         if (base != null) return base.fileList();
         String[] list = getFilesDir().list();
         return list != null ? list : new String[0];
+    }
+
+    private android.app.ActivityManager activityManager;
+    private android.net.ConnectivityManager connectivityManager;
+
+    /** Services RAVEN does not provide stay null. */
+    @Override
+    public synchronized Object getSystemService(String name) {
+        if (base != null) return base.getSystemService(name);
+        if ("activity".equals(name)) {
+            if (activityManager == null) activityManager = new android.app.ActivityManager(packageName);
+            return activityManager;
+        }
+        if ("connectivity".equals(name)) {
+            if (connectivityManager == null) connectivityManager = new android.net.ConnectivityManager();
+            return connectivityManager;
+        }
+        if ("jobscheduler".equals(name)) return new com.xoeris.raven.runtime.RavenJobScheduler();
+        return super.getSystemService(name);
     }
 
     private ContentResolver contentResolver;
@@ -244,6 +273,7 @@ public class ContextWrapper extends com.xoeris.raven.gen.ContextWrapperBase {
         ai.packageName = String.valueOf(packageName);
         ai.enabled = true;
         ai.dataDir = dataDir != null ? dataDir.getPath() : null;
+        ai.sourceDir = ai.publicSourceDir = System.getProperty("raven.apk", "");
         return ai;
     }
 }
