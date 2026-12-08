@@ -99,7 +99,7 @@ public partial class DownloadViewModel : ViewModelBase
     [ObservableProperty] private bool _hasMultipleResults;
 
     // Persisted Download Options (synced with DownloadSettings)
-    [ObservableProperty] private int _selectedFormatIndex = 0;   // 0=MP3, 1=M4A, 2=FLAC, 3=OPUS, 4=OGG, 5=WAV
+    [ObservableProperty] private int _selectedFormatIndex = 6;   // 0=MP3, 1=M4A, 2=FLAC, 3=OPUS, 4=OGG, 5=WAV, 6=Original
     [ObservableProperty] private int _selectedQualityIndex = 1;  // 0=Best, 1=320k, 2=256k, 3=192k, 4=128k
     [ObservableProperty] private bool _embedAlbumArt = true;
     [ObservableProperty] private bool _cropAlbumArtSquare = true;
@@ -114,7 +114,7 @@ public partial class DownloadViewModel : ViewModelBase
     [ObservableProperty] private string _engineStatus = "";
     [ObservableProperty] private bool _isInstallingYtDlp;
 
-    public string[] FormatLabels { get; } = ["MP3", "M4A (AAC)", "FLAC (Lossless)", "OPUS", "OGG (Vorbis)", "WAV"];
+    public string[] FormatLabels { get; } = ["MP3", "M4A (AAC)", "FLAC (Lossless)", "OPUS", "OGG (Vorbis)", "WAV", "Original (best, no re-encode)"];
     public string[] QualityLabels { get; } = ["Best / Lossless", "320 kbps", "256 kbps", "192 kbps", "128 kbps"];
 
     public ObservableCollection<OnlineTrackResult> SearchResults { get; } = new();
@@ -145,7 +145,8 @@ public partial class DownloadViewModel : ViewModelBase
                 "opus" => 3,
                 "ogg" => 4,
                 "wav" => 5,
-                _ => 0,
+                "mp3" => 0,
+                _ => 6,
             };
             SelectedQualityIndex = ds.AudioBitrate.ToUpperInvariant() switch
             {
@@ -181,7 +182,8 @@ public partial class DownloadViewModel : ViewModelBase
             3 => "opus",
             4 => "ogg",
             5 => "wav",
-            _ => "mp3",
+            0 => "mp3",
+            _ => "original",
         };
         ds.AudioBitrate = SelectedQualityIndex switch
         {
@@ -219,7 +221,7 @@ public partial class DownloadViewModel : ViewModelBase
 
     public MusicDownloadOptions BuildOptions() => new()
     {
-        Format = (DownloadAudioFormat)Math.Clamp(SelectedFormatIndex, 0, 5),
+        Format = (DownloadAudioFormat)Math.Clamp(SelectedFormatIndex, 0, 6),
         Quality = (DownloadAudioQuality)Math.Clamp(SelectedQualityIndex, 0, 4),
         EmbedAlbumArt = EmbedAlbumArt,
         CropAlbumArtSquare = CropAlbumArtSquare,

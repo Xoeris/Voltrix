@@ -17,6 +17,8 @@ public enum DownloadAudioFormat
     Opus,
     Ogg,
     Wav,
+    /// <summary>Keeps the downloaded stream exactly as the source sent it (no re-encode), in a matching container.</summary>
+    Original,
 }
 
 public enum DownloadAudioQuality
@@ -30,7 +32,7 @@ public enum DownloadAudioQuality
 
 public sealed class MusicDownloadOptions
 {
-    public DownloadAudioFormat Format { get; set; } = DownloadAudioFormat.Mp3;
+    public DownloadAudioFormat Format { get; set; } = DownloadAudioFormat.Original;
     public DownloadAudioQuality Quality { get; set; } = DownloadAudioQuality.Kbps320;
     public bool EmbedAlbumArt { get; set; } = true;
     public bool CropAlbumArtSquare { get; set; } = true;
@@ -681,6 +683,13 @@ public sealed class MusicDownloadService
             bool lyricsEmbedded = false;
             string? ffmpeg = FindExecutable("ffmpeg");
 
+            // Original: the extension follows the codec the source actually sent (Opus, AAC, ...).
+            if (ffmpeg != null && options.Format == DownloadAudioFormat.Original)
+            {
+                ext = await OriginalExtensionAsync(ffmpeg, rawAudioPath, ct);
+                finalPath = UniquePath(Path.Combine(outDir, safeBase + "." + ext));
+            }
+
             if (ffmpeg != null)
             {
                 progress?.Report(new DownloadProgressReport { Percent = 84, Stage = $"Encoding {ext.ToUpperInvariant()} & embedding metadata..." });
@@ -1055,7 +1064,9 @@ public sealed class MusicDownloadService
         MusicDownloadOptions options,
         CancellationToken ct)
     {
-        bool supportsAttachedPic = options.Format is DownloadAudioFormat.Mp3 or DownloadAudioFormat.M4a or DownloadAudioFormat.Flac;
+        string finalExt = Path.GetExtension(finalPath).TrimStart('.').ToLowerInvariant();
+        bool supportsAttachedPic = options.Format is DownloadAudioFormat.Mp3 or DownloadAudioFormat.M4a or DownloadAudioFormat.Flac
+            || (options.Format == DownloadAudioFormat.Original && finalExt is "m4a" or "mp3" or "flac");
         bool embedArt = options.EmbedAlbumArt && supportsAttachedPic && rawArtPath != null && File.Exists(rawArtPath);
         string? artForEmbed = rawArtPath;
 
@@ -1141,6 +1152,12 @@ public sealed class MusicDownloadService
             case DownloadAudioFormat.Wav:
                 psi.ArgumentList.Add("-c:a"); psi.ArgumentList.Add("pcm_s16le");
                 break;
+            case DownloadAudioFormat.Original:
+                // Bit-exact copy of the source audio: no second lossy generation.
+                psi.ArgumentList.Add("-c:a"); psi.ArgumentList.Add("copy");
+                if (finalExt == "m4a") { psi.ArgumentList.Add("-movflags"); psi.ArgumentList.Add("+faststart"); }
+                if (finalExt == "mp3") { psi.ArgumentList.Add("-id3v2_version"); psi.ArgumentList.Add("3"); }
+                break;
         }
 
         void AddMeta(string key, string? val)
@@ -1171,8 +1188,9 @@ public sealed class MusicDownloadService
             {
                 // Standard lyrics tag recognized by ffmpeg across MP3 (USLT), M4A (©lyr), FLAC/OGG/OPUS (LYRICS)
                 AddMeta("lyrics", embedText);
-                if (options.Format is DownloadAudioFormat.Flac or DownloadAudioFormat.Ogg or DownloadAudioFormat.Opus
-                    && !string.IsNullOrWhiteSpace(lyrics.SyncedLyrics))
+                if ((options.Format is DownloadAudioFormat.Flac or DownloadAudioFormat.Ogg or DownloadAudioFormat.Opus
+                     || finalExt is "flac" or "ogg" or "opus")
+                    &&!string.IsNullOrWhiteSpace(lyrics.SyncedLyrics))
                 {
                     AddMeta("SYNCEDLYRICS", lyrics.SyncedLyrics);
                 }
@@ -1203,6 +1221,33 @@ public sealed class MusicDownloadService
         DownloadAudioFormat.Wav => "wav",
         _ => "mp3",
     };
+
+    /// <summary>The container that holds `rawAudioPath`'s codec without re-encoding, read from ffmpeg's probe.</summary>
+    private static async Task<string> OriginalExtensionAsync(string ffmpeg, string rawAudioPath, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(ffmpeg) { UseShellExecute = false, RedirectStandardError = true, CreateNoWindow = true };
+        psi.ArgumentList.Add("-hide_banner");
+        psi.ArgumentList.Add("-i");
+        psi.ArgumentList.Add(rawAudioPath);
+        string err = "";
+        try
+        {
+            using var p = Process.Start(psi);
+            if (p != null) { err = await p.StandardError.ReadToEndAsync(ct); await p.WaitForExitAsync(ct); }
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { }
+        var codec = Regex.Match(err, @"Audio:\s*([a-z0-9_]+)").Groups[1].Value;
+        return codec switch
+        {
+            "opus" => "opus",
+            "vorbis" => "ogg",
+            "aac" or "alac" => "m4a",
+            "mp3" => "mp3",
+            "flac" => "flac",
+            _ => "mka", // Matroska holds any codec as-is
+        };
+    }
 
     private static string BitrateFor(DownloadAudioQuality q) => q switch
     {

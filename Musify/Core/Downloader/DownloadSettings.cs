@@ -52,7 +52,7 @@ public sealed class DownloadSettings
 
     // Format (audio-only)
     public string AudioFormat { get; set; } = "default";
-    public string ConvertFormat { get; set; } = "mp3";
+    public string ConvertFormat { get; set; } = "original";
     public string AudioBitrate { get; set; } = "320K";
     public bool EmbedLyrics { get; set; } = true;
     public bool SaveLrcSidecar { get; set; } = true;

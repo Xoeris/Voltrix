@@ -100,7 +100,7 @@ public static class DownloaderSettingsPanel
         host.Children.Add(MakeExpanderCard("Format", "Audio format, quality, lyrics, merge audio streams, format sorting", body =>
         {
             AddCombo(body, "Convert audio format", "Target container/codec for extracted audio",
-                new[] { "none", "mp3", "m4a", "flac", "opus", "wav" }, s.ConvertFormat,
+                new[] { "original", "mp3", "m4a", "flac", "opus", "wav" }, s.ConvertFormat,
                 v => { s.ConvertFormat = v; s.Save(); });
             AddCombo(body, "Audio bitrate", "Target bitrate for lossy formats",
                 new[] { "0 (Best)", "320K", "256K", "192K", "128K" }, s.AudioBitrate,
