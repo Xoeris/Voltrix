@@ -46,7 +46,7 @@ internal sealed record RenderJob(int Width, int Height, int Fps, string? Audio, 
         if (o < 0 || o + 1 >= args.Length) throw new ArgumentException("--output \"/path\" is required.");
         var output = Path.GetFullPath(args[o + 1]);
         if (!output.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
-            output = Path.Combine(output, $"Voltrix-Showcase-{match.Groups[1].Value.ToLowerInvariant()}-{fps}-{DateTime.Now:yyyyMMdd-HHmmss}.mp4");
+            output = Path.Combine(output, $"Voltrix-Showcase-{(args.Contains("--v2") ? "V2-" : "")}{match.Groups[1].Value.ToLowerInvariant()}-{fps}-{DateTime.Now:yyyyMMdd-HHmmss}.mp4");
         if (File.Exists(output)) throw new ArgumentException($"Output already exists: {output}");
         return new RenderJob(width, height, fps, audio, start, output);
     }
@@ -70,6 +70,7 @@ internal sealed class Recorder : IDisposable
     public Recorder(RenderJob job, Film film)
     {
         (_job, _film) = (job, film);
+        film.Detail = Math.Max(1, job.Width / Film.W);
         _total = (int)Math.Ceiling(film.Duration * job.Fps);
         _partial = job.Output[..^4] + ".part.mp4";
         _pixels = new SKBitmap(new SKImageInfo(job.Width, job.Height, SKColorType.Bgra8888, SKAlphaType.Premul));

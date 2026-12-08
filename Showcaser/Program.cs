@@ -11,12 +11,15 @@ internal static class Program
     public static (string Dir, float[] Times)? Frames { get; private set; }
     public static string RepoRoot { get; private set; } = "";
     public static RenderJob? Render { get; private set; }
+    /// <summary>--v2: play the second cut (FilmV2.cs).</summary>
+    public static bool V2 { get; private set; }
 
     [STAThread]
     public static void Main(string[] args)
     {
         StartFullscreen = args.Contains("--fullscreen") || args.Contains("-f");
         if (args.Contains("--once")) LoopPlayback = false;
+        V2 = args.Contains("--v2");
         var dump = Array.IndexOf(args, "--dump-textures");
         if (dump >= 0 && dump + 1 < args.Length) DumpDir = args[dump + 1];
         var stills = Array.IndexOf(args, "--frames");

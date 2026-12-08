@@ -53,14 +53,15 @@ public partial class App : Application
             Directory.Delete(cache, true);
 
             var film = new Film(textures, Program.RepoRoot);
+            // Stills are drawn the way a 1080p render draws them.
+            if (Program.Frames is not null) film.Detail = 1;
             if (Program.Frames is { } frames)
             {
                 // Offscreen stills for checking the film without a display.
                 Directory.CreateDirectory(frames.Dir);
                 foreach (var time in frames.Times)
                 {
-                    using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(960, 540));
-                    surface.Canvas.Scale(.5f);
+                    using var surface = SkiaSharp.SKSurface.Create(new SkiaSharp.SKImageInfo(1920, 1080));
                     var watch = System.Diagnostics.Stopwatch.StartNew();
                     film.Draw(surface.Canvas, time);
                     surface.Canvas.Flush();

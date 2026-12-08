@@ -10,7 +10,8 @@ namespace Voltrix.Showcaser;
 /// </summary>
 internal sealed class Music : IDisposable
 {
-    private const float Offset = 34;
+    // V2 is cut to a different track, from a different point.
+    private static float Offset => Program.V2 ? 47.33f + Film.V2Skip : 34;
     private readonly string? _file = Environment.GetEnvironmentVariable("SHOWCASER_MUSIC");
     private Process? _player;
     private float _last;

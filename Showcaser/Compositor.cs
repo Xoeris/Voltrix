@@ -58,6 +58,14 @@ float4 main(float2 p) {
     public static void Funnel(SKCanvas c, SKImage picture, SKRect window, SKPoint hole, float t)
     {
         if (t >= .999f) return;
+        if (t <= .001f)
+        {
+            // Resting open: no warp, so draw it plainly with smooth edges. The shader's own edge
+            // breaks into stray dashes when the camera tilts it.
+            using var smooth = new SKPaint { IsAntialias = true };
+            c.DrawImage(picture, window, Fx.Smooth, smooth);
+            return;
+        }
         static float Ease(float x) { x = Fx.Clamp(x); return x * x * (3 - 2 * x); }
         var below = hole.Y >= window.MidY;
         float nearEdge = below ? window.Bottom : window.Top, farEdge = below ? window.Top : window.Bottom;
@@ -128,7 +136,8 @@ float4 main(float2 p) {
             ["wave_alpha"] = MathF.Sin(MathF.PI * Fx.Clamp(progress)),
         };
         using var a = old.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, Fx.Smooth);
-        using var b = next.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, Fx.Smooth);
+        using var b = next.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, Fx.Smooth,
+            SKMatrix.CreateScale(Film.W / next.Width, Film.H / next.Height));
         var children = new SKRuntimeEffectChildren(Wave) { ["tex"] = a, ["next"] = b };
         using var shader = Wave.ToShader(uniforms, children);
         using var paint = new SKPaint { Shader = shader };

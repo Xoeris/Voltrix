@@ -78,7 +78,8 @@ internal sealed partial class Film
         {
             var p = Spring(t, start + i * .1f, .5f, .75f);
             if (p <= 0) continue;
-            var row = SKRect.Create(r.Left + 24 * s + (1 - p) * 40 * s, r.Top + (112 + i * 70) * s, r.Width - 48 * s, 58 * s);
+            // Rows rise into place; sliding sideways left them visibly out of line while staggering in.
+            var row = SKRect.Create(r.Left + 24 * s, r.Top + (112 + i * 70 + (1 - p) * 24) * s, r.Width - 48 * s, 58 * s);
             Fill(c, row, 14 * s, i == picked ? Hex(_p.Accent, .95f) : White(.12f * Clamp(p)));
             Text(c, Networks[i], row.Left + 20 * s, row.MidY + 7 * s, 19 * s, i == picked ? Hex(_p.Ink) : White(Clamp(p)), align: SKTextAlign.Left);
         }
@@ -111,8 +112,7 @@ internal sealed partial class Film
         }
         if (_desktop is null)
         {
-            var info = new SKImageInfo((int)W, (int)H);
-            using var surface = (_gpu is null ? null : SKSurface.Create(_gpu, false, info)) ?? SKSurface.Create(info);
+            using var surface = Layer(W, H, Full1);
             surface.Canvas.Clear(SKColors.Transparent);
             PaintDesktop(surface.Canvas, 8, 0);
             _desktop = surface.Snapshot();
@@ -409,13 +409,13 @@ internal sealed partial class Film
         ModeIcon(c, picked, 520, Cy - 40, 360 * swell * Spring(t, .1f, .5f, .65f), colour);
         Text(c, "Programming", 520, Cy + 250, 70, White());
         SKPoint At(float x, float y) => new(r.Left + x * scale, r.Top + y * scale);
-        var gamepad = At(128, 172);
-        var red = At(108, 287);
+        var gamepad = At(128, 169);
+        var red = At(108, 283);
         var name = At(37, 106);
         Text(c, "Programming", name.X, name.Y, 14 * scale, White(), align: SKTextAlign.Left);
-        var chosen = t < 1.35f ? At(44, 172) : gamepad;
+        var chosen = t < 1.35f ? At(44, 169) : gamepad;
         using (var outline = new SKPaint { Color = Hex(_p.Accent), Style = SKPaintStyle.Stroke, StrokeWidth = 2 * scale, IsAntialias = true })
-            c.DrawRoundRect(SKRect.Create(chosen.X - 17 * scale, chosen.Y - 17 * scale, 34 * scale, 34 * scale), 3 * scale, 3 * scale, outline);
+            c.DrawRoundRect(SKRect.Create(chosen.X - 17.7f * scale, chosen.Y - 17.7f * scale, 35.4f * scale, 35.4f * scale), 3 * scale, 3 * scale, outline);
         if (t >= 2.35f)
         {
             using var ring = new SKPaint { Color = White(), Style = SKPaintStyle.Stroke, StrokeWidth = 3 * scale, IsAntialias = true };
@@ -479,8 +479,7 @@ internal sealed partial class Film
         var icon = SKRect.Create(Cx - 70, 905, 140, 140);
         var hole = new SKPoint(icon.MidX, icon.MidY);
 
-        var info = new SKImageInfo((int)window.Width, (int)window.Height);
-        _window ??= (_gpu is null ? null : SKSurface.Create(_gpu, false, info)) ?? SKSurface.Create(info);
+        _window ??= Layer(window.Width, window.Height, Full1);
         var w = _window.Canvas;
         w.Clear(SKColors.Transparent);
         var r = SKRect.Create(0, 0, window.Width, window.Height);

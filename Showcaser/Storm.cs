@@ -88,7 +88,8 @@ float4 main(float2 p) {
             ["tint_ring"] = new[] { tint.Red / 255f, tint.Green / 255f, tint.Blue / 255f, Fx.Seg(p, 0, .08f) * (1 - Fx.Seg(p, .85f, 1)) },
             ["time"] = time,
         };
-        using var scene = old.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, Fx.Smooth);
+        using var scene = old.ToShader(SKShaderTileMode.Decal, SKShaderTileMode.Decal, Fx.Smooth,
+            SKMatrix.CreateScale(Film.W / old.Width, Film.H / old.Height));
         var children = new SKRuntimeEffectChildren(Effect) { ["tex"] = scene };
         using var shader = Effect.ToShader(uniforms, children);
         using var paint = new SKPaint { Shader = shader };

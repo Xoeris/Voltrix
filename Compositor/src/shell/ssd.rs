@@ -567,7 +567,7 @@ struct CachedAvaloniaControls {
     last_checked: Instant,
 }
 
-/// The render thread only reads cached pixels with `try_lock`; all filesystem
+/// The render thread only holds this lock to read cached pixels; all filesystem
 /// metadata checks and image decoding happen on worker threads.
 type DecodeCache = Mutex<HashMap<PathBuf, CachedAvaloniaControls>>;
 
@@ -578,9 +578,9 @@ fn avalonia_frame_buffer(file_name: &str) -> Option<MemoryRenderBuffer> {
         .join(format!("voltrix-frame-{}", std::process::id()))
         .join(file_name);
     let cache = CACHE.get_or_init(|| Arc::new(Mutex::new(HashMap::new()))).clone();
-    // Never wait for a worker or perform file I/O while rendering. If the
-    // cache is briefly busy, omit this decoration for the current frame.
-    let Ok(mut guard) = cache.try_lock() else { return None; };
+    // No file I/O happens while rendering, and workers hold this lock only to store a result,
+    // so wait for it: giving up here drew the fallback buttons for a frame (a visible flicker).
+    let Ok(mut guard) = cache.lock() else { return None; };
     let entry = guard.entry(path.clone()).or_insert_with(|| CachedAvaloniaControls {
         modified: None,
         ready: None,

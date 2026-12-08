@@ -13,7 +13,7 @@ internal sealed partial class Film
     public const float W = 1920, H = 1080;
     private const float Cx = W / 2, Cy = H / 2;
 
-    private enum World { Night, Day, Hex, Mode }
+    private enum World { Night, Day, Hex, Mode, Void }
 
     private sealed record Palette(string Void, string Deep, string Mid, string Light, string Accent, string DayBase, string Ink);
 
@@ -33,6 +33,25 @@ internal sealed partial class Film
 
     public float Duration { get; }
 
+    /// <summary>
+    /// Pixels per stage unit for an offline render, which draws every layer at the output size.
+    /// Zero means live playback, which keeps its cheaper reduced-size layers.
+    /// </summary>
+    public float Detail { get; set; }
+
+    private float Full1 => Detail > 0 ? Detail : 1;
+
+    /// <summary>An off-screen layer covering w×h stage units, drawn in stage coordinates.</summary>
+    private SKSurface Layer(float w, float h, float pixels)
+    {
+        var info = new SKImageInfo((int)MathF.Round(w * pixels), (int)MathF.Round(h * pixels));
+        var surface = (_gpu is null ? null : SKSurface.Create(_gpu, false, info)) ?? SKSurface.Create(info);
+        surface.Canvas.Scale(pixels);
+        return surface;
+    }
+
+    private static SKMatrix ToStage(SKImage image) => SKMatrix.CreateScale(W / image.Width, H / image.Height);
+
     public Film(Textures textures, string repoRoot)
     {
         _tex = textures;
@@ -44,25 +63,27 @@ internal sealed partial class Film
                 if (Fx.Load(path) is { } icon) _icons.Add(icon);
         _musify = Fx.Load(Path.Combine(icons, "voltrix-musify.png")) ?? Fx.Load(Path.Combine(icons, "voltrix-msc.png")) ?? _icons.FirstOrDefault();
         _soft = textures.Get("wallpaper") is { } wall ? Soften(wall) : null;
-        _shots = Timeline().Select(s => (s.Item1 + Breathe, s.Item2, s.Item3)).ToArray();
+        _shots = (Program.V2 ? TimelineV2() : Timeline()).Select(s => (s.Item1 + (Program.V2 ? 0 : Breathe), s.Item2, s.Item3)).ToArray();
         Duration = _shots.Sum(s => s.Length);
     }
 
     private readonly SKImage? _soft;
+    private SKImage? _sharp;
 
     /// <summary>A small, lightly blurred copy: what Crystal on the wallpaper refracts.</summary>
-    private static SKImage Soften(SKImage wallpaper)
+    private static SKImage Soften(SKImage wallpaper, int width = 640, float blur = 3)
     {
-        using var surface = SKSurface.Create(new SKImageInfo(640, 360));
-        using var filter = SKImageFilter.CreateBlur(3, 3, SKShaderTileMode.Clamp);
+        var height = width * 9 / 16;
+        using var surface = SKSurface.Create(new SKImageInfo(width, height));
+        using var filter = SKImageFilter.CreateBlur(blur, blur, SKShaderTileMode.Clamp);
         using var paint = new SKPaint { ImageFilter = filter };
-        surface.Canvas.DrawImage(wallpaper, new SKRect(0, 0, 640, 360), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
+        surface.Canvas.DrawImage(wallpaper, new SKRect(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
         using var dim = new SKPaint { Color = new SKColor(7, 6, 10, 56) };
-        surface.Canvas.DrawRect(0, 0, 640, 360, dim);
+        surface.Canvas.DrawRect(0, 0, width, height, dim);
         return surface.Snapshot();
     }
 
-    private const float Change = 1.35f;
+    private static float Change => 1.35f;
     /// <summary>Extra time on every shot, so nothing feels rushed around the longer transitions.</summary>
     private const float Breathe = .6f;
     private const float OldDetail = .65f;
@@ -77,6 +98,16 @@ internal sealed partial class Film
         // Separate surface: the mode shot uses the full-size one itself.
         var info = new SKImageInfo((int)W, (int)H);
         using var target = (gpu is null ? null : SKSurface.Create(gpu, false, info)) ?? SKSurface.Create(info);
+        if (Program.V2)
+        {
+            for (var sample = 0; sample < 10; sample++)
+            {
+                Draw(target.Canvas, Duration * (sample + .5f) / 10f, gpu);
+                target.Canvas.Flush();
+            }
+            gpu?.Flush();
+            return;
+        }
         var start = 0f;
         for (var i = 0; i < _shots.Length; i++)
         {
@@ -93,6 +124,17 @@ internal sealed partial class Film
     }
 
     public void Draw(SKCanvas c, float time, GRContext? gpu = null)
+    {
+        if (!Program.V2)
+        {
+            Frame(c, time, gpu);
+            return;
+        }
+        _gpu = gpu;
+        DrawContinuousV2(c, time);
+    }
+
+    private void Frame(SKCanvas c, float time, GRContext? gpu)
     {
         _gpu = gpu;
         time = Math.Clamp(time, 0, Duration - .001f);
@@ -116,8 +158,7 @@ internal sealed partial class Film
             else
             {
                 // Zenith wave: one distortion ring leaves the new shot behind it.
-                var info = new SKImageInfo((int)W, (int)H);
-                _next ??= (_gpu is null ? null : SKSurface.Create(_gpu, false, info)) ?? SKSurface.Create(info);
+                _next ??= Layer(W, H, Full1);
                 Scene(_next.Canvas, index, t, time, 1);
                 _next.Canvas.Flush();
                 using (var next = _next.Snapshot())
@@ -141,10 +182,19 @@ internal sealed partial class Film
         // The light field is soft, so a quarter-size render is enough, and doubles as the glass backdrop.
         _back.Canvas.Save();
         _back.Canvas.Scale(.25f);
-        Backdrop(_back.Canvas, _world, time, t);
+        Backdrop(_back.Canvas, _world, time, t, _soft);
         _back.Canvas.Restore();
         using var back = _back.Snapshot();
-        Image(c, back, new SKRect(0, 0, W, H));
+        if (Detail > 0)
+        {
+            if (_sharp is null && _tex.Get("wallpaper") is { } wall)
+                _sharp = Soften(wall, (int)(W * Detail), 0.6f * Detail);
+            c.Save();
+            c.ClipRect(new SKRect(0, 0, W, H));
+            Backdrop(c, _world, time, t, _sharp);
+            c.Restore();
+        }
+        else Image(c, back, new SKRect(0, 0, W, H));
         _crystal.Backdrop(back, SKMatrix.CreateScale(4, 4));
 
         c.Save();
@@ -160,12 +210,8 @@ internal sealed partial class Film
 
     private SKImage Leaving(int index, float t, float time)
     {
-        var info = new SKImageInfo((int)(W * OldDetail), (int)(H * OldDetail));
-        _freeze ??= (_gpu is null ? null : SKSurface.Create(_gpu, false, info)) ?? SKSurface.Create(info);
-        _freeze.Canvas.Save();
-        _freeze.Canvas.Scale(OldDetail);
+        _freeze ??= Layer(W, H, Detail > 0 ? Detail : OldDetail);
         Scene(_freeze.Canvas, index, t, time, 1);
-        _freeze.Canvas.Restore();
         _freeze.Canvas.Flush();
         return _freeze.Snapshot();
     }
@@ -213,9 +259,7 @@ internal sealed partial class Film
 
     private SKSurface Full()
     {
-        if (_full is not null) return _full;
-        var info = new SKImageInfo((int)W, (int)H);
-        return _full = (_gpu is null ? null : SKSurface.Create(_gpu, false, info)) ?? SKSurface.Create(info);
+        return _full ??= Layer(W, H, Full1);
     }
 
     // ----- light worlds -----
@@ -230,16 +274,22 @@ internal sealed partial class Film
         c.Restore();
     }
 
-    private void Backdrop(SKCanvas c, World world, float time, float local)
+    private void Backdrop(SKCanvas c, World world, float time, float local, SKImage? wallpaper)
     {
         var s = MathF.Sin(time * .9f);
         var k = MathF.Cos(time * .7f);
         switch (world)
         {
-            case World.Day when _soft is not null:
+            case World.Void:
+                // Black, with two soft bands of the accent drifting slowly.
+                c.Clear(Hex(_p.Void));
+                Streak(c, 1560 + s * 160, 120 + k * 80, 900, 190, -32 + k * 8, Hex(_p.Mid, .38f));
+                Streak(c, 260 + k * 140, 1000 + s * 60, 760, 170, -24 + s * 8, Hex(_p.Mid, .28f));
+                break;
+            case World.Day when wallpaper is not null:
                 // The bright scenes stand on the wallpaper, so the clear glass has something to bend.
                 c.Clear(Hex(_p.Void));
-                Cover(c, _soft, SKRect.Create(-60 + s * 40, -34 + k * 24, W + 120, H + 68));
+                Cover(c, wallpaper, SKRect.Create(-60 + s * 40, -34 + k * 24, W + 120, H + 68));
                 Fill(c, new SKRect(-100, -100, W + 100, H + 100), 0, Hex("#0B0910", .12f));
                 break;
             case World.Day:

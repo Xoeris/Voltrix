@@ -74,7 +74,7 @@ internal sealed partial class Film
     }
 
     private void FilewaveScene(SKCanvas c, float t) => AppScene(c, t, "Filewave", "fw1",
-        new[] { new Tap(1.2f, 1008, 172, "fw2"), new Tap(2.4f, 286, 172, "fw3") }, Array.Empty<Typed>(), 1.05f, 0, 0);
+        new[] { new Tap(1.2f, 1008, 172, "fw2"), new Tap(2.4f, 286, 172, "fw3") }, Array.Empty<Typed>());
 
     private void MusifyScene(SKCanvas c, float t) => AppScene(c, t, "Musify", "ms1",
         new[] { new Tap(1.2f, 568, 444, "ms2"), new Tap(2.6f, 72, 232, "ms3") }, Array.Empty<Typed>());
@@ -87,9 +87,9 @@ internal sealed partial class Film
         new[] { new Tap(1.4f, -1, -1, "xc2"), new Tap(3.0f, -1, -1, "xc3") },
         new[]
         {
-            new Typed(.8f, 1.4f, "xc2", new SKRect(210, 46, 240, 66)),
-            new Typed(2.0f, 3.0f, "xc3", new SKRect(210, 84, 330, 103)),
-        }, 2.1f, 0, 0);
+            new Typed(.8f, 1.4f, "xc2", new SKRect(420, 92, 480, 132)),
+            new Typed(2.0f, 3.0f, "xc3", new SKRect(420, 168, 660, 206)),
+        });
 
     private void SettingsScene(SKCanvas c, float t) => AppScene(c, t, "Settings", "st1",
         new[] { new Tap(1.3f, 96, 108, "st2"), new Tap(2.8f, 548, 601, "st2") }, Array.Empty<Typed>());
