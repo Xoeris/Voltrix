@@ -13,6 +13,7 @@ if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
     printf '  %s --render-<quality>-<fps>-mute --output "/path/to/output"\n' "$0"
     printf '  quality: 720p, 1080p, 1440p (or 2k), 4k    fps: 1-240    --start-<seconds>: where the audio begins (default 0)\n'
     printf '  --output: a folder, or a file name ending in .mp4 (existing files are never overwritten)\n'
+    printf '  --splits: render each scene to its own file, in a new folder\n'
     printf 'Example:\n  %s --render-4k-60-audio "$HOME/Music/song.mp3" --start-34 --output "$HOME/Videos"\n' "$0"
     exit 0
 fi

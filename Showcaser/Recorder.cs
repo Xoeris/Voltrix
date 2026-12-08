@@ -7,13 +7,14 @@ using SkiaSharp;
 namespace Voltrix.Showcaser;
 
 /// <summary>What <c>--render-&lt;quality&gt;-&lt;fps&gt;-audio|mute</c> asks for.</summary>
-internal sealed record RenderJob(int Width, int Height, int Fps, string? Audio, float AudioStart, string Output)
+internal sealed record RenderJob(int Width, int Height, int Fps, string? Audio, float AudioStart, string Output, bool Splits)
 {
     public const string Usage =
         "Render to a video file:\n" +
         "  --render-<quality>-<fps>-audio \"/path/to/audio\" [--start-<seconds>] --output \"/path/to/folder-or-file.mp4\"\n" +
         "  --render-<quality>-<fps>-mute --output \"/path/to/folder-or-file.mp4\"\n" +
-        "  quality: 720p, 1080p, 1440p (or 2k), 4k    fps: 1-240    --start-34 begins the audio 34 s in (default 0)";
+        "  quality: 720p, 1080p, 1440p (or 2k), 4k    fps: 1-240    --start-34 begins the audio 34 s in (default 0)\n" +
+        "  --splits    one file per scene, in a new folder";
 
     /// <summary>Null when no render was asked for; throws <see cref="ArgumentException"/> on a bad request.</summary>
     public static RenderJob? Parse(string[] args)
@@ -47,8 +48,16 @@ internal sealed record RenderJob(int Width, int Height, int Fps, string? Audio, 
         var output = Path.GetFullPath(args[o + 1]);
         if (!output.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
             output = Path.Combine(output, $"Voltrix-Showcase-{(args.Contains("--v2") ? "V2-" : args.Contains("--v3") ? "V3-" : "")}{match.Groups[1].Value.ToLowerInvariant()}-{fps}-{DateTime.Now:yyyyMMdd-HHmmss}.mp4");
-        if (File.Exists(output)) throw new ArgumentException($"Output already exists: {output}");
-        return new RenderJob(width, height, fps, audio, start, output);
+        var splits = args.Contains("--splits");
+        if (splits)
+        {
+            // The name becomes a folder holding one video per scene.
+            output = output[..^4];
+            if (File.Exists(output) || Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+                throw new ArgumentException($"Output folder already has files: {output}");
+        }
+        else if (File.Exists(output)) throw new ArgumentException($"Output already exists: {output}");
+        return new RenderJob(width, height, fps, audio, start, output, splits);
     }
 }
 
@@ -58,7 +67,9 @@ internal sealed class Recorder : IDisposable
     private readonly RenderJob _job;
     private readonly Film _film;
     private readonly int _total;
-    private readonly string _partial;
+    /// <summary>The files to write and the frames each one holds: the whole film, or one per scene.</summary>
+    private readonly (string Path, int First, int End)[] _parts;
+    private int _part;
     private readonly Stopwatch _watch = Stopwatch.StartNew();
     private readonly SKBitmap _pixels;
     private readonly byte[] _buffer;
@@ -72,12 +83,19 @@ internal sealed class Recorder : IDisposable
         (_job, _film) = (job, film);
         film.Detail = Math.Max(1, job.Width / Film.W);
         _total = (int)Math.Ceiling(film.Duration * job.Fps);
-        _partial = job.Output[..^4] + ".part.mp4";
+        int FrameAt(float seconds) => Math.Min(_total, (int)Math.Ceiling(seconds * job.Fps - 1e-3f));
+        _parts = job.Splits
+            ? film.Segments().Select(s => (Path.Combine(job.Output, s.Name + ".mp4"), FrameAt(s.Start), FrameAt(s.End)))
+                .Where(p => p.Item3 > p.Item2).ToArray()
+            : new[] { (job.Output, 0, _total) };
+        // Rounding must not leave a frame behind at the very end.
+        _parts[^1].End = _total;
         _pixels = new SKBitmap(new SKImageInfo(job.Width, job.Height, SKColorType.Bgra8888, SKAlphaType.Premul));
         _buffer = new byte[_pixels.ByteCount];
     }
 
     public bool Finished { get; private set; }
+    private string Partial => _parts[_part].Path[..^4] + ".part.mp4";
     public float Time => _frame / (float)_job.Fps;
 
     /// <summary>Renders frames for a short slice, then returns so the window can show progress.</summary>
@@ -86,10 +104,10 @@ internal sealed class Recorder : IDisposable
         if (Finished) return;
         var info = _pixels.Info;
         _surface ??= (gpu is null ? null : SKSurface.Create(gpu, true, info)) ?? SKSurface.Create(info);
-        _ffmpeg ??= Start();
         var slice = Stopwatch.StartNew();
         do
         {
+            _ffmpeg ??= Start();
             var c = _surface.Canvas;
             c.Save();
             c.Clear(SKColors.Black);
@@ -103,6 +121,7 @@ internal sealed class Recorder : IDisposable
             Marshal.Copy(_pixels.GetPixels(), _buffer, 0, _buffer.Length);
             _ffmpeg.StandardInput.BaseStream.Write(_buffer);
             _frame++;
+            if (_frame >= _parts[_part].End) FinishPart();
         } while (_frame < _total && slice.ElapsedMilliseconds < 100);
 
         if (_watch.Elapsed.TotalSeconds - _reported >= 5 || _frame >= _total)
@@ -111,34 +130,41 @@ internal sealed class Recorder : IDisposable
             var left = _watch.Elapsed.TotalSeconds / _frame * (_total - _frame);
             Console.WriteLine($"rendered {_frame}/{_total} frames ({100 * _frame / _total}%), about {left / 60:0.0} min left");
         }
-        if (_frame >= _total) Finish();
+        if (_frame >= _total)
+        {
+            Finished = true;
+            Console.WriteLine($"saved {_job.Output} ({_watch.Elapsed.TotalMinutes:0.0} min)");
+        }
     }
 
     private Process Start()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_job.Output)!);
+        var (path, first, end) = _parts[_part];
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var start = new ProcessStartInfo("ffmpeg") { RedirectStandardInput = true, UseShellExecute = false };
         void Add(params string[] values) { foreach (var v in values) start.ArgumentList.Add(v); }
-        var seconds = (_total / (double)_job.Fps).ToString("0.###", CultureInfo.InvariantCulture);
+        var seconds = ((end - first) / (double)_job.Fps).ToString("0.###", CultureInfo.InvariantCulture);
         Add("-hide_banner", "-loglevel", "error", "-y",
             "-f", "rawvideo", "-pix_fmt", "bgra", "-s", $"{_job.Width}x{_job.Height}", "-r", _job.Fps.ToString(), "-i", "-");
         if (_job.Audio is { } audio)
             // A short track is padded with silence so the video is never cut off.
-            Add("-ss", _job.AudioStart.ToString(CultureInfo.InvariantCulture), "-i", audio,
+            // Each scene's file carries the stretch of music that plays under it.
+            Add("-ss", (_job.AudioStart + first / (double)_job.Fps).ToString("0.###", CultureInfo.InvariantCulture), "-i", audio,
                 "-map", "0:v:0", "-map", "1:a:0", "-af", "apad", "-c:a", "aac", "-b:a", "256k");
-        Add("-t", seconds, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", _partial);
-        Console.WriteLine($"rendering {_job.Width}x{_job.Height} at {_job.Fps} fps to {_job.Output}");
+        Add("-t", seconds, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", Partial);
+        Console.WriteLine($"rendering {_job.Width}x{_job.Height} at {_job.Fps} fps to {path}");
         return Process.Start(start) ?? throw new InvalidOperationException("ffmpeg did not start.");
     }
 
-    private void Finish()
+    private void FinishPart()
     {
         _ffmpeg!.StandardInput.Close();
         _ffmpeg.WaitForExit();
         if (_ffmpeg.ExitCode != 0) throw new InvalidOperationException($"ffmpeg failed with code {_ffmpeg.ExitCode}.");
-        File.Move(_partial, _job.Output);
-        Finished = true;
-        Console.WriteLine($"saved {_job.Output} ({_watch.Elapsed.TotalMinutes:0.0} min)");
+        File.Move(Partial, _parts[_part].Path);
+        _ffmpeg.Dispose();
+        _ffmpeg = null;
+        if (_part < _parts.Length - 1) _part++;
     }
 
     /// <summary>Stops an unfinished render and removes its partial file.</summary>
@@ -147,7 +173,7 @@ internal sealed class Recorder : IDisposable
         if (!Finished && _ffmpeg is not null)
         {
             try { _ffmpeg.Kill(); _ffmpeg.WaitForExit(); } catch (InvalidOperationException) { }
-            if (File.Exists(_partial)) File.Delete(_partial);
+            if (File.Exists(Partial)) File.Delete(Partial);
             Console.WriteLine("render cancelled");
         }
     }
