@@ -46,7 +46,7 @@ internal sealed record RenderJob(int Width, int Height, int Fps, string? Audio, 
         if (o < 0 || o + 1 >= args.Length) throw new ArgumentException("--output \"/path\" is required.");
         var output = Path.GetFullPath(args[o + 1]);
         if (!output.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase))
-            output = Path.Combine(output, $"Voltrix-Showcase-{(args.Contains("--v2") ? "V2-" : "")}{match.Groups[1].Value.ToLowerInvariant()}-{fps}-{DateTime.Now:yyyyMMdd-HHmmss}.mp4");
+            output = Path.Combine(output, $"Voltrix-Showcase-{(args.Contains("--v2") ? "V2-" : args.Contains("--v3") ? "V3-" : "")}{match.Groups[1].Value.ToLowerInvariant()}-{fps}-{DateTime.Now:yyyyMMdd-HHmmss}.mp4");
         if (File.Exists(output)) throw new ArgumentException($"Output already exists: {output}");
         return new RenderJob(width, height, fps, audio, start, output);
     }

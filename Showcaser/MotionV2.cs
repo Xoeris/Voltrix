@@ -74,7 +74,7 @@ internal sealed partial class Film
         Vignette(c);
         c.Restore();
 
-        var black = Seg(time, V2Duration - .6f, V2Duration);
+        var black = Program.Cuts ? 0 : Seg(time, V2Duration - .6f, V2Duration);
         if (black > 0) Fill(c, new SKRect(0, 0, W, H), 0, Ink.WithAlpha((byte)(255 * black)));
     }
 
@@ -172,7 +172,7 @@ internal sealed partial class Film
         var beat = (t - FirstBeat) / BeatLength;
         var pulse = beat > 0 ? MathF.Exp(-(beat % 2) * 3) : 0;
         var stretch = Hit(t, BarTime(2), 9, .75f);
-        var flood = InOut(Seg(t, length - 2 * BeatLength, length));
+        var flood = Program.Cuts ? 0 : InOut(Seg(t, length - 2 * BeatLength, length));
         var wobble = 22 * MathF.Sin((t - BarTime(3)) * 26) * (t > BarTime(3) ? MathF.Exp(-(t - BarTime(3)) * 5) : 0);
         var width = Lerp(46 * Hit(t, FirstBeat) * (1 + .35f * pulse), W, stretch);
         var height = Lerp(Lerp(46 * Hit(t, FirstBeat) * (1 + .35f * pulse), 6, Clamp(stretch)), H + 40, flood);
@@ -194,7 +194,7 @@ internal sealed partial class Film
         Text(c, "your space, your world", Cx, Cy + 210, 70, Ink.WithAlpha((byte)(255 * Seg(t, BarLength * 1.5f, BarLength * 2))), bold: false);
         var dot = new SKPoint(Cx - 20 + Measure("VOLTRIX", size) / 2 + 40, Cy + 62);
         var land = Hit(t, BeatLength * 4);
-        var grow = In(Seg(t, length - 2 * BeatLength, length));
+        var grow = Program.Cuts ? 0 : In(Seg(t, length - 2 * BeatLength, length));
         Burst(c, dot.X, dot.Y, t - BeatLength * 4, 120, Ink);
         Disc(c, dot.X, Lerp(dot.Y - 500, dot.Y, land), Lerp(22 * Clamp(land * 3), 2300, grow), Ink);
         c.Restore();
@@ -234,7 +234,7 @@ internal sealed partial class Film
                 }
             Set(c, "1920 × 1080", box.Right, box.Bottom + 48, 26, Cream, Mono, SKTextAlign.Right);
             // On the way out the word flies through the camera.
-            var through = In(Seg(u, each - 1.5f * BeatLength, each));
+            var through = Program.Cuts ? 0 : In(Seg(u, each - 1.5f * BeatLength, each));
             c.Save();
             Zoom(c, 1 + 14 * through, Cx, Cy);
             Text(c, "WORLD", Cx, Cy + 100, 290 * Math.Max(.01f, p), Cream.WithAlpha((byte)(255 * (1 - Seg(through, .75f, 1)))));
@@ -282,7 +282,7 @@ internal sealed partial class Film
         Burst(c, r.MidX, r.MidY, u, Math.Max(b.Width, b.Height) * .75f, Gold2);
 
         // The finished desktop closes into a bar that wipes into the next scene.
-        var close = InOut(Seg(t, BarTime(18) - BarTime(12) - 2 * BeatLength, BarTime(18) - BarTime(12)));
+        var close = Program.Cuts ? 0 : InOut(Seg(t, BarTime(18) - BarTime(12) - 2 * BeatLength, BarTime(18) - BarTime(12)));
         c.Save();
         Zoom(c, 1 + .006f * t, Cx, Cy);
         r = new SKRect(r.Left - 260 * close, Lerp(r.Top, Cy - 14, close), r.Right + 260 * close, Lerp(r.Bottom, Cy + 14, close));
@@ -321,8 +321,8 @@ internal sealed partial class Film
     {
         var length = BarTime(24) - BarTime(18);
         // The bar from the last scene opens to uncover this one.
-        var open = Hit(t, 0, 9, .85f);
-        var collapse = InOut(Seg(t, length - 2 * BeatLength, length));
+        var open = Program.Cuts ? 1 : Hit(t, 0, 9, .85f);
+        var collapse = Program.Cuts ? 0 : InOut(Seg(t, length - 2 * BeatLength, length));
         Flat(c, Ink);
         Glow(c, Cx, Cy + 200, 1100, Deep.WithAlpha(200));
         var card = SKRect.Create(Cx - 560, Cy - 260, 1120, 520);
@@ -379,7 +379,7 @@ internal sealed partial class Film
         var desk = Desk();
         var slam = 2 * BarLength;
         var since = t - slam;
-        var leave = In(Seg(t, length - 2 * BeatLength, length));
+        var leave = Program.Cuts ? 0 : In(Seg(t, length - 2 * BeatLength, length));
 
         // The camera swings round while the pieces arrive, faces front for the hit, then leans away again.
         var yaw = (Lerp(-62, 0, InOut(Seg(t, 0, slam))) + 22 * InOut(Seg(t, slam + BeatLength, length))) * MathF.PI / 180;
@@ -490,7 +490,7 @@ internal sealed partial class Film
         var index = Math.Min(Showcased.Length - 1, (int)(t / each));
         var u = t - index * each;
         var dark = index % 2 == 0;
-        var wipe = InOut(Seg(u, 0, 1.5f * BeatLength));
+        var wipe = Program.Cuts ? 1 : InOut(Seg(u, 0, 1.5f * BeatLength));
 
         if (wipe < 1) AppCard(index - 1, u + each);
         c.Save();
@@ -541,7 +541,7 @@ internal sealed partial class Film
         var index = Math.Min(ModeWords.Length - 1, (int)(t / each));
         var u = t - index * each;
         Flat(c, index == 0 ? Ink : Hex(ModeWords[index - 1].Colour));
-        var open = InOut(Seg(u, 0, 1.5f * BeatLength));
+        var open = Program.Cuts ? 1 : InOut(Seg(u, 0, 1.5f * BeatLength));
         Disc(c, Cx, Cy, 1150 * open, Hex(ModeWords[index].Colour));
         var p = Math.Max(.01f, Hit(u, BeatLength * .5f));
         var ink = index == 0 ? Ink : Cream;
@@ -566,7 +566,7 @@ internal sealed partial class Film
         var gather = InOut(Seg(t, 0, burstAt));
         var since = t - burstAt;
         var fly = since > 0 ? 1 - MathF.Exp(-since * 2.6f) : 0;
-        var collapse = InOut(Seg(t, length - 2 * BeatLength, length));
+        var collapse = Program.Cuts ? 0 : InOut(Seg(t, length - 2 * BeatLength, length));
         var random = new Random(7);
         using var dot = new SKPaint { IsAntialias = true, BlendMode = SKBlendMode.Plus };
         for (var i = 0; i < 700; i++)
@@ -600,9 +600,9 @@ internal sealed partial class Film
         const float size = 170;
         var name = Measure("VOLTRIX", size);
         var left = Cx - (200 + 50 + name) / 2;
-        var settle = InOut(Seg(t, 0, 2 * BeatLength));
+        var settle = Program.Cuts ? 1 : InOut(Seg(t, 0, 2 * BeatLength));
         var dot = new SKPoint(Lerp(Cx, left + 250 + name + 38, settle), Lerp(Cy, Cy + 28, settle));
-        Ring(c, Cx, Cy, 900 * Out(Seg(t, 0, .8f)), 10 * (1 - Seg(t, 0, .8f)), Gold2.WithAlpha((byte)(255 * (1 - Seg(t, 0, .8f)))));
+        if (!Program.Cuts) Ring(c, Cx, Cy, 900 * Out(Seg(t, 0, .8f)), 10 * (1 - Seg(t, 0, .8f)), Gold2.WithAlpha((byte)(255 * (1 - Seg(t, 0, .8f)))));
         Disc(c, dot.X, dot.Y, Lerp(24, 18, settle), Gold2);
         Mark(c, left + 100, Cy - 30, 200 * Math.Max(0, Hit(t, BeatLength)), 1);
         Masked(c, "VOLTRIX", left + 250 + name / 2, Cy + 45, size, t, BeatLength * 2, Cream);

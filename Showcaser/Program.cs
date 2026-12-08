@@ -13,6 +13,13 @@ internal static class Program
     public static RenderJob? Render { get; private set; }
     /// <summary>--v2: play the second cut (FilmV2.cs).</summary>
     public static bool V2 { get; private set; }
+    /// <summary>Scenes meet on hard cuts, ready for transitions added in an editor; --transitions restores them.</summary>
+    public static bool Cuts { get; private set; }
+    /// <summary>--v3: the thirty numbered variants (VariantsV3.cs).</summary>
+    public static bool V3 { get; private set; }
+    /// <summary>--pick-2,5,9: play only these V3 variants, in this order.</summary>
+    public static int[] Pick { get; private set; } = Array.Empty<int>();
+    public static bool NoLabel { get; private set; }
 
     [STAThread]
     public static void Main(string[] args)
@@ -20,6 +27,11 @@ internal static class Program
         StartFullscreen = args.Contains("--fullscreen") || args.Contains("-f");
         if (args.Contains("--once")) LoopPlayback = false;
         V2 = args.Contains("--v2");
+        V3 = args.Contains("--v3");
+        Cuts = V3 || !args.Contains("--transitions");
+        NoLabel = args.Contains("--no-label");
+        if (args.FirstOrDefault(a => a.StartsWith("--pick-", StringComparison.Ordinal)) is { } pick)
+            Pick = pick["--pick-".Length..].Split(',').Select(v => int.TryParse(v, out var n) ? n : 0).ToArray();
         var dump = Array.IndexOf(args, "--dump-textures");
         if (dump >= 0 && dump + 1 < args.Length) DumpDir = args[dump + 1];
         var stills = Array.IndexOf(args, "--frames");

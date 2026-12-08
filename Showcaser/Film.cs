@@ -63,7 +63,7 @@ internal sealed partial class Film
                 if (Fx.Load(path) is { } icon) _icons.Add(icon);
         _musify = Fx.Load(Path.Combine(icons, "voltrix-musify.png")) ?? Fx.Load(Path.Combine(icons, "voltrix-msc.png")) ?? _icons.FirstOrDefault();
         _soft = textures.Get("wallpaper") is { } wall ? Soften(wall) : null;
-        _shots = (Program.V2 ? TimelineV2() : Timeline()).Select(s => (s.Item1 + (Program.V2 ? 0 : Breathe), s.Item2, s.Item3)).ToArray();
+        _shots = (Program.V3 ? TimelineV3() : Program.V2 ? TimelineV2() : Timeline()).Select(s => (s.Item1 + (Program.V2 || Program.V3 ? 0 : Breathe), s.Item2, s.Item3)).ToArray();
         Duration = _shots.Sum(s => s.Length);
     }
 
@@ -142,7 +142,7 @@ internal sealed partial class Film
         var t = time;
         while (t >= _shots[index].Length) t -= _shots[index++].Length;
 
-        if (index > 0 && t < Change)
+        if (index > 0 && t < Change && !Program.Cuts)
         {
             // The old shot keeps living (at reduced detail, to stay cheap) while it leaves.
             using var old = Leaving(index - 1, _shots[index - 1].Length + t, time);
@@ -166,8 +166,9 @@ internal sealed partial class Film
             }
         }
         else Scene(c, index, t, time, 1);
+        if (Program.V3) VariantLabel(c, index);
 
-        var black = Math.Max(1 - Seg(time, 0, .35f), Seg(time, Duration - .7f, Duration));
+        var black = Program.Cuts ? 0 : Math.Max(1 - Seg(time, 0, .35f), Seg(time, Duration - .7f, Duration));
         if (black > 0)
         {
             using var fade = new SKPaint { Color = Hex(_p.Void, black) };
