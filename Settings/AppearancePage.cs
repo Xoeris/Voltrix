@@ -174,6 +174,20 @@ internal sealed class AppearancePage : SettingsPage
             Ui.Report(effectsStatus, result.Ok, result.Ok ? $"Theme set to {label}." : result.Message);
         }, primary: true);
 
+        var desktopBox = new ComboBox { MinWidth = 170 };
+        string[] desktopValues = { "voltrix", "windows11", "macos" };
+        desktopBox.Items.Add("Voltrix (default)");
+        desktopBox.Items.Add("Windows 11 style");
+        desktopBox.Items.Add("macOS style");
+        var desktopPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "voltrix", "desktop-theme.json");
+        var desktopText = File.Exists(desktopPath) ? File.ReadAllText(desktopPath) : "";
+        desktopBox.SelectedIndex = desktopText.Contains("\"windows11\"") ? 1 : desktopText.Contains("\"macos\"") ? 2 : 0;
+        var applyDesktop = Ui.Action("Apply", async () =>
+        {
+            var result = await Shell.Vlt("set", "desktop-theme", desktopValues[Math.Max(0, desktopBox.SelectedIndex)]);
+            Ui.Report(effectsStatus, result.Ok, result.Ok ? "Desktop theme changed." : result.Message);
+        }, primary: true);
+
         var cursorBox = new TextBox { Watermark = "/path/to/cursor.xcurs", MinWidth = 180 };
         var cursorSize = new NumericUpDown { Minimum = 0.5m, Maximum = 4.0m, Increment = 0.25m, Value = 1.0m, FormatString = "0.00", Width = 120 };
         _cursorBox = cursorBox;
@@ -205,6 +219,7 @@ internal sealed class AppearancePage : SettingsPage
             Ui.Card("Effects & cursor",
                 Ui.Row("Panel blur quality", "Choose how shell and app panels blur behind windows.", Ui.Buttons(blurBox, applyBlur)),
                 Ui.Row("Panel material", "Switch between Crystal and Glass panel styling.", Ui.Buttons(blurStyleBox, applyBlurStyle)),
+                Ui.Row("Desktop theme", "Voltrix, a Windows 11 style taskbar, or a macOS style menu bar and dock.", Ui.Buttons(desktopBox, applyDesktop)),
                 Ui.Row("Panel theme", "Switch between Sharped (Sci-Fi) and Rounded panel shapes.", Ui.Buttons(themeBox, applyTheme)),
                 Ui.Row("Cursor theme", "Apply a custom Xoeris .xcurs cursor theme or restore the default.", cursorRow),
                 Ui.Row("Cursor scale", "Scale cursor size (e.g. 1.00 = default, 1.50 = 36px).",

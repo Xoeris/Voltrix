@@ -93,10 +93,19 @@ pub(crate) fn maximized_geometry(mut geometry: Rectangle<i32, Logical>) -> Recta
     let edge_gap = std::fs::read_to_string(config_dir.join("voltrix/display.json")).ok()
         .and_then(|text| text.split_once("\"window_maximized\"")?.1.split_once(':')?.1.trim_start().split(|c: char| !c.is_ascii_digit()).next()?.parse::<i32>().ok())
         .filter(|value| (0..=1000).contains(value)).unwrap_or(DEFAULT_EDGE_GAP);
-    geometry.loc.x += SIDEBAR_WIDTH + edge_gap;
-    geometry.loc.y += edge_gap;
-    geometry.size.w = (geometry.size.w - SIDEBAR_WIDTH - edge_gap * 2).max(1);
-    geometry.size.h = (geometry.size.h - edge_gap * 2).max(1);
+    // Space the desktop theme occupies (Launcher/MainWindow.DesktopTheme.cs): left, top, bottom.
+    let theme = std::fs::read_to_string(config_dir.join("voltrix/desktop-theme.json")).unwrap_or_default();
+    let (left, top, bottom) = if theme.contains("\"windows11\"") {
+        (0, 0, 52)
+    } else if theme.contains("\"macos\"") {
+        (0, 34, 84)
+    } else {
+        (SIDEBAR_WIDTH, 0, 0)
+    };
+    geometry.loc.x += left + edge_gap;
+    geometry.loc.y += top + edge_gap;
+    geometry.size.w = (geometry.size.w - left - edge_gap * 2).max(1);
+    geometry.size.h = (geometry.size.h - top - bottom - edge_gap * 2).max(1);
     geometry
 }
 

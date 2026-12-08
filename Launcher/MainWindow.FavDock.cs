@@ -137,6 +137,7 @@ public partial class MainWindow
 
     private void SetFavDockVisible(bool visible)
     {
+        if (visible && CustomTheme) return;
         _favDockLeaveTimer.Stop();
         if (_favDockTargetVisible == visible) return;
         _favDockTargetVisible = visible;

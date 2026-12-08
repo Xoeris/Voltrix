@@ -317,7 +317,7 @@ public partial class MainWindow : Window
             if (!IslandSwipeBusy && Environment.TickCount64 >= _islandPlaybackVisibleUntil && !DynamicIslandShell.IsPointerOver && !IslandEdgeTrigger.IsPointerOver)
             {
                 SetDynamicIslandExpanded(false);
-                MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
+                if (!IslandPinned) MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
                 PublishOverlayRegions();
             }
         };
@@ -383,6 +383,10 @@ public partial class MainWindow : Window
             ScreenshotFlash.IsVisible = false;
         };
         _dockStateTimer.Tick += (_, _) => RefreshDockState();
+        // The desktop theme is re-read once a second, so `vlt set desktop-theme` applies live.
+        var themeWatch = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        themeWatch.Tick += (_, _) => ApplyDesktopTheme();
+        themeWatch.Start();
         _overlayRegionTimer.Tick += (_, _) => { RefreshOverlayPointer(); RefreshFullscreenSidebarState(); RefreshWorkspaces(); PublishOverlayRegions(); if (GlassPanel.RealtimeMode) PublishBlurRegions(); };
         _overlayRegionTimer.Start();
         LoadWallpaper();
@@ -760,6 +764,7 @@ public partial class MainWindow : Window
             : kind is "audio" or "settings" or "power"
                 ? new Thickness(76, 0, 0, 16)
             : new Thickness(76, 16, 0, 0);
+        PlaceQuickPanelForTheme();
         var quickAnchor = GetQuickPanelAnchor(kind);
         if (kind == "hardware")
         {
@@ -4984,6 +4989,8 @@ public partial class MainWindow : Window
                 NotificationCompact, NotificationPanel, DrawerPanel, AdvancedDrawerPanel, DockPanel, MiniDock, FavDock, DynamicIslandShell, PowerPanel, PowerBlur, CaptureMenu, HardwarePopup, BrightnessPopup, DockUnpinMenu, WindowTitlebarMenu, RecentAppsPanel
             };
             if (_modeConfigPanel is not null) list.Add(_modeConfigPanel);
+            if (_themeBar is not null) list.Add(_themeBar);
+            if (_themeDock is not null) list.Add(_themeDock);
             _glassPanelsCache = list.ToArray();
         }
         return _glassPanelsCache;
@@ -5490,6 +5497,8 @@ public partial class MainWindow : Window
         }
 
         Add(SidebarShell);
+        if (_themeBar is not null) Add(_themeBar);
+        if (_themeDock is not null) Add(_themeDock);
         Add(WiFiLoginPanel);
         if (_fullscreenAppActive && !_fullscreenSidebarRevealed)
             AddActivation(new Rect(0, 0, 4, DesktopRoot.Bounds.Height));
@@ -5607,6 +5616,7 @@ public partial class MainWindow : Window
                     ? new Thickness(railWidth + panelGutter, 0, 0, panelGutter)
                 : new Thickness(railWidth + panelGutter, panelGutter, 0, 0);
             SystemQuickPanel.MaxHeight = Math.Min(QuickPanelMaximumHeight, Math.Max(1, height - panelGutter * 2));
+            PlaceQuickPanelForTheme();
             PerformanceQuickPanel.Height = SystemQuickPanel.Height;
             PerformanceQuickPanel.MaxHeight = SystemQuickPanel.MaxHeight;
             PerformanceQuickPanel.Padding = new Thickness(quickPanelInset);
@@ -5793,7 +5803,7 @@ public partial class MainWindow : Window
             if (!isOwner || (!DynamicIslandShell.IsPointerOver && !IslandEdgeTrigger.IsPointerOver))
             {
                 SetDynamicIslandExpanded(false);
-                MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
+                if (!IslandPinned) MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
                 PublishOverlayRegions();
             }
         }
@@ -5877,7 +5887,7 @@ public partial class MainWindow : Window
         IslandMediaClock.Text = timeText;
         IslandMediaDate.Text = dateText;
         var enabled = IslandEnabled;
-        DynamicIslandShell.IsVisible = IslandEdgeTrigger.IsVisible = enabled;
+        DynamicIslandShell.IsVisible = IslandEdgeTrigger.IsVisible = enabled && _desktopTheme != DesktopTheme.Windows11;
     }
 
     private void DynamicIsland_PointerEntered(object? sender, PointerEventArgs e)
@@ -5940,7 +5950,7 @@ public partial class MainWindow : Window
             var point = e.GetPosition(DynamicIslandShell);
             if (ReferenceEquals(sender, IslandEdgeTrigger) && new Rect(DynamicIslandShell.Bounds.Size).Contains(point)) return;
             SetDynamicIslandExpanded(false);
-            MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
+            if (!IslandPinned) MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
             PublishOverlayRegions();
         }
     }
@@ -6541,6 +6551,7 @@ public partial class MainWindow : Window
 
     private void SetMiniDockVisible(bool visible)
     {
+        if (visible && CustomTheme) return;
         _miniDockLeaveTimer.Stop();
         if (_miniDockTargetVisible == visible) return;
         _miniDockTargetVisible = visible;
@@ -7060,7 +7071,7 @@ public partial class MainWindow : Window
         HideHardwarePopupAnimated();
         HideBrightnessPopupAnimated();
         TrayOverflowPanel.IsVisible = false;
-        MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
+        if (!IslandPinned) MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
         MorphAnimator.MorphCloseToEdge(NotificationCompact, MorphEdge.Top, hideOnComplete: false);
         _overlayRegionSignature = "";
         PublishOverlayRegions();
@@ -7377,7 +7388,7 @@ public partial class MainWindow : Window
                 else if (ReferenceEquals(panel, DynamicIslandShell))
                 {
                     SetDynamicIslandExpanded(false);
-                    MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
+                    if (!IslandPinned) MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
                 }
                 else if (ReferenceEquals(panel, NotificationCompact)) MorphAnimator.MorphCloseToEdge(NotificationCompact, MorphEdge.Top, hideOnComplete: false);
                 else if (ReferenceEquals(panel, NotificationPanel) && _notificationPanelTargetVisible) SetNotificationPanelVisible(false);
@@ -7531,7 +7542,7 @@ public partial class MainWindow : Window
         if (!_notificationDragActive && Environment.TickCount64 >= _islandPlaybackVisibleUntil)
         {
             SetDynamicIslandExpanded(false);
-            MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
+            if (!IslandPinned) MorphAnimator.MorphCloseToEdge(DynamicIslandShell, MorphEdge.Top, hideOnComplete: false);
             PublishOverlayRegions();
         }
         if (_fullscreenAppActive) SetFullscreenSidebarRevealed(false);
@@ -8929,6 +8940,7 @@ public partial class MainWindow : Window
 
     private void SetDockVisible(bool visible)
     {
+        if (visible && CustomTheme) return;
         _dockLeaveTimer.Stop();
         if (_dockTargetVisible == visible) return;
         _dockTargetVisible = visible;

@@ -262,6 +262,8 @@ public partial class MainWindow
 
     private void UpdateSidebarInvertedCorners(bool rounded)
     {
+        // No sidebar in the other desktop themes, so no corners reaching out of it.
+        rounded &= !CustomTheme;
         var shell = this.FindControl<GlassPanel>("SidebarShell");
         if (_sidebarTopInvertedCorner is null)
         {

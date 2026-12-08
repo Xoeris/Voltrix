@@ -43,11 +43,14 @@ public sealed class GlassPanel : Decorator
     private static readonly HashSet<string> DockLike = new(StringComparer.OrdinalIgnoreCase)
         { "DockPanel", "MiniDock", "FavDock", "FavDockPanel", "FavDockShell" };
 
+    /// <summary>Keep <c>CornerRadius</c> as given (bars of the other desktop themes).</summary>
+    public bool ExactCorners { get; set; }
+
     private CornerRadius EffectiveCornerRadius
     {
         get
         {
-            if (!RoundedTheme) return CornerRadius;
+            if (!RoundedTheme || ExactCorners) return CornerRadius;
             if (IsSidebarShell) return new CornerRadius(0);
             if (ChamferBottomCorners) return new CornerRadius(0, 0, 18, 18);          // Island / Notiland
             if (ChamferTopCorners || (Name is not null && DockLike.Contains(Name)))   // Dock / MiniDock / FavDock

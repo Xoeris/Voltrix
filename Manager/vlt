@@ -96,6 +96,7 @@ HELP = """Usage:
   vlt set blur realtime|high|balanced|wallpaper|off   # panel blur quality (balanced is the default); vlt get blur shows it
   vlt set recording audio system|mic|both|none          # sound in screen recordings (system = what the computer plays; default system)
   vlt set blur-style glass|crystal                    # panel material (Crystal is the default)
+  vlt set desktop-theme voltrix|windows11|macos       # desktop layout: Voltrix, taskbar, or menu bar and dock; vlt get desktop-theme
   vlt set theme light|dark                           # global Light/Dark mode for Voltrix apps
   vlt set memory zram off|25%|50%|100%|<N>G         # compressed RAM swap (like Windows memory compression); vlt get memory shows usage
   vlt set memory swapfile off|<N>G                  # disk swap file used after zram (like the Windows page file)
@@ -1970,6 +1971,24 @@ def main():
         except OSError:
             text = ""
         print("glass" if '"glass"' in text else "crystal")
+        return 0
+    if args[:2] == ["set", "desktop-theme"]:
+        if len(args) != 3 or args[2] not in {"voltrix", "windows11", "macos"}:
+            print("Usage: vlt set desktop-theme voltrix|windows11|macos", file=sys.stderr)
+            return 2
+        target = config_dir() / "desktop-theme.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text('{"theme": "%s"}\n' % args[2])
+        temporary.replace(target)
+        print(f"Desktop theme set to {args[2]}. The desktop picks it up within a second.")
+        return 0
+    if args[:2] == ["get", "desktop-theme"]:
+        try:
+            text = (config_dir() / "desktop-theme.json").read_text()
+        except OSError:
+            text = ""
+        print("windows11" if '"windows11"' in text else "macos" if '"macos"' in text else "voltrix")
         return 0
     if args[:2] == ["set", "theme"]:
         if len(args) != 3 or args[2] not in {"rounded", "sharped"}:
