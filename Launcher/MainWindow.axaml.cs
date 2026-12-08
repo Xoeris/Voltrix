@@ -772,14 +772,14 @@ public partial class MainWindow : Window
             PerformanceQuickPanel.Height = SystemQuickPanel.Height;
             PerformanceQuickPanel.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
             PerformanceQuickPanel.Margin = new Thickness(76, 0, 0, 16);
-            MorphAnimator.MorphOpen(HardwareButton, PerformanceQuickPanel, DesktopRoot);
+            MorphAnimator.MorphOpen(ThemeAnchor(HardwareButton), PerformanceQuickPanel, DesktopRoot);
             _ = Task.Run(async () =>
             {
                 await Task.Delay(50);
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (_quickPanelKind == "hardware")
-                        MorphAnimator.MorphOpen(HardwareButton, SystemQuickPanel, DesktopRoot);
+                        MorphAnimator.MorphOpen(ThemeAnchor(HardwareButton), SystemQuickPanel, DesktopRoot);
                 });
             });
         }
@@ -794,7 +794,8 @@ public partial class MainWindow : Window
 
     }
 
-    private Control GetQuickPanelAnchor(string? kind) => kind switch
+    // In the other desktop themes the panel morphs out of the bar button that opened it.
+    private Control GetQuickPanelAnchor(string? kind) => ThemeAnchor(kind switch
     {
         "wifi" => NetworkButton,
         "bluetooth" => BluetoothButton,
@@ -805,7 +806,7 @@ public partial class MainWindow : Window
         "settings" => SettingsButton,
         "power" => PowerButton,
         _ => NetworkButton
-    };
+    });
 
     private async void CloseQuickPanel()
     {
@@ -3537,6 +3538,8 @@ public partial class MainWindow : Window
         Launch(CreateSettingsApp());
     }
 
+    private Control? _powerAnchor;
+
     private void ShowPowerOverlay()
     {
         var generation = ++_powerOverlayTransitionGeneration;
@@ -3546,7 +3549,8 @@ public partial class MainWindow : Window
         PowerPanel.Wallpaper = _backdropBitmap ?? _wallpaperBitmap;
         PowerOverlay.Opacity = 1;
         PowerOverlay.IsVisible = true;
-        var powerAnchor = this.FindControl<Control>("PowerButton") ?? (Control)HardwareButton;
+        var powerAnchor = ThemeAnchor(this.FindControl<Control>("PowerButton") ?? (Control)HardwareButton);
+        _powerAnchor = powerAnchor;
         MorphAnimator.MorphOpen(powerAnchor, PowerPanel, DesktopRoot);
     }
 
@@ -3556,7 +3560,9 @@ public partial class MainWindow : Window
         if (!PowerOverlay.IsVisible) return Task.CompletedTask;
         var generation = ++_powerOverlayTransitionGeneration;
         var tcs = new TaskCompletionSource();
-        var powerAnchor = this.FindControl<Control>("PowerButton") ?? (Control)HardwareButton;
+        // Back into whatever it opened from (a theme's power button may have been rebuilt since).
+        var powerAnchor = _powerAnchor is { } opened && opened.IsAttachedToVisualTree()
+            ? opened : ThemeAnchor(this.FindControl<Control>("PowerButton") ?? (Control)HardwareButton);
         MorphAnimator.MorphClose(PowerPanel, powerAnchor, DesktopRoot, () =>
         {
             if (generation == _powerOverlayTransitionGeneration)
@@ -5277,7 +5283,7 @@ public partial class MainWindow : Window
         if (anchorPoint is { } pt)
             MorphAnimator.MorphOpenFromPoint(pt, TrayContextMenuPanel, DesktopRoot);
         else
-            MorphAnimator.MorphOpen(SidebarShell, TrayContextMenuPanel, DesktopRoot);
+            MorphAnimator.MorphOpen(ThemeAnchor(SidebarShell), TrayContextMenuPanel, DesktopRoot);
     }
 
     private void HideTrayContextMenu()
@@ -5287,7 +5293,7 @@ public partial class MainWindow : Window
         ++_trayMenuTransitionGeneration;
         _trayMenuLeaveTimer.Stop();
         TrayContextMenuPanel.IsHitTestVisible = false;
-        MorphAnimator.MorphClose(TrayContextMenuPanel, SidebarShell, DesktopRoot);
+        MorphAnimator.MorphClose(TrayContextMenuPanel, ThemeAnchor(SidebarShell), DesktopRoot);
     }
 
     private void PositionTrayContextMenu(Point point)
@@ -5303,7 +5309,8 @@ public partial class MainWindow : Window
         TrayContextMenuPanel.Width = width;
         TrayContextMenuPanel.Padding = SystemQuickPanel.Padding;
         // The same insets the Wi-Fi and the other quick panels open with: 76 from the left edge (rail 60 + 16), 16 from the others.
-        const double PanelLeftInset = 76, PanelInset = 16;
+        const double PanelInset = 16;
+        var PanelLeftInset = CustomTheme ? PanelInset : 76;   // no rail to clear in the other themes
         left = Math.Clamp(left, PanelLeftInset, Math.Max(PanelLeftInset, DesktopRoot.Bounds.Width - width - PanelInset));
         top = Math.Clamp(top, PanelInset, Math.Max(PanelInset, DesktopRoot.Bounds.Height - height - PanelInset));
         TrayContextMenuPanel.Margin = new Thickness(left, top, 0, 0);
@@ -5634,6 +5641,7 @@ public partial class MainWindow : Window
             NotificationPanel.Width = Math.Min(280, Math.Max(240, width - panelGutter * 2));
             NotificationPanel.Height = Math.Min(374, Math.Max(240, height - panelGutter * 2));
             NotificationPanel.Margin = new Thickness(0, 0, panelGutter, 0);
+            PlaceOverlaysForTheme();
             DrawerPanel.Width = Math.Max(180, Math.Min(width - railWidth - 32, 460));
             DrawerPanel.Height = Math.Min(height - 48, Math.Clamp(height * 0.63, 300, 460));
             DockPanel.Width = Math.Max(260, Math.Min(width - railWidth - 36, 800));
@@ -5783,7 +5791,7 @@ public partial class MainWindow : Window
                     SetDynamicIslandExpanded(false);
                     DynamicIslandCompactContent.IsVisible = false;
                     IslandPlaybackCompact.IsVisible = true;
-                    MorphAnimator.MorphOpenFromEdge(DynamicIslandShell, MorphEdge.Top);
+                    OpenIslandMorph();
                     PublishOverlayRegions();
                 }
             }
@@ -5888,6 +5896,7 @@ public partial class MainWindow : Window
         IslandMediaDate.Text = dateText;
         var enabled = IslandEnabled;
         DynamicIslandShell.IsVisible = IslandEdgeTrigger.IsVisible = enabled && _desktopTheme != DesktopTheme.Windows11;
+        PlaceIslandFillets();
     }
 
     private void DynamicIsland_PointerEntered(object? sender, PointerEventArgs e)
@@ -5895,7 +5904,7 @@ public partial class MainWindow : Window
         if (!IslandEnabled) return;
         _dynamicIslandHideTimer.Stop();
         _notificationToastTimer.Stop();
-        MorphAnimator.MorphOpenFromEdge(DynamicIslandShell, MorphEdge.Top);
+        OpenIslandMorph();
         PublishOverlayRegions();
     }
 
@@ -6021,11 +6030,11 @@ public partial class MainWindow : Window
         {
             _dynamicIslandHideTimer.Stop();
             SetDynamicIslandExpanded(false);
-            MorphAnimator.MorphOpenFromEdge(NotificationPanel, MorphEdge.Top);
+            MorphAnimator.MorphOpenFromEdge(NotificationPanel, ThemeEdge(MorphEdge.Top));
         }
         else
         {
-            MorphAnimator.MorphCloseToEdge(NotificationPanel, MorphEdge.Top, () =>
+            MorphAnimator.MorphCloseToEdge(NotificationPanel, ThemeEdge(MorphEdge.Top), () =>
             {
                 _overlayRegionSignature = "";
                 PublishOverlayRegions();
@@ -6190,12 +6199,12 @@ public partial class MainWindow : Window
             LayoutIslandPages(0, animate: false);
             IslandPlaybackCompact.IsVisible = false;
             DynamicIslandCompactContent.IsVisible = true;
-            MorphAnimator.MorphOpenFromEdge(DynamicIslandShell, MorphEdge.Top);
+            OpenIslandMorph();
         }
         _dynamicIslandExpanded = expanded;
         var targetIslandWidth = Math.Min(expanded ? 490.0 : 390.0, Math.Max(220, DesktopRoot.Bounds.Width - 32));
         var targetIslandHeight = expanded ? (_activeIslandNotification is null ? 236.0 : 178.75) : 50.0;   // the media card needs the iOS layout's four rows
-        MorphAnimator.MorphSize(DynamicIslandShell, targetIslandWidth, targetIslandHeight, onComplete: () =>
+        MorphAnimator.MorphSize(DynamicIslandShell, targetIslandWidth, targetIslandHeight, options: IslandPinned ? IslandSpring(targetIslandWidth, targetIslandHeight) : null, onComplete: () =>
         {
             _overlayRegionSignature = "";
             PublishOverlayRegions();
@@ -6212,6 +6221,7 @@ public partial class MainWindow : Window
         DynamicIslandCompactContent.Opacity = expanded ? 0 : 1;
         DynamicIslandCompactContent.IsHitTestVisible = !expanded;
         DynamicIslandExpandedContent.Opacity = expanded ? 1 : 0;
+        if (expanded && IslandPinned) RevealIslandContent();
         DynamicIslandExpandedContent.IsHitTestVisible = expanded;
         DynamicIslandMediaContent.IsVisible = _activeIslandNotification is null;
         DynamicIslandNotificationContent.IsVisible = _activeIslandNotification is not null;
@@ -8895,7 +8905,7 @@ public partial class MainWindow : Window
         return 0;
     }
 
-    private bool _drawerOpenedFromDock;
+    private Control? _drawerAnchor;
 
     private void SetAppsDrawerVisible(bool visible)
     {
@@ -8911,9 +8921,11 @@ public partial class MainWindow : Window
             _drawerHideTimer.Stop();
             AppsDrawer.IsVisible = true;
             _drawerTranslate.Y = 0;
-            _drawerOpenedFromDock = DockPanel.IsVisible && DockPanel.Bounds.Width >= 2 && DockPanel.Bounds.Height >= 2;
-            if (_drawerOpenedFromDock)
-                MorphAnimator.MorphOpen(DockPanel, DrawerPanel, DesktopRoot);
+            // The dock on the Voltrix desktop; the apps button of the taskbar or menu bar in the other themes.
+            _drawerAnchor = CustomTheme ? ThemeAnchorOrNull()
+                : DockPanel.IsVisible && DockPanel.Bounds.Width >= 2 && DockPanel.Bounds.Height >= 2 ? DockPanel : null;
+            if (_drawerAnchor is not null)
+                MorphAnimator.MorphOpen(_drawerAnchor, DrawerPanel, DesktopRoot);
             else
                 MorphAnimator.MorphOpenFromEdge(DrawerPanel, MorphEdge.Bottom);
             DrawerPanel.InvalidateVisual();
@@ -8925,14 +8937,15 @@ public partial class MainWindow : Window
         else
         {
             _drawerHideTimer.Stop();
-            var closeToDock = _drawerOpenedFromDock && DockPanel.IsVisible && DockPanel.Bounds.Width >= 2 && DockPanel.Bounds.Height >= 2;
+            var anchor = _drawerAnchor;
+            var closeToDock = anchor is { IsVisible: true } && anchor.IsAttachedToVisualTree() && anchor.Bounds.Width >= 2 && anchor.Bounds.Height >= 2;
             Action onDone = () =>
             {
                 if (!_drawerTargetVisible)
                     AppsDrawer.IsVisible = false;
             };
             if (closeToDock)
-                MorphAnimator.MorphClose(DrawerPanel, DockPanel, DesktopRoot, onDone);
+                MorphAnimator.MorphClose(DrawerPanel, anchor!, DesktopRoot, onDone);
             else
                 MorphAnimator.MorphCloseToEdge(DrawerPanel, MorphEdge.Bottom, onDone);
         }
@@ -8946,6 +8959,7 @@ public partial class MainWindow : Window
         _dockTargetVisible = visible;
         // Keep the drawer above the dock when both panels are open.
         AppsDrawer.Margin = new Thickness(0, 0, 0, visible ? DockPanel.Height + 24 : 12);
+        PlaceDrawersForTheme();
         DrawerPanel.InvalidateVisual();
         if (visible)
         {

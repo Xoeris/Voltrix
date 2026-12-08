@@ -324,18 +324,44 @@ internal sealed class GeneralPage : SettingsPage
                 memoryUsage,
                 memoryStatus),
             Ui.Card("Maintenance",
-                Ui.Row("Reload the system UI", "Starts a fresh Desktop next to the running one and swaps without a gap. Also reloads the keymap.",
-                    Ui.Action("Reload", async () =>
-                    {
-                        var result = await Shell.Vlt("reload");
-                        Ui.Report(maintenanceStatus, result.Ok, result.Ok ? "System UI reloaded." : result.Message);
-                    })),
                 Ui.Row("Rescan applications", "Refresh the application list used by the Dock and drawer.",
                     Ui.Action("Rescan", async () =>
                     {
                         var result = await Shell.Vlt("scan", "applications", "refresh");
                         Ui.Report(maintenanceStatus, result.Ok, result.Ok ? "Applications rescanned." : result.Message);
                     })),
+                Ui.Row("Reload the system UI", "Starts a fresh Desktop next to the running one and swaps without a gap. Also reloads the keymap.",
+                    Ui.Action("Reload", async () =>
+                    {
+                        var result = await Shell.Vlt("reload");
+                        Ui.Report(maintenanceStatus, result.Ok, result.Ok ? "System UI reloaded." : result.Message);
+                    })),
+                Ui.Row("Restart system", "Restarts the computer. Unsaved work in open apps is lost.", RestartSystemButton(maintenanceStatus)),
                 maintenanceStatus));
+    }
+
+    /// <summary>Restarts the computer on a second click within five seconds, so a stray click can't reboot it.</summary>
+    private static Button RestartSystemButton(TextBlock status)
+    {
+        var armed = false;
+        Button? button = null;
+        var disarm = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        disarm.Tick += (_, _) => { disarm.Stop(); armed = false; button!.Content = "Restart"; };
+        button = Ui.Action("Restart", async () =>
+        {
+            if (!armed)
+            {
+                armed = true;
+                button!.Content = "Click again to restart";
+                disarm.Start();
+                return;
+            }
+            disarm.Stop();
+            armed = false;
+            button!.Content = "Restart";
+            var result = await Shell.Vlt("reboot");
+            if (!result.Ok) Ui.Report(status, false, result.Message);
+        });
+        return button;
     }
 }

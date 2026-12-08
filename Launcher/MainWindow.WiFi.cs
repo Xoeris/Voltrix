@@ -33,9 +33,19 @@ public partial class MainWindow
             ? "Use PEAP/MSCHAPv2 credentials. Enter the CA certificate and server domain supplied by your network administrator."
             : _wifiOpen ? "This network does not require a password." : "Enter the network password.";
         WiFiLoginPanel.Margin = new Thickness(76 + SystemQuickPanel.Width + 16, 16, 0, 0);
+        WiFiLoginPanel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        WiFiLoginPanel.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
+        if (CustomTheme)
+        {
+            // The quick panel sits at the right in the other themes, so the sign-in opens on its left, level with it.
+            var quick = SystemQuickPanel.Margin;
+            WiFiLoginPanel.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+            WiFiLoginPanel.VerticalAlignment = SystemQuickPanel.VerticalAlignment;
+            WiFiLoginPanel.Margin = new Thickness(0, quick.Top, quick.Right + SystemQuickPanel.Width + 16, quick.Bottom);
+        }
         WiFiLoginPanel.Wallpaper = SystemQuickPanel.Wallpaper;
         WiFiLoginPanel.Desktop = this;
-        XIME.Animation.MorphAnimator.MorphOpenFromEdge(WiFiLoginPanel, XIME.Animation.MorphEdge.Left);
+        XIME.Animation.MorphAnimator.MorphOpenFromEdge(WiFiLoginPanel, WiFiLoginEdge);
         PublishOverlayRegions();
     }
 
@@ -44,7 +54,7 @@ public partial class MainWindow
         _wifiReturnToWireless = true;
         _quickPanelHideTimer.Stop();
         WiFiPassword.Text = "";
-        XIME.Animation.MorphAnimator.MorphCloseToEdge(WiFiLoginPanel, XIME.Animation.MorphEdge.Left, PublishOverlayRegions);
+        XIME.Animation.MorphAnimator.MorphCloseToEdge(WiFiLoginPanel, WiFiLoginEdge, PublishOverlayRegions);
         e.Handled = true;
         PublishOverlayRegions();
     }
@@ -217,7 +227,7 @@ public partial class MainWindow
             createdProfile = null;
             profile = null;
             WiFiPassword.Text = "";
-            XIME.Animation.MorphAnimator.MorphCloseToEdge(WiFiLoginPanel, XIME.Animation.MorphEdge.Left, PublishOverlayRegions);
+            XIME.Animation.MorphAnimator.MorphCloseToEdge(WiFiLoginPanel, WiFiLoginEdge, PublishOverlayRegions);
             await RefreshQuickPanelAsync();
         }
         catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException)
