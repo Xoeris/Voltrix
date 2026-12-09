@@ -4,7 +4,6 @@
 
 
 <p align="center">
-  <a href="https://xoeris.com"><img alt="Xoeris, opens xoeris.com" src="branding/xoeris-button.svg"></a>
   <a href="https://github.com/Xoeris/Voltrix"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-Xoeris%2FVoltrix-181717?style=for-the-badge&logo=github&logoColor=white"></a>
   <a href="https://github.com/Xoeris/Voltrix/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Xoeris/Voltrix?style=for-the-badge&logo=github&color=FFDE00"></a>
   <a href="LICENSE"><img alt="License: BSD 3-Clause" src="https://img.shields.io/badge/License-BSD%203--Clause-blue?style=for-the-badge"></a>
