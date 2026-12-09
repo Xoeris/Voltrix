@@ -447,6 +447,176 @@ The setting lives in `~/.config/voltrix/blur.json` and is picked up within a sec
 Override any binding with `vlt set shortcut ACTION "Ctrl+Shift+P, Alt+P"` (an action you set replaces all of its defaults; `reset` restores them, `none` disables it); `vlt get shortcuts` shows what is active. The file is `~/.config/voltrix/shortcuts.tsv`, inside the Voltrix config directory, so it is part of the active configuration bundle. Device keys can also use the action names `screenshot`, `screenshot-menu`, `screenrecord`, `screenrecord-menu` in `device-keymap.tsv`.
 Recording runs inside the compositor and sends the frames to `ffmpeg` (H.264, 30 fps).
 
+## Architecture and flows
+
+The diagrams follow `Compositor/src` (Rust), `Manager` (session selector and the `vlt` script), `Launcher` (the desktop shell) and the build and install scripts. The compositor and the shell are separate processes: they share files and Unix sockets under `$XDG_RUNTIME_DIR`, not a library.
+
+### Architecture
+
+```mermaid
+flowchart TD
+    Sd["systemd voltrix.service on tty1, PAM session"] --> Comp["voltrix-compositor, Rust, Smithay"]
+    Comp --> Sel["Session Selector, VoltMgr"]
+    Comp --> Desk["VoltDsk desktop shell, Launcher"]
+    Comp --> Lock["Lock screen, or the vault unlock screen"]
+    Comp --> Wall["Wallpaper helper"]
+    Comp --> Xw["Xwayland for X11 apps"]
+    Desk --> Apps["Apps: Settings, Filewave, terminal, HIDE, XoArx, Musify, Medialux, Aurevia, Ariasphere, keychain"]
+    Vlt["vlt CLI, Python"] --> Cfg[("~/.config/voltrix: theme, blur, modes, keymaps")]
+    Vlt --> Comp
+    Vlt --> Desk
+    Desk --> Cfg
+    Comp --> Cfg
+    Rec["voltrix.recovery.service on tty8"] -.->|"after repeated failures"| Sd
+```
+
+The compositor starts the shell, wallpaper, lock and selector as child processes and gives them `WAYLAND_DISPLAY`, `XDG_CURRENT_DESKTOP=Voltrix`, `VOLTRIX_SESSION=1` and a per-compositor frame directory in `VOLTRIX_FRAME_ASSET_DIR`.
+
+### Boot, login and handoff
+
+```mermaid
+sequenceDiagram
+    participant S as systemd
+    participant C as Compositor
+    participant L as Session Selector
+    participant P as PAM login
+    participant D as Desktop shell
+    S->>C: start on tty1 with a logind session
+    C->>L: spawn as the only visible surface
+    L->>P: verify the password for the current user
+    alt wrong password
+        P-->>L: refused, stay on the selector
+    else ok
+        L->>C: start-desktop request with its own pid
+        C->>C: check selector is active and the caller is the selector's process
+        opt first run
+            C->>D: start the Welcomer instead
+        end
+        C->>D: start the desktop shell on the same Wayland socket
+    end
+    Note over C,D: Super+M returns to the selector with the desktop kept running behind it. Super+L starts the lock screen.
+    S-->>S: repeated service failures start voltrix.recovery.service on tty8
+```
+
+The selector is not a pre-login boundary, because the Linux user session already exists while it is shown. Full disk encryption is recommended.
+
+### Compositor and shell file IPC
+
+```mermaid
+flowchart LR
+    subgraph Shell["VoltDsk"]
+        B["PublishBlurRegions"]
+        O["PublishOverlayRegions"]
+        M["Mode switch animation"]
+        W["Zenith wave"]
+        Rdy["Desktop ready marker"]
+    end
+    subgraph Dir["$XDG_RUNTIME_DIR/voltrix-frame-PID/"]
+        F1["blur-regions-N.tsv"]
+        F2["overlay-regions-N.tsv"]
+        F3["mode-transition-N"]
+        F4["zenith-wave-N"]
+        F5["desktop-ready"]
+        F6["ui-request"]
+    end
+    subgraph Comp["Compositor"]
+        R1["GPU dual-Kawase blur and glass masks"]
+        R2["Input regions: clicks reach overlays"]
+        R3["Mode transition shader"]
+        R4["Wave overlay"]
+    end
+    B -->|"atomic write and rename"| F1 --> R1
+    O --> F2 --> R2
+    M --> F3 --> R3
+    W --> F4 --> R4
+    Rdy --> F5
+    CLI["vlt set mode"] --> F6 --> Shell
+```
+
+Transition and wave files count only when they are newer than 400 ms and 250 ms, so a stale file never draws. Every interactive overlay must be listed in the overlay file or Wayland clicks pass through it, and every glass panel must be listed in the blur file to get blur.
+
+### Blur frame sync
+
+```mermaid
+sequenceDiagram
+    participant D as Shell, render thread
+    participant F as blur-regions-N.tsv
+    participant C as Compositor
+    D->>D: vsync tick, RefreshBackdropFrame
+    D->>F: write regions, then rename into place
+    D->>C: commit the shell surface
+    C->>F: sync_blur_regions_from_disk on that commit
+    C->>C: latch the regions to the output
+    C->>C: draw frame N with blur matching the panels in frame N
+```
+
+### Switching a mode
+
+```mermaid
+flowchart TD
+    A["vlt set mode gaming"] --> B{"Same as current-mode.json?"}
+    B -->|yes| Z["Already in that mode"]
+    B -->|no| C{"A voltrix-frame dir with workspace-state or dock-state.tsv?"}
+    C -->|"yes, shell running"| D["Write ui-request: mode gaming"]
+    D --> E["Shell plays the transition and swaps the mode files"]
+    C -->|"no shell"| F["Copy the mode-scoped files from the config dir into the old mode's folder"]
+    F --> G["Copy the new mode's files into the config dir"]
+    G --> H["Write current-mode.json"]
+```
+
+### The vlt command
+
+```mermaid
+flowchart TD
+    U["vlt args"] --> Main["main: match the first words"]
+    Main --> G1["set and get: theme, blur, cursor, wallpaper, time, audio, display, keymap, config"]
+    Main --> G2["session: restart, reload, logs, developer mode"]
+    Main --> G3["hardware: vlt.hardware, vlt.radio, vlt.usb, vlt.power, vlt.audio"]
+    Main --> G4["afx: audio effects"]
+    G1 --> Ex{"Exit code 0 and a command that changes config?"}
+    G2 --> Ex
+    G3 --> Ex
+    Ex -->|yes| Sync["Run vlt.config sync"]
+    Ex -->|no| End["Return the code"]
+    Sync --> End
+    G2 -->|"direct session"| Sys["systemctl on voltrix.service, not killing children"]
+    G1 -->|"input change"| Sock["Send reload-input to the compositor's Unix socket"]
+```
+
+### Build and install
+
+```mermaid
+flowchart TD
+    A["./Build.sh, optionally --components"] --> B["Compositor with Cargo"]
+    A --> C["Avalonia apps with dotnet publish into build/"]
+    A --> D["Session manager, recovery, app registry, always built"]
+    B & C & D --> E["./Install.sh, same --components option"]
+    E --> F["Copy into system paths, install voltrix.service and PAM config"]
+    F --> G{"--no-restart?"}
+    G -->|yes| H["vlt reload loads the new build"]
+    G -->|no| I["Ask the running session to restart"]
+    P["./Preview.sh"] --> J["Nested compositor inside the current desktop"]
+    R["./Restart.sh, inside Voltrix"] --> A
+```
+
+### User flows
+
+```mermaid
+flowchart LR
+    subgraph L1["Log in"]
+        a1["Boot, selector appears"] --> a2["Type the password"] --> a3["Desktop starts, first run shows the Welcomer"]
+    end
+    subgraph L2["Work in a mode"]
+        b1["Pick a mode on the sidebar rail"] --> b2["Transition plays"] --> b3["Sidebar items, wallpaper and tray change"]
+    end
+    subgraph L3["Tune the look"]
+        c1["Settings, Appearance"] --> c2["Blur quality, panel material, theme, cursor, accent"] --> c3["Shell and compositor re-read the config files"]
+    end
+    subgraph L4["Something broke"]
+        d1["Session fails repeatedly"] --> d2["Recovery terminal on tty8"] --> d3["voltrix.recovery start voltrix"]
+    end
+```
+
 ## Configuration and data
 
 Voltrix uses the standard XDG configuration and runtime locations when available. Preferences and user data are stored under `~/.config/voltrix` and `~/.local/share/voltrix`; session state and compositor IPC are kept under `$XDG_RUNTIME_DIR`, and session logs are stored under `~/.local/state/voltrix`. Session-selector state may be kept in a temporary per-user directory. Screenshots are saved under `~/Pictures/Screenshots`.
