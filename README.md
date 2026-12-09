@@ -1,7 +1,5 @@
 # Voltrix
 
-<img width="100%" alt="Xoeris Voltrix Artwork" src="branding/voltrix-artwork.svg" />
-
 
 <p align="center">
   <a href="https://github.com/Xoeris/Voltrix"><img alt="Xoeris" src="branding/badge-xoeris.svg"></a>
