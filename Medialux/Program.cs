@@ -8,6 +8,13 @@ sealed class Program
     public static void Main(string[] args)
     {
         Core.StartupLog.Mark("Main (Medialux, runtime loaded)");
+        // A photo or video opens in its own viewer window: no single-instance lock, tray or library.
+        App.ViewerFile = App.ViewerFileFor(args);
+        if (App.ViewerFile != null)
+        {
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            return;
+        }
         var files = App.MediaFileArgs(args);
         // Already running: it shows its window, or opens the files (which shows it too).
         if (!Core.SingleInstance.TryStart(signalShow: files.Length == 0))

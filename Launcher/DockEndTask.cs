@@ -224,6 +224,69 @@ public partial class MainWindow
         return pids;
     }
 
+    /// <summary>
+    /// End all app tasks: ends every window of this one app in every Mode-System, Workspace and display, including the
+    /// ones this Dock does not show. The compositor lists them in all-windows.tsv ("frame_id\tpid\tapp_id").
+    /// </summary>
+    private async void DockEndAppTasks_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var menuAppId = _dockMenuAppId;
+            SetDockMenuVisible(false);
+            if (menuAppId is null) return;
+            var app = _allApps.FirstOrDefault(candidate => candidate.Id.Equals(menuAppId, StringComparison.OrdinalIgnoreCase));
+            var matched = ReadAllWindows()
+                .Where(window => app is not null ? MatchesApp(app, window.AppId) : window.AppId.Equals(menuAppId, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var frames = matched.Select(window => window.FrameId).ToHashSet();
+
+            var pids = await Task.Run(() =>
+            {
+                var protectedPids = BuildProtectedPids();
+                var resolved = matched.Where(window => window.Pid > 1 && !protectedPids.Contains(window.Pid))
+                    .Select(window => window.Pid).ToHashSet();
+                // A window without a usable PID (or none listed at all) falls back to the /proc scan, like End task.
+                if (resolved.Count == 0 || matched.Any(window => window.Pid <= 1))
+                {
+                    resolved.UnionWith(app is not null
+                        ? FindProcessesForApp(app, protectedPids)
+                        : FindProcessesByExecutableHint(menuAppId, protectedPids));
+                }
+                return resolved;
+            });
+
+            if (frames.Count > 0)
+            {
+                SendDockActions(frames.Select(fid => $"terminate\t{fid}"));
+                await Task.Delay(180);   // the terminate animation
+            }
+
+            await EndProcessesAsync(pids);
+        }
+        catch { }
+    }
+
+    private static List<(ulong FrameId, int Pid, string AppId)> ReadAllWindows()
+    {
+        var result = new List<(ulong FrameId, int Pid, string AppId)>();
+        var directory = Environment.GetEnvironmentVariable("VOLTRIX_FRAME_ASSET_DIR");
+        if (string.IsNullOrWhiteSpace(directory)) return result;
+        try
+        {
+            foreach (var line in File.ReadAllLines(Path.Combine(directory, "all-windows.tsv")))
+            {
+                var parts = line.Split('\t', 3);
+                if (parts.Length == 3 && ulong.TryParse(parts[0], out var frame) && int.TryParse(parts[1], out var pid)
+                    && !string.IsNullOrWhiteSpace(parts[2]))
+                    result.Add((frame, pid, parts[2]));
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return result;
+    }
+
     private DispatcherTimer? _endAllTimer;
 
     /// <summary>

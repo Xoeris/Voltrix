@@ -6884,6 +6884,8 @@ public partial class MainWindow : Window
         DockEndTaskButton.IsVisible = app.IsRunning;
         DockEndTaskForceButton.IsVisible = true;
         DockEndTaskForceButton.IsEnabled = true;
+        DockEndAppTasksButton.IsVisible = true;
+        DockEndAppTasksButton.IsEnabled = true;
         DockEndAllTasksButton.IsVisible = _dockWindows.Count > 0;
         DockEndAllTasksButton.Content = "End all tasks";
         var fromMiniDock = IsFromPanel(button, MiniDock);

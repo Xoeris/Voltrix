@@ -156,6 +156,18 @@ void main() {
     c = mix(vec3(luma), c, 1.32);
     float sky_sheen = mix(0.032, 0.006, clamp(p.y / max(exact_size.y, 1.0), 0.0, 1.0));
     c = mix(c, vec3(0.94, 0.97, 1.0), 0.045) + vec3(sky_sheen);
+    // Auto-darken: over a near-white backdrop the light text on the panel is unreadable. The brightness is averaged over a
+    // wide neighbourhood (so text lines under the glass do not mottle it) and ramps in continuously, so nothing flickers
+    // or switches; at or below 0.55 the glass is unchanged. Only the blurred backdrop is dimmed, the rim stays bright.
+    vec2 reach = uv_per_px * 28.0;
+    float around = 0.0;
+    for (int i = -1; i <= 1; i++) {
+        for (int j = -1; j <= 1; j++) {
+            vec2 at = clamp(base_uv + vec2(float(i), float(j)) * reach, vec2(0.001), vec2(0.999));
+            around += dot(texture2D(tex, at).rgb, vec3(0.299, 0.587, 0.114));
+        }
+    }
+    c *= 1.0 - 0.62 * smoothstep(0.55, 0.95, around / 9.0);
     // 3D Liquid Glass outer bevel: luminous curved meniscus band + subtle inner transition depth + glossy Fresnel rim.
     float key_l = max(dot(normal, normalize(vec2(-0.58, -0.81))), 0.0);
     float rim_l = max(dot(normal, normalize(vec2(0.58, 0.81))), 0.0);

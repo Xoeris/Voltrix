@@ -104,6 +104,28 @@
     </Style>
 
     <!-- Search box: the accent outline shows while it has focus (set from code on GotFocus/LostFocus) -->
+    <!-- Used by the hosted Medialux viewer (same values as Medialux) -->
+    <Style Selector="Button.squareButton">
+      <Setter Property="Background" Value="#121218" />
+      <Setter Property="Foreground" Value="#F5F5FA" />
+      <Setter Property="BorderBrush" Value="#202028" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.squareButton.accent">
+      <Setter Property="Background" Value="#FFC94A" />
+      <Setter Property="Foreground" Value="#0A0A0F" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="18,0" />
+    </Style>
+
     <Style Selector="Border.search">
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     </Style>

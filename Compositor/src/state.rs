@@ -3824,6 +3824,29 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
             let temporary = directory.join("window-pids.tsv.tmp");
             if fs::write(&temporary, &window_pids).is_ok() { let _ = fs::rename(temporary, pids_path); }
         }
+        // "frame_id pid app_id" for every application window in every Mode-System and Workspace (shown, stashed,
+        // minimized or saved fullscreen), for the Dock's "End all app tasks". pid is 0 when unknown.
+        let mut every_window = String::new();
+        let mut listed = std::collections::HashSet::new();
+        let everywhere = self.space.elements()
+            .chain(self.workspace_stash.iter().map(|(window, _)| window))
+            .chain(self.workspace_transition.iter().flat_map(|transition| transition.show.iter().map(|(window, _)| window)))
+            .chain(self.minimized_windows.iter().map(|(window, _, _)| window))
+            .chain(self.mode_fullscreen.iter().flatten().map(|(_, window)| window));
+        for window in everywhere {
+            if window.role() != crate::shell::WindowRole::Application || !window.alive()
+                || self.is_shell_window(window) || self.is_shell_overlay_window(window) { continue; }
+            let frame_id = window.decoration_state().frame_id;
+            if !listed.insert(frame_id) { continue; }
+            let app_id = window.window_app_metadata().0.replace(['\t', '\r', '\n'], " ");
+            let pid = self.window_owner_pid(window).unwrap_or(0);
+            every_window.push_str(&format!("{frame_id}\t{pid}\t{app_id}\n"));
+        }
+        let all_path = directory.join("all-windows.tsv");
+        if fs::read_to_string(&all_path).ok().as_deref() != Some(every_window.as_str()) {
+            let temporary = directory.join("all-windows.tsv.tmp");
+            if fs::write(&temporary, &every_window).is_ok() { let _ = fs::rename(temporary, all_path); }
+        }
         for (index, contents) in contents_by_output.into_iter().enumerate() {
             let path = directory.join(format!("dock-state-{index}.tsv"));
             if fs::read_to_string(&path).ok().as_deref() == Some(contents.as_str()) { continue; }

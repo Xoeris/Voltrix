@@ -16,7 +16,7 @@ internal static class VoltrixApps
     public static bool IsPackage(string path) =>
         PackageSuffixes.Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
 
-    private static readonly string[] ArchiveSuffixes = [".xoarx", ".7z", ".zip", ".jar", ".apk", ".tar", ".tar.gz", ".tgz", ".iso"];
+    private static readonly string[] ArchiveSuffixes = [".xoarx", ".7z", ".zip", ".jar", ".apk", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".tar.zst", ".tar.bz2", ".iso"];
 
     public static bool IsArchive(string path) =>
         !IsPackage(path) && ArchiveSuffixes.Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
@@ -119,45 +119,22 @@ internal static class VoltrixApps
         return true;
     }
 
-    /// <summary>Extracts specific archive entries into <paramref name="destination"/> headlessly using VoltArx.</summary>
+    /// <summary>Extracts specific archive entries into <paramref name="destination"/> directly in-process (no external VoltArx process).</summary>
     public static async Task<(bool Ok, int Written, string? Error)> ExtractFromArxAsync(
         string archive, string baseFolder, IReadOnlyList<string> entries, string destination, CancellationToken cancel = default)
     {
-        var arx = ArxExecutable();
-        if (arx is null) return (false, 0, "VoltArx is not installed.");
-
-        var manifestPath = Path.Combine(Path.GetTempPath(), $"filewave-arx-extract-{Guid.NewGuid():N}.json");
         try
         {
-            var payload = JsonSerializer.Serialize(new { archive, baseFolder, destination, entries });
-            await File.WriteAllTextAsync(manifestPath, payload, cancel);
-
-            var start = new ProcessStartInfo(arx)
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            start.ArgumentList.Add("--extract-manifest");
-            start.ArgumentList.Add(manifestPath);
-
-            using var process = Process.Start(start);
-            if (process is null) return (false, 0, "Failed to start VoltArx.");
-
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancel);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancel);
-            await process.WaitForExitAsync(cancel);
-            var stdout = (await stdoutTask).Trim();
-            var stderr = (await stderrTask).Trim();
-
-            if (process.ExitCode != 0)
-                return (false, 0, string.IsNullOrEmpty(stderr) ? $"VoltArx exited with code {process.ExitCode}" : stderr);
-
-            return (true, int.TryParse(stdout, out var written) ? written : entries.Count, null);
+            var all = await Task.Run(() => VoltArx.Services.ArchiveReader.ReadEntries(archive), cancel);
+            var wanted = new HashSet<string>(entries, StringComparer.OrdinalIgnoreCase);
+            var matched = all.Where(e => wanted.Contains(e.FullName) || entries.Any(w => w.EndsWith('/') && e.FullName.StartsWith(w, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (matched.Count == 0) matched = all;
+            var written = await Task.Run(() => VoltArx.Services.ArchiveReader.Extract(archive, matched, destination, VoltArx.Services.OverwriteMode.Overwrite, baseFolder, null, cancel), cancel);
+            return (true, written, null);
         }
-        finally
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
         {
-            try { if (File.Exists(manifestPath)) File.Delete(manifestPath); } catch { }
+            return (false, 0, ex.Message);
         }
     }
 

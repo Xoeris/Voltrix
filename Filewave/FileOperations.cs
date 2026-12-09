@@ -276,4 +276,218 @@ internal static class FileOperations
         }
         Process.Start(start)?.Dispose();
     }
+
+    // ------------------------------------------------------------------ Split & Merge (MT Manager style)
+
+    private static readonly System.Text.RegularExpressions.Regex SplitPartRegex =
+        new(@"^(?<base>.+?)(?<sep>\.(?:part|split)?)(?<num>\d+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// Formats the output part filename for index <paramref name="partIndex"/> (1-based).
+    /// Supports MT Manager / 7-Zip style `.001` (zero-padded to at least 3 digits) and `.part1`.
+    /// </summary>
+    public static string FormatSplitPartName(string baseFileName, int partIndex, int totalParts, bool dotNumericNaming)
+    {
+        if (dotNumericNaming)
+        {
+            var digits = Math.Max(3, totalParts.ToString().Length);
+            return $"{baseFileName}.{partIndex.ToString().PadLeft(digits, '0')}";
+        }
+        return $"{baseFileName}.part{partIndex}";
+    }
+
+    /// <summary>
+    /// If <paramref name="filePath"/> looks like a split part (e.g. `archive.zip.001`, `video.mp4.part1`),
+    /// scans the same directory for all sibling parts with the same base and separator, sorted numerically.
+    /// Returns null if fewer than 2 parts exist.
+    /// </summary>
+    public static (List<string> Parts, string SuggestedOutputName)? DetectSplitSeries(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath)) return null;
+        var dir = Path.GetDirectoryName(filePath);
+        var name = Path.GetFileName(filePath);
+        if (string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(name)) return null;
+
+        var m = SplitPartRegex.Match(name);
+        if (!m.Success) return null;
+
+        var baseName = m.Groups["base"].Value;
+        var sep = m.Groups["sep"].Value;
+        var matches = new List<(string Path, long Num)>();
+        try
+        {
+            foreach (var entry in Directory.EnumerateFiles(dir))
+            {
+                var fn = Path.GetFileName(entry);
+                var em = SplitPartRegex.Match(fn);
+                if (!em.Success) continue;
+                if (!string.Equals(em.Groups["base"].Value, baseName, StringComparison.Ordinal)) continue;
+                if (!string.Equals(em.Groups["sep"].Value, sep, StringComparison.OrdinalIgnoreCase)) continue;
+                if (long.TryParse(em.Groups["num"].Value, out var n))
+                    matches.Add((entry, n));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+
+        if (matches.Count < 2) return null;
+        matches.Sort((a, b) => a.Num != b.Num ? a.Num.CompareTo(b.Num) : string.CompareOrdinal(a.Path, b.Path));
+        return (matches.Select(x => x.Path).ToList(), baseName);
+    }
+
+    /// <summary>Suggests a clean output filename for merging an ordered list of files.</summary>
+    public static string SuggestMergedName(IReadOnlyList<string> parts)
+    {
+        if (parts.Count == 0) return "merged.bin";
+        var firstName = Path.GetFileName(parts[0]);
+        var m = SplitPartRegex.Match(firstName);
+        if (m.Success) return m.Groups["base"].Value;
+        var stem = Path.GetFileNameWithoutExtension(firstName);
+        var ext = Path.GetExtension(firstName);
+        return string.IsNullOrEmpty(stem) ? firstName + ".merged" : $"{stem}_merged{ext}";
+    }
+
+    /// <summary>Natural numeric filename comparator so `part2` sorts before `part10`.</summary>
+    public static int NaturalCompare(string a, string b)
+    {
+        int ia = 0, ib = 0;
+        while (ia < a.Length && ib < b.Length)
+        {
+            if (char.IsDigit(a[ia]) && char.IsDigit(b[ib]))
+            {
+                int sa = ia, sb = ib;
+                while (ia < a.Length && char.IsDigit(a[ia])) ia++;
+                while (ib < b.Length && char.IsDigit(b[ib])) ib++;
+                var na = a.AsSpan(sa, ia - sa).TrimStart('0');
+                var nb = b.AsSpan(sb, ib - sb).TrimStart('0');
+                if (na.Length != nb.Length) return na.Length.CompareTo(nb.Length);
+                var cmp = na.CompareTo(nb, StringComparison.Ordinal);
+                if (cmp != 0) return cmp;
+            }
+            else
+            {
+                var cmp = char.ToUpperInvariant(a[ia]).CompareTo(char.ToUpperInvariant(b[ib]));
+                if (cmp != 0) return cmp;
+                ia++; ib++;
+            }
+        }
+        return a.Length.CompareTo(b.Length);
+    }
+
+    /// <summary>
+    /// Streams <paramref name="source"/> into sequential part files of size <paramref name="chunkSize"/> bytes.
+    /// Removes all partially created parts if cancelled or if an I/O error occurs.
+    /// </summary>
+    public static List<string> SplitFileWithProgress(
+        string source,
+        string outputDirectory,
+        long chunkSize,
+        bool dotNumericNaming,
+        Action<string, long> onProgress,
+        CancellationToken token)
+    {
+        if (chunkSize <= 0) throw new ArgumentOutOfRangeException(nameof(chunkSize), "Chunk size must be greater than zero.");
+        if (!File.Exists(source)) throw new FileNotFoundException("Source file not found.", source);
+        Directory.CreateDirectory(outputDirectory);
+
+        var fileInfo = new FileInfo(source);
+        var totalSize = fileInfo.Length;
+        var totalParts = totalSize == 0 ? 1 : (int)((totalSize + chunkSize - 1) / chunkSize);
+        if (totalParts > 2000) throw new IOException($"Too many output parts ({totalParts}). Choose a larger chunk size (max 2000 parts).");
+
+        var baseName = Path.GetFileName(source);
+        var created = new List<string>(totalParts);
+        var buffer = new byte[1 << 20]; // 1 MiB streaming buffer
+        var completed = false;
+        try
+        {
+            using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+            long remainingTotal = totalSize;
+            for (var part = 1; part <= totalParts; part++)
+            {
+                token.ThrowIfCancellationRequested();
+                var partName = FormatSplitPartName(baseName, part, totalParts, dotNumericNaming);
+                var partPath = Path.Combine(outputDirectory, partName);
+                onProgress(partName, 0);
+
+                using var output = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 1, FileOptions.None);
+                created.Add(partPath);
+                long remainingPart = Math.Min(chunkSize, remainingTotal);
+                while (remainingPart > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var toRead = (int)Math.Min(buffer.Length, remainingPart);
+                    var read = input.Read(buffer, 0, toRead);
+                    if (read <= 0) break;
+                    output.Write(buffer, 0, read);
+                    remainingPart -= read;
+                    remainingTotal -= read;
+                    onProgress(partName, read);
+                }
+                output.Flush();
+            }
+            completed = true;
+            return created;
+        }
+        finally
+        {
+            if (!completed)
+            {
+                foreach (var p in created)
+                {
+                    try { if (File.Exists(p)) File.Delete(p); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Streams <paramref name="parts"/> sequentially into <paramref name="outputPath"/>.
+    /// Removes the partial output file if cancelled or if an I/O error occurs.
+    /// </summary>
+    public static void MergeFilesWithProgress(
+        IReadOnlyList<string> parts,
+        string outputPath,
+        Action<string, long> onProgress,
+        CancellationToken token)
+    {
+        if (parts.Count == 0) throw new ArgumentException("No files to merge.", nameof(parts));
+        var dir = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+
+        var buffer = new byte[1 << 20]; // 1 MiB streaming buffer
+        var created = false;
+        var completed = false;
+        try
+        {
+            using var output = new FileStream(outputPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.None);
+            created = true;
+            foreach (var part in parts)
+            {
+                token.ThrowIfCancellationRequested();
+                var partName = Path.GetFileName(part);
+                onProgress(partName, 0);
+                using var input = new FileStream(part, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    output.Write(buffer, 0, read);
+                    onProgress(partName, read);
+                }
+            }
+            output.Flush();
+            completed = true;
+        }
+        finally
+        {
+            if (created && !completed)
+            {
+                try { if (File.Exists(outputPath)) File.Delete(outputPath); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
 }

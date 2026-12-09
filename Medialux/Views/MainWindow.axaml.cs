@@ -59,6 +59,14 @@ public partial class MainWindow : Window
 
         ApplyPlatformCaptionLayout();
         KeyDown += OnKeyDown;
+        // Ctrl + wheel in the galleries resizes the tiles; the viewer handles its own zoom.
+        AddHandler(PointerWheelChangedEvent, (_, e) =>
+        {
+            if (MediaViewer.IsOpen || !e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.Delta.Y == 0) return;
+            if (e.Delta.Y > 0) MenuTileLarger_Click(null, new RoutedEventArgs());
+            else MenuTileSmaller_Click(null, new RoutedEventArgs());
+            e.Handled = true;
+        }, RoutingStrategies.Tunnel);
         InitBlobAnimation();
         ApplyVisualSettings();
 

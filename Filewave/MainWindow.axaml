@@ -83,9 +83,9 @@
         <Button Grid.Column="3" Classes="tool" Click="Refresh_Click" ToolTip.Tip="Refresh (F5)">
           <vi:SvgIcon Source="Assets/icons/xoeris_refresh.svg" Foreground="{Binding $parent[Button].Foreground}" Width="16" Height="16" /></Button>
 
-        <Border Grid.Column="5" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="8" Height="34">
+        <Border Name="PathBorder" Classes="search" Grid.Column="5" Background="{StaticResource SurfaceBrush}" BorderThickness="1" CornerRadius="8" Height="34">
           <TextBox Name="PathBox" Background="Transparent" BorderThickness="0" Padding="12,0" VerticalContentAlignment="Center"
-                   FontSize="13" KeyDown="PathBox_KeyDown" GotFocus="PathBox_GotFocus" />
+                   FontSize="13" KeyDown="PathBox_KeyDown" GotFocus="PathBox_GotFocus" LostFocus="PathBox_LostFocus" />
         </Border>
 
         <Button Name="NewFolderButton" Grid.Column="7" Classes="tool" Click="NewFolder_Click" ToolTip.Tip="New folder (Ctrl+Shift+N)">
@@ -304,6 +304,171 @@
         </StackPanel>
       </Border>
     </Grid>
+    <!-- MT Manager-style Split File dialog -->
+    <Grid Name="SplitLayer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="56">
+      <Border Width="490" MaxWidth="580" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
+        <StackPanel Spacing="13">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Border Padding="9,4" CornerRadius="6" VerticalAlignment="Center"
+                    Background="{DynamicResource AccentA24}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+              <TextBlock Text="SPLIT" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Name="SplitFileTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="SplitFileSubtitle" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <RadioButton Name="SplitBySizeRadio" GroupName="SplitMode" Content="By chunk size" IsChecked="True" IsCheckedChanged="SplitInputs_Changed" />
+            <RadioButton Name="SplitByPartsRadio" GroupName="SplitMode" Content="By number of parts" IsCheckedChanged="SplitInputs_Changed" />
+          </StackPanel>
+
+          <Grid Name="SplitSizeRow" ColumnDefinitions="*,110" ColumnSpacing="8">
+            <TextBox Name="SplitSizeInput" PlaceholderText="Chunk size (e.g. 100)" Text="100" TextChanged="SplitText_Changed" />
+            <ComboBox Name="SplitUnitCombo" Grid.Column="1" SelectedIndex="2" HorizontalAlignment="Stretch" SelectionChanged="SplitSelection_Changed">
+              <ComboBoxItem Content="B" />
+              <ComboBoxItem Content="KB" />
+              <ComboBoxItem Content="MB" />
+              <ComboBoxItem Content="GB" />
+            </ComboBox>
+          </Grid>
+
+          <TextBox Name="SplitPartsInput" IsVisible="False" PlaceholderText="Number of parts (e.g. 4)" Text="2" TextChanged="SplitText_Changed" />
+
+          <Grid ColumnDefinitions="115,*" ColumnSpacing="10">
+            <TextBlock Text="Naming pattern" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource MutedBrush}" />
+            <ComboBox Name="SplitNamingCombo" Grid.Column="1" SelectedIndex="0" HorizontalAlignment="Stretch" SelectionChanged="SplitSelection_Changed">
+              <ComboBoxItem Content=".001, .002, .003 (7-Zip / MT)" />
+              <ComboBoxItem Content=".part1, .part2, .part3 (MT)" />
+            </ComboBox>
+          </Grid>
+
+          <Grid ColumnDefinitions="115,*" ColumnSpacing="10">
+            <TextBlock Text="Output folder" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource MutedBrush}" />
+            <TextBox Name="SplitOutputDirInput" Grid.Column="1" TextChanged="SplitText_Changed" />
+          </Grid>
+
+          <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,9">
+            <TextBlock Name="SplitPreviewText" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+          </Border>
+
+          <CheckBox Name="SplitDeleteSourceCheck" Content="Delete source file after splitting" />
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
+            <Button Classes="dialog" Content="Cancel" Click="SplitCancel_Click" />
+            <Button Name="SplitStartBtn" Classes="dialog primary" Content="Split" Click="SplitStart_Click" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <!-- MT Manager-style Merge Files dialog -->
+    <Grid Name="MergeLayer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="56">
+      <Border Width="520" MaxWidth="620" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
+        <StackPanel Spacing="13">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <Border Padding="9,4" CornerRadius="6" VerticalAlignment="Center"
+                    Background="{DynamicResource AccentA24}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+              <TextBlock Text="MERGE" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Merge Files" FontSize="16" FontWeight="SemiBold" />
+              <TextBlock Name="MergeSummaryText" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10" Height="175" Padding="4">
+              <ListBox Name="MergePartsList" Background="Transparent" BorderThickness="0" SelectionChanged="MergePartsList_SelectionChanged" />
+            </Border>
+            <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+              <Button Name="MergeMoveUpBtn" Classes="dialog" Content="Up" Width="76" Click="MergeMoveUp_Click" />
+              <Button Name="MergeMoveDownBtn" Classes="dialog" Content="Down" Width="76" Click="MergeMoveDown_Click" />
+              <Button Name="MergeRemoveBtn" Classes="dialog" Content="Remove" Width="76" Click="MergeRemove_Click" />
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="115,*" ColumnSpacing="10">
+            <TextBlock Text="Output file" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource MutedBrush}" />
+            <TextBox Name="MergeOutputNameInput" Grid.Column="1" PlaceholderText="Merged filename" TextChanged="MergeInputs_Changed" />
+          </Grid>
+
+          <Grid ColumnDefinitions="115,*" ColumnSpacing="10">
+            <TextBlock Text="Output folder" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource MutedBrush}" />
+            <TextBox Name="MergeOutputDirInput" Grid.Column="1" TextChanged="MergeInputs_Changed" />
+          </Grid>
+
+          <TextBlock Name="MergeErrorText" IsVisible="False" FontSize="12" Foreground="#FF7B72" TextWrapping="Wrap" />
+
+          <CheckBox Name="MergeDeletePartsCheck" Content="Delete source parts after merging" />
+
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,2,0,0">
+            <Button Classes="dialog" Content="Cancel" Click="MergeCancel_Click" />
+            <Button Name="MergeStartBtn" Classes="dialog primary" Content="Merge" Click="MergeStart_Click" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <!-- Built-in 1:1 XoArx Archive Viewer (hosts the exact VoltArx ArchiveViewerView inside Filewave) -->
+    <Grid Name="ArchiveLayer" Grid.RowSpan="5" IsVisible="False" Background="#CC000000" ZIndex="54">
+      <Border Margin="24,48,24,24" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+              Background="#181818" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,*">
+          <Border Grid.Row="0" Background="#202024" BorderBrush="#2E2E36" BorderThickness="0,0,0,1" Padding="14,8">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <Border Padding="8,3" CornerRadius="5" VerticalAlignment="Center"
+                      Background="{DynamicResource AccentA24}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+                <TextBlock Name="ArchiveBadgeText" Text="ARCHIVE" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+              </Border>
+              <TextBlock Name="ArchiveTitleText" Grid.Column="1" FontSize="14" FontWeight="SemiBold" Foreground="#E6E6EE" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                <Button Name="ArchiveAddBtn" Classes="dialog" Content="Add…" Click="ArchiveAddFiles_Click" />
+                <Button Name="ArchiveDeleteBtn" Classes="dialog" Content="Delete" Click="ArchiveDeleteEntries_Click" />
+                <Button Name="ArchiveTestBtn" Classes="dialog" Content="Test" Click="ArchiveTest_Click" />
+                <Button Classes="dialog" Content="Close" Click="ArchiveClose_Click" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Name="ArchiveViewerHost" Grid.Row="1" />
+        </Grid>
+      </Border>
+    </Grid>
+    <!-- In-app HIDE-Lite editor -->
+    <Grid Name="EditorLayer" Grid.RowSpan="5" IsVisible="False" Background="#CC000000" ZIndex="46">
+      <Border Margin="24,48,24,24" Background="#181818" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,*,Auto">
+          <Border Grid.Row="0" Background="#202024" BorderBrush="#2E2E36" BorderThickness="0,0,0,1" Padding="14,8">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+              <Border Padding="8,3" CornerRadius="5" VerticalAlignment="Center"
+                      Background="{DynamicResource AccentA24}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+                <TextBlock Text="HIDE-LITE" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+              </Border>
+              <TextBlock Name="EditorTitleText" Grid.Column="1" FontSize="14" FontWeight="SemiBold" Foreground="#E6E6EE" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                <Button Classes="dialog" Content="Save" Click="EditorSave_Click" ToolTip.Tip="Save (Ctrl+S)" />
+                <Button Classes="dialog" Content="Undo" Click="EditorUndo_Click" />
+                <Button Classes="dialog" Content="Redo" Click="EditorRedo_Click" />
+                <ToggleButton Name="EditorWrapToggle" Content="Wrap" Click="EditorWrap_Click" VerticalAlignment="Center" />
+                <Button Classes="dialog" Content="Open in HIDE" Click="EditorOpenInHide_Click" />
+                <Button Classes="dialog" Content="Close" Click="EditorClose_Click" ToolTip.Tip="Close (Esc)" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Border Name="EditorHost" Grid.Row="1" />
+          <Border Grid.Row="2" Background="#202024" Padding="14,5">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Name="EditorDiscardHint" IsVisible="False" Text="Unsaved changes. Close again to discard them, or press Ctrl+S to save." FontSize="12" Foreground="#FFC94A" />
+              <TextBlock Name="EditorCaretText" Grid.Column="1" FontSize="12" Foreground="#9A9AA8" />
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </Grid>
+    <!-- In-app Medialux viewer (Medialux's own MediaViewerOverlay is added here) -->
+    <!-- Starts below the 40 px title bar row, where the OS window buttons are drawn -->
+    <Panel Name="MediaViewerHost" Grid.RowSpan="5" Margin="0,40,0,0" ZIndex="47" />
     <!-- Progress card for copy, move, paste, drag and drop, trash and delete. Non-modal: it sits bottom-right and lets you keep working. -->
     <Border Name="ProgressLayer" Grid.RowSpan="5" IsVisible="False" Width="460" Padding="22" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24" ZIndex="40"
             Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">

@@ -772,6 +772,8 @@
                     Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
             <Button Name="DockEndTaskForceButton" Content="End task" Click="DockEndTaskForce_Click"
                     Classes="quick-panel-item" Foreground="#FF8A80" HorizontalContentAlignment="Left" Padding="10,7" />
+            <Button Name="DockEndAppTasksButton" Content="End all app tasks" Click="DockEndAppTasks_Click"
+                    Classes="quick-panel-item" Foreground="#FF8A80" HorizontalContentAlignment="Left" Padding="10,7" />
             <Button Name="DockEndAllTasksButton" Content="End all tasks" Click="DockEndAllTasks_Click"
                     Classes="quick-panel-item" Foreground="#FF8A80" HorizontalContentAlignment="Left" Padding="10,7" />
           </StackPanel>

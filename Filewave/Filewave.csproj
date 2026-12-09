@@ -10,6 +10,7 @@
     <Product>Filewave</Product>
     <Version>0.2.0</Version>
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- Previous IDE-style implementation, kept on disk for reference only. -->
@@ -27,6 +28,29 @@
     <Compile Include="../shared/ExitConfirmDialog.cs" Link="Shared/ExitConfirmDialog.cs" />
     <Compile Include="../shared/X11Display.cs" Link="Shared/X11Display.cs" />
     <Compile Include="../shared/DesktopAppRegistry.cs" Link="Shared/DesktopAppRegistry.cs" />
+    <Compile Include="../XoArx/Services/ArchiveOps.cs" Link="Archive/ArchiveOps.cs" />
+    <Compile Include="../XoArx/Services/ArchiveReader.cs" Link="Archive/ArchiveReader.cs" />
+    <Compile Include="../XoArx/Services/Compressor.cs" Link="Archive/Compressor.cs" />
+    <Compile Include="../XoArx/Services/IsoReader.cs" Link="Archive/IsoReader.cs" />
+    <Compile Include="../XoArx/Services/SevenZipReader.cs" Link="Archive/SevenZipReader.cs" />
+    <Compile Include="../XoArx/Services/Theme.cs" Link="Archive/Theme.cs" />
+    <Compile Include="../XoArx/Views/Dialogs.cs" Link="Archive/Dialogs.cs" />
+    <Compile Include="../XoArx/Views/CompressWindow.cs" Link="Archive/CompressWindow.cs" />
+    <Compile Include="../XoArx/Views/ExtractWindow.cs" Link="Archive/ExtractWindow.cs" />
+    <Compile Include="../XoArx/Views/Viewers/ArchiveViewerView.cs" Link="Archive/ArchiveViewerView.cs" />
+    <!-- In-app HIDE-Lite: HIDE's own editor surface, compiled from the HIDE sources. -->
+    <Compile Include="../HIDE/Editor/IEditorSurface.cs" Link="HideLite/IEditorSurface.cs" />
+    <Compile Include="../HIDE/Editor/PlainEditorSurface.cs" Link="HideLite/PlainEditorSurface.cs" />
+    <Compile Include="../HIDE/Services/Theme.cs" Link="HideLite/Theme.cs" />
+    <!-- In-app Medialux: Medialux's own photo and video viewer and its gallery service (favorites are shared). -->
+    <Compile Include="../Medialux/Views/MediaViewerOverlay.axaml.cs" Link="Media/MediaViewerOverlay.axaml.cs" />
+    <AvaloniaXaml Include="../Medialux/Views/MediaViewerOverlay.axaml" Link="Media/MediaViewerOverlay.axaml" />
+    <Compile Include="../Medialux/Core/MediaGalleryService.cs" Link="Media/MediaGalleryService.cs" />
+    <Compile Include="../Medialux/Core/AppSettings.cs" Link="Media/AppSettings.cs" />
+    <Compile Include="../Medialux/Core/MpvPlayer.cs" Link="Media/MpvPlayer.cs" />
+    <Compile Include="../Medialux/Views/VideoPlayerView.cs" Link="Media/VideoPlayerView.cs" />
+    <ProjectReference Include="../libraries/XIME/windows/XIME/XIME.Media/XIME.Media.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
     <PackageReference Include="Avalonia" Version="12.1.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />

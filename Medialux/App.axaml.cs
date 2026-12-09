@@ -13,6 +13,20 @@ namespace Medialux;
 public partial class App : Application
 {
     public static IServiceProvider Services { get; private set; } = null!;
+
+    /// <summary>Opens files in the full app instead of the single viewer window.</summary>
+    public const string FullAppFlag = "--full";
+
+    /// <summary>The file to show when this process is only the viewer window; null for the full app.</summary>
+    public static string? ViewerFile { get; set; }
+
+    /// <summary>The photo or video to open in the viewer window for these launch arguments, or null for the full app.</summary>
+    public static string? ViewerFileFor(string[] args)
+    {
+        if (args.Contains(FullAppFlag, StringComparer.OrdinalIgnoreCase)) return null;
+        var first = MediaFileArgs(args).FirstOrDefault();
+        return first != null && MediaGalleryService.ForFile(first).Item != null ? Path.GetFullPath(first) : null;
+    }
     private static readonly TaskCompletionSource<bool> ServicesReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>The database warm-up started at launch; the splash waits for it.</summary>
@@ -51,6 +65,17 @@ public partial class App : Application
         Loc.Init();
         StartupLog.Mark("Avalonia ready");
         var services = new ServiceCollection();
+
+        if (ViewerFile is { } viewerFile)
+        {
+            services.AddSingleton<AppSettings>(_ => AppSettings.Load());
+            services.AddSingleton<MediaGalleryService>();
+            Services = services.BuildServiceProvider();
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime viewer)
+                viewer.MainWindow = new ViewerWindow(viewerFile);
+            base.OnFrameworkInitializationCompleted();
+            return;
+        }
 
         services.AddDbContext<XIME.Core.Data.MusifyDbContext>(ServiceLifetime.Singleton);
         services.AddSingleton<AppSettings>(_ => AppSettings.Load());
@@ -161,6 +186,7 @@ public partial class App : Application
                 var (list, item) = MediaGalleryService.ForFile(args[1]);
                 if (item is null) return new Core.SingleInstance.CommandResponse(false, "Not a photo or video Medialux can open: " + args[1]);
                 Core.TrayIconService.ShowMain();
+                Services.GetRequiredService<MediaGalleryService>().ApplyFavorites(list);
                 main.OpenMediaViewer(list, item);
                 return new Core.SingleInstance.CommandResponse(true, "Opened " + item.FileName);
             });

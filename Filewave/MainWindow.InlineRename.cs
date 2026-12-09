@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -17,6 +18,77 @@ public partial class MainWindow
     private TextBox? _inlineBox;
     private Control? _inlineHidden;
     private FileEntry? _inlineEntry;
+
+    // Windows 11 slow-click rename: click once to select, pause, click the selected item's name again to rename.
+    // Fast double-click anywhere on the item cancels the pending timer and opens the item instead.
+    private DispatcherTimer? _slowRenameTimer;
+    private FileEntry? _slowRenameCandidate;
+    private ListBoxItem? _slowRenameItem;
+    private Point _slowRenamePressPoint;
+    private bool _slowRenameArmed;
+
+    private void SetupInlineRename()
+    {
+        _slowRenameTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) };
+        _slowRenameTimer.Tick += (_, _) =>
+        {
+            _slowRenameTimer.Stop();
+            var entry = _slowRenameCandidate;
+            var item = _slowRenameItem;
+            _slowRenameCandidate = null;
+            _slowRenameItem = null;
+            if (entry is null || item is null || _inlineBox is not null) return;
+            if (!item.IsSelected || (FilesList.SelectedItems?.Count ?? 0) != 1) return;
+            if (item.DataContext is FileEntry current && string.Equals(current.FullPath, entry.FullPath, StringComparison.Ordinal))
+                BeginInlineRename(current, item);
+        };
+
+        FilesList.AddHandler(InputElement.PointerPressedEvent, FilesList_SlowRenamePress, RoutingStrategies.Tunnel, handledEventsToo: true);
+        FilesList.AddHandler(InputElement.PointerMovedEvent, FilesList_SlowRenameMove, RoutingStrategies.Tunnel, handledEventsToo: true);
+        FilesList.AddHandler(InputElement.PointerReleasedEvent, FilesList_SlowRenameRelease, RoutingStrategies.Tunnel, handledEventsToo: true);
+        FilesList.AddHandler(InputElement.PointerCaptureLostEvent, (_, _) => CancelSlowRename(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        FilesList.SelectionChanged += (_, _) => CancelSlowRename();
+    }
+
+    private void CancelSlowRename()
+    {
+        _slowRenameTimer?.Stop();
+        _slowRenameArmed = false;
+        _slowRenameCandidate = null;
+        _slowRenameItem = null;
+    }
+
+    private void FilesList_SlowRenamePress(object? sender, PointerPressedEventArgs e)
+    {
+        CancelSlowRename();
+        if (_inlineBox is not null) return;
+        if (!e.GetCurrentPoint(FilesList).Properties.IsLeftButtonPressed) return;
+        if (e.KeyModifiers != KeyModifiers.None || e.ClickCount != 1) return;
+        if (e.Source is not Visual source || source.FindAncestorOfType<ListBoxItem>() is not { } item) return;
+        if (!item.IsSelected || (FilesList.SelectedItems?.Count ?? 0) != 1) return;
+        if (item.DataContext is not FileEntry entry || !IsNameTarget(source, item)) return;
+
+        _slowRenameArmed = true;
+        _slowRenameCandidate = entry;
+        _slowRenameItem = item;
+        _slowRenamePressPoint = e.GetPosition(FilesList);
+    }
+
+    private void FilesList_SlowRenameMove(object? sender, PointerEventArgs e)
+    {
+        if (!_slowRenameArmed) return;
+        var pos = e.GetPosition(FilesList);
+        if (Math.Abs(pos.X - _slowRenamePressPoint.X) > 5 || Math.Abs(pos.Y - _slowRenamePressPoint.Y) > 5)
+            CancelSlowRename();
+    }
+
+    private void FilesList_SlowRenameRelease(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_slowRenameArmed) return;
+        _slowRenameArmed = false;
+        if (_slowRenameCandidate is null || _slowRenameItem is null || _inlineBox is not null) return;
+        _slowRenameTimer?.Start();
+    }
 
     /// <summary>True when the visual is the file-name text of this list item (tagged "name" in the item templates).</summary>
     private static bool IsNameTarget(Visual source, ListBoxItem item) =>

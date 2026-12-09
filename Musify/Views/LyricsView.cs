@@ -728,7 +728,7 @@ public class LyricsView : Control
                 if (!isActive || t < 0)
                 {
                     // Draw inactive lines per visual row via Skia's glyph cache without mutating FormattedText (avoids HarfBuzz re-shaping).
-                    double alpha = i == _hoverLine ? 0.92 : Math.Max(0.22, 0.48 - Math.Abs(i - _activeLineIndex) * 0.055);
+                    double alpha = i == _hoverLine ? 0.92 : 0.5;
                     if (i == _hoverLine && _hoverWord >= 0 && _hoverWord < item.Tokens.Length)
                     {
                         double hx = item.XOffsets[_hoverWord];
@@ -751,8 +751,8 @@ public class LyricsView : Control
                 if (!item.HasWordSync)
                 {
                     // Line-synced active line: draw each visual row with a single scale transform via Skia's glyph cache.
-                    double lineScale = 1.04;
-                    double lineLiftY = -2.0;
+                    double lineScale = 1.0;
+                    double lineLiftY = 0.0;
                     double lineCx = Bounds.Width / 2.0;
                     double lineCy = lineTop + PaddingVertical + (item.TotalRows * rowHeight) / 2.0;
                     var lineTransform = Matrix.CreateTranslation(-lineCx, -lineCy) *
@@ -799,10 +799,10 @@ public class LyricsView : Control
                         continue;
                     }
 
-                    double scale = 1.0 + 0.035 * bump;
-                    double liftY = -4.0 * bump;
-                    double slideX = -2.0 * bump;
-                    double glow = Smooth((t - item.Starts[k]) / Math.Min(90.0, dur * 0.3)) * (1.0 - fall);
+                    double scale = 1.0;
+                    double liftY = 0.0;
+                    double slideX = 0.0;
+                    double glow = 0.0;
 
                     double cx = x + item.Widths[k] / 2.0;
                     double cy = rowTop + rowHeight / 2.0;

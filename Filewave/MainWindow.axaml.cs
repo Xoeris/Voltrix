@@ -141,6 +141,7 @@ public partial class MainWindow : Window
         BuildContextMenu();
         SetupDragAndDrop();
         SetupRectangleSelection();
+        SetupInlineRename();
         TabScrollViewer.AddHandler(InputElement.PointerWheelChangedEvent, (_, e) =>
         {
             var delta = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y) ? e.Delta.X : e.Delta.Y;
@@ -163,7 +164,7 @@ public partial class MainWindow : Window
 
         AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
         InitSettings();
-        AddHandler(PointerPressedEvent, DismissSearchOnClick, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, DismissTextInputsOnClick, RoutingStrategies.Tunnel, handledEventsToo: true);
         _watchDebounce.Tick += (_, _) => { _watchDebounce.Stop(); _ = LoadEntriesAsync(); };
         _deviceTimer.Tick += (_, _) => BuildSidebar(rebuildIfChanged: true);
         _deviceTimer.Start();
@@ -1246,21 +1247,46 @@ public partial class MainWindow : Window
 
     private void SearchBox_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { SearchBox.Text = ""; FilesList.Focus(); e.Handled = true; }
-        else if (e.Key is Key.Enter or Key.Down) { FilesList.Focus(); e.Handled = true; }
+        if (e.Key == Key.Escape) { SearchBox.Text = ""; LeaveTextInput(SearchBox); e.Handled = true; }
+        else if (e.Key is Key.Enter or Key.Down) { LeaveTextInput(SearchBox); e.Handled = true; }
     }
 
-    // The search box shows the accent outline while it has focus. Esc leaves it (above); so does a click anywhere else,
-    // because most of the window is not focusable and a click there would otherwise leave the focus (and the outline) behind.
+    // The path bar and the search box show the accent outline while they have focus. Esc leaves them; so does a click anywhere
+    // else, because most of the window is not focusable and a click there would otherwise leave the focus (and the outline) behind.
     private void SearchBox_GotFocus(object? sender, RoutedEventArgs e) => SearchBorder.Classes.Set("focused", true);
 
     private void SearchBox_LostFocus(object? sender, RoutedEventArgs e) => SearchBorder.Classes.Set("focused", false);
 
-    private void DismissSearchOnClick(object? sender, PointerPressedEventArgs e)
+    private void PathBox_LostFocus(object? sender, RoutedEventArgs e) => PathBorder.Classes.Set("focused", false);
+
+    /// <summary>A click outside the path bar or the search bar makes it inactive again (the press still reaches what was clicked).</summary>
+    private void DismissTextInputsOnClick(object? sender, PointerPressedEventArgs e)
     {
-        if (!SearchBox.IsFocused) return;
-        if (e.Source is Avalonia.Visual source && (ReferenceEquals(source, SearchBorder) || Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(source).Contains(SearchBorder))) return;
-        FilesList.Focus();     // a text box clicked next takes the focus back afterwards, as this runs before it handles the press
+        var source = e.Source as Avalonia.Visual;
+        bool Inside(Avalonia.Visual host) => source is not null
+            && (ReferenceEquals(source, host) || Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(source).Contains(host));
+        if (PathBox.IsKeyboardFocusWithin && !Inside(PathBorder))
+        {
+            PathBox.Text = _currentPath;     // left without Enter: the bar shows the open folder again
+            LeaveTextInput(PathBox, keepFocusFor: source);
+        }
+        else if (SearchBox.IsKeyboardFocusWithin && !Inside(SearchBorder)) LeaveTextInput(SearchBox, keepFocusFor: source);
+    }
+
+    /// <summary>
+    /// Takes the keyboard focus out of the path bar or the search bar. The file list takes it when it can; when it cannot (it is
+    /// hidden, or another view covers it) the focus is cleared, so the box never stays active with its caret and outline.
+    /// </summary>
+    private void LeaveTextInput(TextBox box, Avalonia.Visual? keepFocusFor = null)
+    {
+        box.ClearSelection();
+        // A click on another text box: that box takes the focus itself right after this tunnel handler.
+        if (keepFocusFor is not null && (keepFocusFor is TextBox || Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(keepFocusFor).OfType<TextBox>().Any())) return;
+        if (FilesList.IsEffectivelyVisible) FilesList.Focus();
+        if (box.IsKeyboardFocusWithin) FocusManager?.Focus(null);
+        if (box.IsKeyboardFocusWithin) Focus();
+        if (ReferenceEquals(box, SearchBox)) SearchBorder.Classes.Set("focused", false);
+        else PathBorder.Classes.Set("focused", false);
     }
 
     // ------------------------------------------------------------------ toolbar actions
@@ -1292,11 +1318,15 @@ public partial class MainWindow : Window
 
     private void PathBox_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter) { Navigate(PathBox.Text ?? ""); FilesList.Focus(); e.Handled = true; }
-        else if (e.Key == Key.Escape) { PathBox.Text = _currentPath; FilesList.Focus(); e.Handled = true; }
+        if (e.Key == Key.Enter) { var target = PathBox.Text ?? ""; LeaveTextInput(PathBox); Navigate(target); e.Handled = true; }
+        else if (e.Key == Key.Escape) { PathBox.Text = _currentPath; LeaveTextInput(PathBox); e.Handled = true; }
     }
 
-    private void PathBox_GotFocus(object? sender, FocusChangedEventArgs e) => Dispatcher.UIThread.Post(() => PathBox.SelectAll());
+    private void PathBox_GotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        PathBorder.Classes.Set("focused", true);
+        Dispatcher.UIThread.Post(() => PathBox.SelectAll());
+    }
 
     // ------------------------------------------------------------------ selection and opening
 
@@ -1331,14 +1361,9 @@ public partial class MainWindow : Window
 
     private void FilesList_DoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (e.Source is not Visual source || source.FindAncestorOfType<ListBoxItem>() is not { } item) return;
-        // Double-clicking the file name renames it in place (Windows 11 style); anywhere else opens the item.
-        if (item.DataContext is FileEntry entry && IsNameTarget(source, item))
-        {
-            BeginInlineRename(entry, item);
-            e.Handled = true;
-            return;
-        }
+        CancelSlowRename();
+        if (e.Source is not Visual source || source.FindAncestorOfType<ListBoxItem>() is null) return;
+        if (_inlineBox is not null) return;
         OpenSelected();
     }
 
@@ -1363,6 +1388,20 @@ public partial class MainWindow : Window
                 ShowPackageInstaller(entry.FullPath);
                 return;
             }
+            if (RavenApps.CanRun(entry.FullPath))
+            {
+                RavenApps.Run(entry.FullPath);
+                SetStatus($"Starting {entry.Name} with RAVEN");
+                return;
+            }
+            if (VoltrixApps.IsArchive(entry.FullPath))
+            {
+                await OpenArchiveViewerAsync(entry.FullPath);
+                return;
+            }
+            // Photos, videos and text open inside Filewave, like archives; "Open with" still offers every other application.
+            if (TryOpenMediaViewer(entry.FullPath)) return;
+            if (!VoltrixApps.IsProgram(entry.FullPath) && TryOpenHideLite(entry.FullPath)) return;
             var mime = await OpenWith.MimeTypeAsync(entry.FullPath);
             var handler = await OpenWith.DefaultAppAsync(mime);
             // The default application is started here, not through xdg-open: xdg-open runs its desktop entry exactly as written, and an
@@ -1376,8 +1415,6 @@ public partial class MainWindow : Window
             }
             if (handler.Length == 0)
             {
-                if (VoltrixApps.IsArchive(entry.FullPath) && VoltrixApps.ArxExecutable() is not null)
-                { VoltrixApps.OpenInArx(entry.FullPath); SetStatus($"Opened {entry.Name} with VoltArx"); return; }
                 if (VoltrixApps.IsAudio(entry.FullPath) && VoltrixApps.MscExecutable() is not null)
                 { VoltrixApps.OpenInMsc([entry.FullPath]); SetStatus($"Opened {entry.Name} with VoltMsc"); return; }
                 if (VoltrixApps.LooksLikeText(entry.FullPath))
@@ -1386,13 +1423,13 @@ public partial class MainWindow : Window
             FileOperations.Open(entry.FullPath);
             SetStatus($"Opened {entry.Name}");
         }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
         { ShowMessage("Could not open file", $"{entry.Name}: {ex.Message}"); }
     }
 
     // ------------------------------------------------------------------ context menu
 
-    private MenuItem? _installPackageItem, _openWithItem, _openItem, _tabItem, _pinItem, _compressItem, _extractMenu, _restoreItem, _restoreAllItem, _terminalItem, _cutItem, _copyItem, _pasteItem, _copyPathItem, _copyFullPathItem, _renameItem, _trashItem, _deleteItem, _propertiesItem;
+    private MenuItem? _installPackageItem, _openWithItem, _openItem, _tabItem, _pinItem, _compressItem, _extractMenu, _splitItem, _mergeItem, _restoreItem, _restoreAllItem, _terminalItem, _cutItem, _copyItem, _pasteItem, _copyPathItem, _copyFullPathItem, _renameItem, _trashItem, _deleteItem, _propertiesItem;
 
     private void BuildContextMenu()
     {
@@ -1407,11 +1444,19 @@ public partial class MainWindow : Window
         _openWithItem = new MenuItem { Header = "Open with" };
         _tabItem = Item("Open in new tab", () => { if (SelectedEntries() is [{ IsDirectory: true } folder]) NewTab(folder.FullPath); });
         _pinItem = Item("Pin to Places", PinSelectedFolders);
-        _compressItem = Item("Compress files", CompressSelected);
+        _compressItem = Item("Compress files…", CompressSelected);
         _extractMenu = new MenuItem { Header = "Extractions" };
         _extractMenu.Items.Add(Item("Extract to…", () => ExtractSelected("to")));
         _extractMenu.Items.Add(Item("Extract here", () => ExtractSelected("here")));
         _extractMenu.Items.Add(Item("Extract here and delete", () => ExtractSelected("here-delete")));
+        _extractMenu.Items.Add(new Separator());
+        _extractMenu.Items.Add(Item("Test archive", () =>
+        {
+            if (SelectedEntries().FirstOrDefault(e => !e.IsDirectory && VoltrixApps.IsArchive(e.FullPath)) is { } a)
+                _ = TestArchiveAsync(a.FullPath);
+        }));
+        _splitItem = Item("Split file…", SplitSelected);
+        _mergeItem = Item("Merge files…", MergeSelected);
         _restoreItem = Item("Restore", () => _ = RestoreSelectedAsync());
         _restoreAllItem = Item("Restore all", () => _ = RestoreAllAsync());
         _terminalItem = Item("Open terminal here", () => OpenTerminalHere());
@@ -1435,6 +1480,8 @@ public partial class MainWindow : Window
         menu.Items.Add(_pinItem);
         menu.Items.Add(_compressItem);
         menu.Items.Add(_extractMenu);
+        menu.Items.Add(_splitItem);
+        menu.Items.Add(_mergeItem);
         menu.Items.Add(new Separator());
         menu.Items.Add(_cutItem);
         menu.Items.Add(_copyItem);
@@ -1468,6 +1515,12 @@ public partial class MainWindow : Window
             _pinItem!.IsEnabled = selected.Any(entry => entry.IsDirectory && !CurrentPlaces().Contains(entry.FullPath));
             _compressItem!.IsEnabled = any && !inTrash;
             _extractMenu!.IsVisible = !inTrash && allArchives;
+            var allFiles = any && selected.All(entry => !entry.IsDirectory);
+            _splitItem!.IsVisible = !inTrash && selected is [{ IsDirectory: false }];
+            _splitItem!.IsEnabled = !_jobBusy;
+            var canMergeSingle = selected is [{ IsDirectory: false } singlePart] && FileOperations.DetectSplitSeries(singlePart.FullPath) is not null;
+            _mergeItem!.IsVisible = !inTrash && allFiles && (selected.Count >= 2 || canMergeSingle);
+            _mergeItem!.IsEnabled = !_jobBusy;
             _cutItem!.IsEnabled = _copyItem!.IsEnabled = any;
             _renameItem!.IsEnabled = selected.Count == 1;
             _trashItem!.IsEnabled = any && !inTrash;
@@ -1482,14 +1535,7 @@ public partial class MainWindow : Window
     {
         var paths = SelectedEntries().Select(e => e.FullPath).ToList();
         if (paths.Count == 0) return;
-        if (!VoltrixApps.CompressInArx(paths))
-        {
-            SetStatus("VoltArx is not installed");
-            return;
-        }
-        SetStatus(paths.Count == 1
-            ? $"Compressing {Path.GetFileName(paths[0])} with VoltArx…"
-            : $"Compressing {paths.Count} items with VoltArx…");
+        _ = ShowCompressWindowAsync(paths);
     }
 
     private void ExtractSelected(string mode)
@@ -1499,14 +1545,13 @@ public partial class MainWindow : Window
             .Select(e => e.FullPath)
             .ToList();
         if (archives.Count == 0) return;
-        if (!VoltrixApps.ExtractInArx(archives, mode))
+        var extractMode = mode switch
         {
-            SetStatus("VoltArx is not installed");
-            return;
-        }
-        SetStatus(archives.Count == 1
-            ? $"Extracting {Path.GetFileName(archives[0])} with VoltArx…"
-            : $"Extracting {archives.Count} archives with VoltArx…");
+            "here" => VoltArx.Views.ExtractMode.ExtractHere,
+            "here-delete" => VoltArx.Views.ExtractMode.ExtractHereAndDelete,
+            _ => VoltArx.Views.ExtractMode.ExtractTo,
+        };
+        _ = ShowExtractWindowAsync(archives, extractMode);
     }
 
     // ------------------------------------------------------------------ file operations
@@ -2323,6 +2368,36 @@ public partial class MainWindow : Window
     private void Window_KeyDown(object? sender, KeyEventArgs e)
     {
         if (_internalDrag is not null && e.Key == Key.Escape) { CancelInternalDrag(); e.Handled = true; return; }
+        // Esc always leaves the path bar and the search bar, before the text box or any other shortcut can take the key.
+        if (e.Key == Key.Escape && PathBox.IsKeyboardFocusWithin) { PathBox.Text = _currentPath; LeaveTextInput(PathBox); e.Handled = true; return; }
+        if (e.Key == Key.Escape && SearchBox.IsKeyboardFocusWithin) { SearchBox.Text = ""; LeaveTextInput(SearchBox); e.Handled = true; return; }
+        if (SplitLayer.IsVisible)
+        {
+            if (e.Key == Key.Escape) { SplitCancel_Click(null, e); e.Handled = true; }
+            else if (e.Key == Key.Enter && SplitStartBtn.IsEnabled) { SplitStart_Click(null, e); e.Handled = true; }
+            return;
+        }
+        if (MergeLayer.IsVisible)
+        {
+            if (e.Key == Key.Escape) { MergeCancel_Click(null, e); e.Handled = true; }
+            else if (e.Key == Key.Enter && MergeStartBtn.IsEnabled) { MergeStart_Click(null, e); e.Handled = true; }
+            return;
+        }
+        if (IsMediaViewerOpen && !DialogLayer.IsVisible)
+        {
+            if (_mediaViewer!.HandleKeyDown(e)) e.Handled = true;
+            return;
+        }
+        if (IsEditorOpen && !DialogLayer.IsVisible)
+        {
+            EditorKeyDown(e);
+            return;
+        }
+        if (ArchiveLayer.IsVisible)
+        {
+            if (e.Key == Key.Escape) { ArchiveClose_Click(null, e); e.Handled = true; }
+            return;
+        }
         if (PackageInstallLayer.IsVisible)
         {
             if (e.Key == Key.Escape) { PkgCancel_Click(null, e); e.Handled = true; }
@@ -2412,6 +2487,12 @@ public partial class MainWindow : Window
                 title = "File operation in progress";
                 message = "A file copy, move, or delete operation is currently running. Closing Filewave will cancel it.";
                 confirmLabel = "Stop & Exit";
+            }
+            else if (IsEditorOpen && IsEditorDirty)
+            {
+                title = "Unsaved changes";
+                message = $"{Path.GetFileName(_editorPath)} has unsaved changes in HIDE-Lite. Closing Filewave will discard them.";
+                confirmLabel = "Discard & Exit";
             }
             else if (_tabs.Count > 1)
             {

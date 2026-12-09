@@ -132,6 +132,13 @@ public sealed class MediaGalleryService
         return (list, list.FirstOrDefault(i => i.FilePath == full));
     }
 
+    /// <summary>Marks the items the user has favorited (for lists built outside the library scan).</summary>
+    public void ApplyFavorites(IEnumerable<MediaItemModel> items)
+    {
+        lock (_lock)
+            foreach (var item in items) item.IsFavorite = _favorites.Contains(item.FilePath);
+    }
+
     public IReadOnlyList<MediaItemModel> GetAllItems()
     {
         lock (_lock) return _items.ToList();
