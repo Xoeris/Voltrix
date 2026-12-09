@@ -26,6 +26,8 @@ public class LyricLineRenderItem
     public FormattedText?[] WordFutureTexts { get; set; } = Array.Empty<FormattedText?>();
     public FormattedText?[] WordGlowTexts { get; set; } = Array.Empty<FormattedText?>();
     public FormattedText[] RowTexts { get; set; } = Array.Empty<FormattedText>();
+    /// <summary>The same rows pre-drawn at the dim alpha, so inactive lines need no opacity layer per frame.</summary>
+    public FormattedText[] RowTextsDim { get; set; } = Array.Empty<FormattedText>();
     public double[] RowXOffsets { get; set; } = Array.Empty<double>();
     public int LastInactiveAlphaByte { get; set; } = -1;
     public int TotalRows { get; set; } = 1;
@@ -49,9 +51,11 @@ public class LyricsView : Control
     private static readonly Color ColorFuture = Color.FromArgb(102, 255, 255, 255);
     private static readonly Color ColorSung = Colors.White;
     private static readonly IBrush FutureBrush = new SolidColorBrush(ColorFuture);
-    private static readonly IBrush GlowTextBrush = new SolidColorBrush(Color.FromArgb(56, 255, 255, 255));
+    private static readonly IBrush GlowTextBrush = new SolidColorBrush(Color.FromArgb(95, 255, 255, 255)); // faint soft white glow, blurred when drawn around the word being sung, as on Android
     private static readonly IBrush[] WhiteAlphaBrushes = BuildWhiteAlphaBrushes();
     private static readonly IBrush[] SweepBrushes = BuildSweepBrushes();
+
+    private static readonly IImmutableEffect GlowBlur = new BlurEffect { Radius = 5 }.ToImmutable();
 
     private static IBrush[] BuildWhiteAlphaBrushes()
     {
@@ -95,6 +99,15 @@ public class LyricsView : Control
 
     public static readonly StyledProperty<LyricsData?> LyricsProperty =
         AvaloniaProperty.Register<LyricsView, LyricsData?>(nameof(Lyrics));
+
+    public static readonly StyledProperty<bool> IsPlayingProperty =
+        AvaloniaProperty.Register<LyricsView, bool>(nameof(IsPlaying), true);
+
+    public bool IsPlaying
+    {
+        get => GetValue(IsPlayingProperty);
+        set => SetValue(IsPlayingProperty, value);
+    }
 
     public static readonly StyledProperty<long> CurrentTimeProperty =
         AvaloniaProperty.Register<LyricsView, long>(nameof(CurrentTime));
@@ -219,13 +232,21 @@ public class LyricsView : Control
             // The player reports the position coarsely and unevenly; snapping to each report made the word sweep jerk back and forth.
             long predicted = Now();
             _currentTime = newTime;
-            _baseTime = !isJump && predicted >= 0 && Math.Abs(newTime - predicted) < 400
-                ? predicted + (newTime - predicted) / 8
+            // Follow the player closely: a report more than 150 ms away from the prediction snaps to it, a smaller one
+            // is blended in half way, so the lyrics never drift ahead of the sound and then wait for it.
+            _baseTime = !isJump && predicted >= 0 && Math.Abs(newTime - predicted) < 150
+                ? predicted + (newTime - predicted) / 2
                 : newTime;
             _baseStamp = now;
             UpdateActiveAndScroll(isJump);
             if (!_frameLoopActive && _attached && IsVisible && IsEffectivelyVisible) StartFrameLoop();
             if (isJump) InvalidateVisual();
+        }
+        else if (change.Property == IsPlayingProperty)
+        {
+            // Resuming: start counting from now, not from the last report before the pause.
+            _baseStamp = Stopwatch.GetTimestamp();
+            if (change.GetNewValue<bool>() && !_frameLoopActive && _attached && IsVisible && IsEffectivelyVisible) StartFrameLoop();
         }
         else if (change.Property == BoundsProperty)
         {
@@ -260,8 +281,11 @@ public class LyricsView : Control
     private long Now()
     {
         if (_baseTime < 0) return -1;
+        // Paused or stalled playback must not keep running the lyrics on: stand still when paused, and never
+        // extrapolate further than a little past one position report.
+        if (!IsPlaying) return _baseTime;
         double elapsedMs = (Stopwatch.GetTimestamp() - _baseStamp) * 1000.0 / Stopwatch.Frequency;
-        return _baseTime + (long)Math.Min(elapsedMs, 1000.0);
+        return _baseTime + (long)Math.Min(elapsedMs, 350.0);
     }
 
     private void OnAnimationFrame(TimeSpan timestamp)
@@ -289,7 +313,9 @@ public class LyricsView : Control
             _lastAnimatedTime = time;
             int prevActive = _activeLineIndex;
             if (timeChanged) UpdateActiveAndScroll();
-            bool repaint = prevActive != _activeLineIndex;
+            // Repaint only when something visibly moves: a line change, the scroll, or a word sweep / interlude animation.
+            // Plain line-synced lyrics between line changes cost nothing instead of a redraw per screen refresh.
+            bool repaint = prevActive != _activeLineIndex || (timeChanged && NeedsTimeAnimation(time));
 
             // Smooth frame-rate-independent scroll interpolation
             if (Math.Abs(_targetScrollY - _scrollY) > 0.35)
@@ -308,11 +334,11 @@ public class LyricsView : Control
             // Avalonia 12.1.2's Wayland backend stalls ~90-111 ms whenever a RequestAnimationFrame
             // callback produces no visual invalidation (it misses the wl_surface.frame callback and
             // falls back to a ~100 ms polling timer). Always invalidate while visible and active.
-            if (!timeChanged && !repaint)
+            if (!repaint)
             {
                 // Nothing moves (paused): look again shortly instead of redrawing at every screen refresh.
                 Avalonia.Threading.DispatcherTimer.RunOnce(
-                    () => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnAnimationFrame), TimeSpan.FromMilliseconds(100));
+                    () => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnAnimationFrame), TimeSpan.FromMilliseconds(30));
                 return;
             }
             InvalidateVisual();
@@ -572,6 +598,7 @@ public class LyricsView : Control
 
             // Build a single FormattedText per visual row for fast inactive/line-synced rendering (1 DrawText call per row).
             item.RowTexts = new FormattedText[item.TotalRows];
+            item.RowTextsDim = new FormattedText[item.TotalRows];
             item.RowXOffsets = new double[item.TotalRows];
             item.LastInactiveAlphaByte = -1;
             for (int r = 0; r < item.TotalRows; r++)
@@ -597,6 +624,13 @@ public class LyricsView : Control
                     MediumTypeface,
                     DefaultFontSize,
                     Brushes.White);
+                item.RowTextsDim[r] = new FormattedText(
+                    rowStr.Length > 0 ? rowStr : " ",
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    MediumTypeface,
+                    DefaultFontSize,
+                    WhiteAlpha(0.5));
                 item.RowXOffsets[r] = rowX >= 0 ? rowX : PaddingHorizontal + Math.Max(0.0, (availWidth - item.RowTexts[r].Width) / 2.0);
             }
 
@@ -736,13 +770,26 @@ public class LyricsView : Control
                         context.DrawRectangle(_pressed ? PressedBrush : WordHoverBrush, null,
                             new Rect(hx - 4, hRowTop - 2, item.Widths[_hoverWord] + 8, rowHeight + 4), 7, 7);
                     }
-                    using (context.PushOpacity(alpha))
+                    if (i == _hoverLine)
                     {
-                        for (int r = 0; r < item.RowTexts.Length; r++)
+                        using (context.PushOpacity(alpha))
+                        {
+                            for (int r = 0; r < item.RowTexts.Length; r++)
+                            {
+                                double rowTop = lineTop + PaddingVertical + r * rowHeight;
+                                double baseline = rowTop + (rowHeight - DefaultFontSize) / 2.0;
+                                context.DrawText(item.RowTexts[r], new Point(item.RowXOffsets[r], baseline));
+                            }
+                        }
+                    }
+                    else
+                    {
+                        // Pre-dimmed text: no per-line opacity layer (a saveLayer per visible line every frame made scrolling lag).
+                        for (int r = 0; r < item.RowTextsDim.Length; r++)
                         {
                             double rowTop = lineTop + PaddingVertical + r * rowHeight;
                             double baseline = rowTop + (rowHeight - DefaultFontSize) / 2.0;
-                            context.DrawText(item.RowTexts[r], new Point(item.RowXOffsets[r], baseline));
+                            context.DrawText(item.RowTextsDim[r], new Point(item.RowXOffsets[r], baseline));
                         }
                     }
                     continue;
@@ -799,10 +846,10 @@ public class LyricsView : Control
                         continue;
                     }
 
-                    double scale = 1.0;
-                    double liftY = 0.0;
-                    double slideX = 0.0;
-                    double glow = 0.0;
+                    double scale = 1.0 + 0.035 * bump;
+                    double liftY = -4.0 * bump;
+                    double slideX = -2.0 * bump;
+                    double glow = Smooth((t - item.Starts[k]) / Math.Min(90.0, dur * 0.3)) * (1.0 - fall);
 
                     double cx = x + item.Widths[k] / 2.0;
                     double cy = rowTop + rowHeight / 2.0;
@@ -815,8 +862,11 @@ public class LyricsView : Control
                     {
                         if (glow > 0.08 && item.WordGlowTexts[k] is { } glowFt)
                         {
-                            context.DrawText(glowFt, new Point(x - 0.8, baseline));
-                            context.DrawText(glowFt, new Point(x + 0.8, baseline));
+                            // Smooth halo: the word drawn in soft white through a real gaussian blur (the Android text shadow),
+                            // faded in and out with the word's timing.
+                            using (context.PushOpacity(Math.Min(1.0, glow)))
+                            using (context.PushEffect(GlowBlur, new Rect(x - 16, rowTop - 16, item.Widths[k] + 32, rowHeight + 32)))
+                                context.DrawText(glowFt, new Point(x, baseline));
                         }
 
                         if (p <= 0.0)
@@ -831,12 +881,26 @@ public class LyricsView : Control
                         }
                         else
                         {
-                            // Hardware glyph-atlas sweep using clip rect instead of slow Bezier PathGeometry rasterization.
+                            // White fills the word from left to right with a feathered edge that fades into the dim text.
                             if (item.WordFutureTexts[k] is { } futureFt)
                                 context.DrawText(futureFt, new Point(x, baseline));
                             if (item.WordSungTexts[k] is { } sungFt)
                             {
-                                using (context.PushClip(new Rect(x - 2, rowTop - 8, item.Widths[k] * p + 2, rowHeight + 16)))
+                                const double feather = 0.4;
+                                double edge = p * (1.0 + feather);
+                                var mask = new LinearGradientBrush
+                                {
+                                    StartPoint = new RelativePoint(0, 0.5, RelativeUnit.Relative),
+                                    EndPoint = new RelativePoint(1, 0.5, RelativeUnit.Relative),
+                                    GradientStops =
+                                    {
+                                        new GradientStop(Colors.White, 0),
+                                        new GradientStop(Colors.White, Math.Clamp(edge - feather, 0.0, 1.0)),
+                                        new GradientStop(Colors.Transparent, Math.Clamp(edge, 0.0, 1.0)),
+                                        new GradientStop(Colors.Transparent, 1),
+                                    },
+                                };
+                                using (context.PushOpacityMask(mask, new Rect(x - 2, rowTop - 8, item.Widths[k] + 4, rowHeight + 16)))
                                     context.DrawText(sungFt, new Point(x, baseline));
                             }
                         }

@@ -9029,6 +9029,7 @@ public partial class MainWindow : Window
                 if (!directStart.ArgumentList.Any(a => a.StartsWith("--ozone-platform", StringComparison.OrdinalIgnoreCase)))
                     directStart.ArgumentList.Add("--ozone-platform-hint=auto");
             }
+            ApplyPerModeInstance(directStart, app, originalExecutable);
             try { return Process.Start(directStart) is not null; }
             catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
             {

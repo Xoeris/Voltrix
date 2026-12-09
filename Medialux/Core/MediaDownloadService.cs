@@ -569,7 +569,8 @@ public sealed class MediaDownloadService
 
         var strategies = new (string Client, string Stage)[]
         {
-            ("youtube:player_client=android_vr,ios,web_safari", "Downloading video..."),
+            ("youtube:player_client=default,tv_embedded,android_vr", "Downloading video..."),
+            ("youtube:player_client=android_vr,ios,web_safari", "Retrying with alternate client..."),
             ("youtube:player_client=mweb,android,web", "Retrying with alternate client..."),
         };
 

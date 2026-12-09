@@ -55,7 +55,8 @@
       <Border Grid.Column="1" Name="LyricsPanel" Margin="24,10,24,10" Background="Transparent" ClipToBounds="True">
         <views:LyricsView Name="LyricsDisplay"
                           Lyrics="{Binding CurrentLyrics}"
-                          CurrentTime="{Binding Position}"/>
+                          CurrentTime="{Binding Position}"
+                          IsPlaying="{Binding IsPlaying}"/>
       </Border>
 
       <!-- Right: Up next -->

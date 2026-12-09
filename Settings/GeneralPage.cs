@@ -336,11 +336,11 @@ internal sealed class GeneralPage : SettingsPage
                         var result = await Shell.Vlt("reload");
                         Ui.Report(maintenanceStatus, result.Ok, result.Ok ? "System UI reloaded." : result.Message);
                     })),
-                Ui.Row("Restart system", "Restarts the computer. Unsaved work in open apps is lost.", RestartSystemButton(maintenanceStatus)),
+                Ui.Row("Restart Voltrix", "Restarts the Voltrix session (vlt restart). Unsaved work in open apps may be lost.", RestartSystemButton(maintenanceStatus)),
                 maintenanceStatus));
     }
 
-    /// <summary>Restarts the computer on a second click within five seconds, so a stray click can't reboot it.</summary>
+    /// <summary>Restarts the Voltrix session (`vlt restart`) on a second click within five seconds, so a stray click can't restart it.</summary>
     private static Button RestartSystemButton(TextBlock status)
     {
         var armed = false;
@@ -359,7 +359,7 @@ internal sealed class GeneralPage : SettingsPage
             disarm.Stop();
             armed = false;
             button!.Content = "Restart";
-            var result = await Shell.Vlt("reboot");
+            var result = await Shell.Vlt("restart");
             if (!result.Ok) Ui.Report(status, false, result.Message);
         });
         return button;

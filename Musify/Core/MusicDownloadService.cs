@@ -100,7 +100,7 @@ public sealed class MusicDownloadService
             AllowAutoRedirect = true,
         };
         var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(25) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Musify/1.0 (https://xoeris.com)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Musify/1.0");
         return client;
     }
 
@@ -605,6 +605,11 @@ public sealed class MusicDownloadService
         };
     }
 
+
+    /// <summary>yt-dlp's YouTube search returns nothing for queries with the literal profanity ("fuck, i'm lonely"), while the censored title form ("f*ck") finds it.</summary>
+    private static string MaskProfanity(string q) =>
+        System.Text.RegularExpressions.Regex.Replace(q, @"\b([fF])[uU]([cC][kK]\w*)", "$1*$2");
+
     private async Task<FetchedLyrics> FetchNeteaseLyricsAsync(OnlineTrackResult track, CancellationToken ct)
     {
         try
@@ -839,13 +844,17 @@ public sealed class MusicDownloadService
         var strategies = new List<(string Target, string? ExtractorArgs, string Stage)>();
         if (!string.IsNullOrWhiteSpace(resolvedSource))
         {
-            strategies.Add((resolvedSource, "youtube:player_client=android_vr,ios,web_safari", "Downloading clean studio audio..."));
+            strategies.Add((resolvedSource, "youtube:player_client=default,tv_embedded,android_vr", "Downloading clean studio audio..."));
+            strategies.Add((resolvedSource, "youtube:player_client=android_vr,ios,web_safari", "Retrying with alternate client..."));
             strategies.Add((resolvedSource, "youtube:player_client=mweb,android,web", "Retrying with alternate client..."));
+            // Age-restricted uploads ("Sign in to confirm your age") can't be fetched without an account: look for another upload of the song.
+            if (!string.IsNullOrWhiteSpace(query) && !query.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                strategies.Add(($"ytsearch5:{MaskProfanity(query)} official audio", "youtube:player_client=default,tv_embedded,android_vr", "Source needs sign-in, trying another upload..."));
         }
         if (!string.IsNullOrWhiteSpace(query) && !query.StartsWith("http", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(resolvedSource))
         {
-            strategies.Add(($"ytsearch1:{query} Topic", "youtube:player_client=android_vr,ios,web_safari", "Searching official Topic audio..."));
-            strategies.Add(($"ytsearch1:{query} official audio", "youtube:player_client=android_vr,ios,web_safari", "Searching official studio audio..."));
+            strategies.Add(($"ytsearch1:{MaskProfanity(query)} Topic", "youtube:player_client=default,tv_embedded,android_vr", "Searching official Topic audio..."));
+            strategies.Add(($"ytsearch1:{MaskProfanity(query)} official audio", "youtube:player_client=default,tv_embedded,android_vr", "Searching official studio audio..."));
             strategies.Add(($"scsearch3:{query}", null, "Trying SoundCloud mirror..."));
         }
 
@@ -870,7 +879,7 @@ public sealed class MusicDownloadService
             };
             psi.ArgumentList.Add("-f");
             psi.ArgumentList.Add("bestaudio/best");
-            if (target.StartsWith("scsearch", StringComparison.OrdinalIgnoreCase))
+            if (target.StartsWith("scsearch", StringComparison.OrdinalIgnoreCase) || target.StartsWith("ytsearch5", StringComparison.OrdinalIgnoreCase))
             {
                 psi.ArgumentList.Add("--ignore-errors");
                 psi.ArgumentList.Add("--max-downloads");

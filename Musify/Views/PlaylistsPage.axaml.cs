@@ -108,7 +108,11 @@ public partial class PlaylistsPage : UserControl, IActivatablePage
 
     private void PlaylistCard_Tapped(object? sender, TappedEventArgs e)
     {
-        if (sender is Control { DataContext: Playlist p }) _vm.SelectedPlaylist = p;
+        if (sender is not Control { DataContext: Playlist p } card) return;
+        _lastCard = card;
+        _vm.SelectedPlaylist = p;
+        // The playlist springs out of the card that was clicked, as on Android.
+        if (TopLevel.GetTopLevel(this) is { } top) Motion.MorphFrom(card, DetailView, top);
     }
 
     private void PlaylistCard_PointerPressed(object? sender, PointerPressedEventArgs e)
@@ -249,7 +253,13 @@ public partial class PlaylistsPage : UserControl, IActivatablePage
         menu.Open(anchor);
     }
 
-    private void Back_Click(object? sender, RoutedEventArgs e) => _vm.SelectedPlaylist = null;
+    private Control? _lastCard;
+
+    private void Back_Click(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top) Motion.MorphTo(DetailView, _lastCard, top, () => _vm.SelectedPlaylist = null);
+        else _vm.SelectedPlaylist = null;
+    }
 
     private void PlayAll_Click(object? sender, RoutedEventArgs e) => PlaySelected(shuffle: false);
     private void Shuffle_Click(object? sender, RoutedEventArgs e) => PlaySelected(shuffle: true);

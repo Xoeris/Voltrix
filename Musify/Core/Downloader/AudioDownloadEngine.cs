@@ -243,12 +243,21 @@ public sealed class AudioDownloadEngine : IDisposable
                 item.Attempts = attempt;
                 try
                 {
-                    var args = BuildYtDlpArguments(req);
-                    var (ok, outPath, err) = await RunYtDlpAsync(args, p =>
+                    // android_vr/ios/web_safari now 403 or ask for a PO token on many tracks (e.g. "Lauv - fuck, i'm lonely"),
+                    // so try yt-dlp's own clients first and fall back through the others before counting an attempt as failed.
+                    (bool Ok, string? OutputPath, string Error) res = default;
+                    foreach (var clients in PlayerClientSets)
                     {
-                        item.Progress = p;
-                        ItemUpdated?.Invoke(item);
-                    }, cts.Token).ConfigureAwait(false);
+                        var args = BuildYtDlpArguments(req, clients);
+                        res = await RunYtDlpAsync(args, p =>
+                        {
+                            item.Progress = p;
+                            ItemUpdated?.Invoke(item);
+                        }, cts.Token).ConfigureAwait(false);
+                        if (res.Ok) break;
+                        cts.Token.ThrowIfCancellationRequested();
+                    }
+                    var (ok, outPath, err) = res;
 
                     if (ok)
                     {
@@ -297,7 +306,16 @@ public sealed class AudioDownloadEngine : IDisposable
         }
     }
 
-    public List<string> BuildYtDlpArguments(DownloadRequest req)
+    /// <summary>YouTube player clients to try in order; the empty string is yt-dlp's default set.</summary>
+    private static readonly string[] PlayerClientSets =
+    {
+        "default,tv_embedded,android_vr",
+        "",
+        "android_vr,mweb,android",
+        "android_vr,ios,web_safari",
+    };
+
+    public List<string> BuildYtDlpArguments(DownloadRequest req, string? clients = null)
     {
         var args = new List<string>
         {
@@ -306,11 +324,16 @@ public sealed class AudioDownloadEngine : IDisposable
             "--no-overwrites",
             "--newline",
             "--no-warnings",
-            "--extractor-args", "youtube:player_client=android_vr,ios,web_safari",
             "--sponsorblock-remove", "music_offtopic,intro,outro",
             "--retries", Math.Max(1, req.MaxRetries).ToString(),
             "--fragment-retries", Math.Max(1, req.MaxRetries).ToString(),
         };
+
+        if (!string.IsNullOrWhiteSpace(clients))
+        {
+            args.Add("--extractor-args");
+            args.Add("youtube:player_client=" + clients);
+        }
 
         if (!req.DownloadPlaylist) args.Add("--no-playlist");
 

@@ -432,7 +432,17 @@ public partial class PlayerViewModel : ViewModelBase
     /// <param name="playContext">Where the songs come from (<see cref="PlayContexts"/>); the Library when not given.</param>
     public void Play(Track track, IEnumerable<Track>? context = null, string? playContext = null)
     {
-        _ = PlayAsync(track, context, playContext);
+        _ = PlayLoggedAsync(track, context, playContext);
+    }
+
+    private async Task PlayLoggedAsync(Track track, IEnumerable<Track>? context, string? playContext)
+    {
+        try { await PlayAsync(track, context, playContext); }
+        catch (Exception ex)
+        {
+            // Fire-and-forget would swallow this; keep a trace so a silent "play does nothing" can be diagnosed.
+            try { File.AppendAllText(Path.Combine(Path.GetDirectoryName(Environment.GetEnvironmentVariable("HOME") is { } h ? Path.Combine(h, ".local/share/Musify/x") : "/tmp/x")!, "play-errors.log"), $"{DateTime.Now:s} {track.Path}\n{ex}\n"); } catch { }
+        }
     }
 
     public async Task PlayAsync(Track track, IEnumerable<Track>? context = null, string? playContext = null)

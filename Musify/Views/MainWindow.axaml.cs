@@ -316,13 +316,13 @@ public partial class MainWindow : Window
     }
 
     // ── Player ─────────────────────────────────────────────────────────────
-    private void ExpandPlayer_Click(object? sender, RoutedEventArgs e) => ExpandedPlayer.Open();
+    private void ExpandPlayer_Click(object? sender, RoutedEventArgs e) => ExpandedPlayer.Open(sender as Control);
 
     // Devices popup removed in open-source build.
 
     private void NowPlaying_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_player.HasTrack && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) ExpandedPlayer.Open();
+        if (_player.HasTrack && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) ExpandedPlayer.Open(PlayerBar);
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -422,9 +422,6 @@ public partial class MainWindow : Window
                 case "Manage Account": SetActivePage("Settings"); break;
                 case "Theme": SetActivePage("Settings"); break;
                 case "Check for Updates": _ = CheckForUpdatesAsync(); break;
-                case "Help Document": OpenExternal("https://xoeris.com/docs"); break;
-                case "Contact Us": OpenExternal("https://xoeris.com/contact"); break;
-                case "Report Issue": OpenExternal("https://xoeris.com/issues"); break;
             }
         });
     }
