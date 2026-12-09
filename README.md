@@ -1,6 +1,6 @@
 # Voltrix
 
-<img width="3840" height="2160" alt="Xoeris Voltrix Artwork (Compressed)" src="https://github.com/user-attachments/assets/32d0d369-6d35-4a33-8f32-06e02c8c8ed6" />
+<img width="100%" alt="Xoeris Voltrix Artwork" src="branding/voltrix-artwork.svg" />
 
 
 <p align="center">
