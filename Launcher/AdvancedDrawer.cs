@@ -598,6 +598,13 @@ public partial class MainWindow
     private ContextMenu AdvancedAppMenu(DesktopApp app)
     {
         var menu = new ContextMenu();
+        if (!string.IsNullOrWhiteSpace(app.Exec))
+        {
+            var runPrivileged = new MenuItem { Header = "Run as Priviledge" };
+            runPrivileged.Click += (_, _) => RunAppPrivileged(app);
+            menu.Items.Add(runPrivileged);
+            menu.Items.Add(new Separator());
+        }
         var toGroup = new MenuItem { Header = "Move to group" };
         for (var index = 0; index < _appGroups.Groups.Count; index++)
         {

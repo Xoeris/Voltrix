@@ -758,6 +758,8 @@
             </ScrollViewer>
             <Button Name="DockOpenNewTaskButton" Content="Open New Task" Click="DockOpenNewTask_Click"
                     Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+            <Button Name="DockRunPrivilegedButton" Content="Run as Priviledge" Click="DockRunPrivileged_Click"
+                    Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
             <Button Name="DockUnpinButton" Content="Pin app to Dock" Click="DockUnpinButton_Click"
                     Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
             <Button Name="DockFavButton" Content="Add to FavDock" Click="DockFavButton_Click"
@@ -867,6 +869,7 @@
               <StackPanel Spacing="2">
                 <shared:MarqueeTextBlock Name="DrawerMenuTitle" Margin="10,6,10,4" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentAFF}" MaxWidth="240" TextTrimming="CharacterEllipsis" />
                 <Button Name="DrawerMenuOpen" Content="Open" Tag="open" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
+                <Button Name="DrawerMenuRunPrivileged" Content="Run as Priviledge" Tag="run_privileged" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
                 <Button Name="DrawerMenuPin" Content="Pin app to Dock" Tag="pin" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
                 <Button Name="DrawerMenuFav" Content="Add to FavDock" Tag="fav" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />
                 <Button Name="DrawerMenuClose" Content="Close app" Tag="close" Click="DrawerMenuItem_Click" Classes="quick-panel-item" Foreground="#F4F0FA" HorizontalContentAlignment="Left" Padding="10,7" />

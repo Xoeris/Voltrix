@@ -23,7 +23,7 @@ public partial class MainWindow
     /// True from the capture menu through window picking and region dragging. The System UI (dock, Island, tray, quick
     /// panels) must keep exactly the state it had when capture started, so every hover-driven show/hide checks this.
     /// </summary>
-    private bool CaptureUiFrozen => _captureMenuActive || _windowPickActive || _screenshotSelectionActive || _uninstallDialogOpen;
+    private bool CaptureUiFrozen => _captureMenuActive || _windowPickActive || _screenshotSelectionActive || _uninstallDialogOpen || _privilegedDialogOpen;
 
     // What a recording records besides the picture: system, mic, both or none. Kept in ~/.config/voltrix/recording.json, the same
     // file `vlt set recording audio` writes and the compositor reads for the instant shortcut.

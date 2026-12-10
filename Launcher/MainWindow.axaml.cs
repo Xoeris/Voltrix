@@ -4997,6 +4997,7 @@ public partial class MainWindow : Window
             if (_modeConfigPanel is not null) list.Add(_modeConfigPanel);
             if (_themeBar is not null) list.Add(_themeBar);
             if (_themeDock is not null) list.Add(_themeDock);
+            if (_privilegedCard is not null) list.Add(_privilegedCard);
             _glassPanelsCache = list.ToArray();
         }
         return _glassPanelsCache;
@@ -5540,6 +5541,7 @@ public partial class MainWindow : Window
         if (_captureMenuActive) Add(CaptureMenu);
         if (_windowPickActive) Add(WindowPicker);
         if (_uninstallLayer is { IsVisible: true }) Add(_uninstallLayer);
+        if (_privilegedLayer is { IsVisible: true }) Add(_privilegedLayer);
         if (ModeTransitionView.IsVisible) Add(ModeTransitionView);
 
         void AddActivation(Rect bounds)
@@ -6701,6 +6703,9 @@ public partial class MainWindow : Window
             case "open":
                 if (Launch(app)) SetAppsDrawerVisible(false);
                 break;
+            case "run_privileged":
+                RunAppPrivileged(app);
+                break;
             case "pin":
                 if (app.IsPinned) UnpinApp(app.Id); else PinApp(app.Id);
                 break;
@@ -6881,6 +6886,7 @@ public partial class MainWindow : Window
             DockTaskActions.Children.Add(taskButton);
         }
         DockOpenNewTaskButton.IsVisible = app.IsRunning;
+        DockRunPrivilegedButton.IsVisible = !string.IsNullOrWhiteSpace(app.Exec);
         DockEndTaskButton.IsVisible = app.IsRunning;
         DockEndTaskForceButton.IsVisible = true;
         DockEndTaskForceButton.IsEnabled = true;
@@ -7013,6 +7019,13 @@ public partial class MainWindow : Window
         if (app is not null) Launch(app);
     }
 
+    private void DockRunPrivileged_Click(object? sender, RoutedEventArgs e)
+    {
+        var app = _allApps.FirstOrDefault(candidate => candidate.Id.Equals(_dockMenuAppId, StringComparison.OrdinalIgnoreCase));
+        SetDockMenuVisible(false);
+        if (app is not null) RunAppPrivileged(app);
+    }
+
     private async void DockEndTask_Click(object? sender, RoutedEventArgs e)
     {
         SetDockMenuVisible(false);
@@ -7103,6 +7116,7 @@ public partial class MainWindow : Window
         _ctrlModifierDown = _heldCtrlKeys.Count > 0 || (e.KeyModifiers & KeyModifiers.Control) != 0;
         UpdateShiftActionButtonLabels();
         if (_uninstallDialogOpen && e.Key == Key.Escape) { CloseUninstallDialog(); e.Handled = true; return; }
+        if (_privilegedDialogOpen && e.Key == Key.Escape) { ClosePrivilegedDialog(); e.Handled = true; return; }
         if (e.Key == Key.Escape && (_windowMenuOpen || _dockMenuOpen))
         {
             SetWindowMenuVisible(false);
