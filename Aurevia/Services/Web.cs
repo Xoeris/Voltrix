@@ -48,7 +48,7 @@ public static class Search
 /// <summary>Ad blocker: cancels every request to an ad/tracker domain (built-in list plus the downloaded blocklist) and hides ad slots in pages.</summary>
 public static class AdBlock
 {
-    private static readonly string[] Hosts =
+    internal static readonly string[] Hosts =
     {
         "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "adnxs.com", "taboola.com",
         "outbrain.com", "criteo.com", "criteo.net", "pubmatic.com", "rubiconproject.com", "openx.net", "adsrvr.org", "amazon-adsystem.com",

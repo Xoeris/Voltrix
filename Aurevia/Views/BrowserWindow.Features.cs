@@ -924,7 +924,7 @@ public partial class BrowserWindow
             var x = (screen.X - target.Position.X) / target.RenderScaling - (target.TabStrip.TranslatePoint(default, target)?.X ?? 0);
             var index = target.TabStrip.Children.Count(c => c.Bounds.X + c.Bounds.Width / 2 < x);
             target.AdoptTab(url, index);
-            CloseTab(tab);   // closes this window if that was its last tab
+            CloseTab(tab, closeWindowIfLast: true);
             target.Activate();
             return;
         }
@@ -932,7 +932,7 @@ public partial class BrowserWindow
         {
             if (await HandOverTabAsync(external, _incognito, screen.X, tab.Url))
             {
-                CloseTab(tab);
+                CloseTab(tab, closeWindowIfLast: true);
                 return;
             }
         }

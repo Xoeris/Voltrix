@@ -23,20 +23,6 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.3.17" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.17" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.17" />
-    <PackageReference Include="CefGlue.Next.Avalonia" Version="156.8078.80" />
+    <PackageReference Include="Avalonia.Controls.WebView" Version="11.4.1" />
   </ItemGroup>
-  <Target Name="CopyCefLinuxX64ToOutput" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == 'linux-x64' AND '@(CefRedistLinuxX64)' != ''">
-    <Copy SourceFiles="@(CefRedistLinuxX64)" DestinationFiles="@(CefRedistLinuxX64->'$(TargetDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <ItemGroup>
-      <_CefFlatIcuOut Include="$(TargetDir)Resources\icudtl.dat;$(TargetDir)Resources\*.pak" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_CefFlatIcuOut)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="'@(_CefFlatIcuOut)' != ''" />
-  </Target>
-  <Target Name="CopyCefLinuxX64ToPublish" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'linux-x64' AND '@(CefRedistLinuxX64)' != ''">
-    <Copy SourceFiles="@(CefRedistLinuxX64)" DestinationFiles="@(CefRedistLinuxX64->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <ItemGroup>
-      <_CefFlatIcuPub Include="$(PublishDir)Resources\icudtl.dat;$(PublishDir)Resources\*.pak" />
-    </ItemGroup>
-    <Copy SourceFiles="@(_CefFlatIcuPub)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'@(_CefFlatIcuPub)' != ''" />
-  </Target>
 </Project>

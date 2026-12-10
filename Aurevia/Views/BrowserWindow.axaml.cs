@@ -584,19 +584,26 @@ public partial class BrowserWindow : Window
         UpdateChrome(forceAddress);
     }
 
-    private void CloseTab(BrowserTab? tab)
+    /// <summary>Closing the last tab opens a new blank (Speed Dial) tab in its place, unless the tab moved to
+    /// another window, in which case this window closes.</summary>
+    private void CloseTab(BrowserTab? tab, bool closeWindowIfLast = false)
     {
         if (tab == null) return;
         int i = _tabs.IndexOf(tab);
         if (i < 0) return;
         if (tab.Url.Length > 0) _closed.Push(tab.Url);
+        if (_tabs.Count == 1 && !closeWindowIfLast)
+        {
+            OpenTab("");
+            i = _tabs.IndexOf(tab);
+        }
         if (tab.PopOut is { } pop) { tab.PopOut = null; pop.Content = null; pop.Close(); }
         Sounds.Play("tab-close");
         if (tab.Web != null) PageHost.Children.Remove(tab.Web);
         tab.Web = null;
         _tabs.RemoveAt(i);
         TabStrip.Children.Remove(tab.Header);
-        if (_tabs.Count == 0) { Close(); return; }   // closing the last tab closes the window, as in Opera GX
+        if (_tabs.Count == 0) { Close(); return; }
         if (tab == _active) Activate(_tabs[Math.Min(i, _tabs.Count - 1)]);
     }
 
@@ -678,7 +685,7 @@ public partial class BrowserWindow : Window
 
     private AureviaWebView NewWebView()
     {
-        var web = new AureviaWebView();
+        var web = new AureviaWebView { Incognito = _incognito };
         return web;
     }
 

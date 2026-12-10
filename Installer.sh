@@ -18,7 +18,7 @@ OPTIONAL_PACKAGES=(
     pipewire pipewire-pulse wireplumber networkmanager
     bluez bluez-utils brightnessctl playerctl ffmpeg imagemagick
     wl-clipboard socat
-    webkit2gtk-4.1
+    webkit2gtk-4.1 gst-plugins-good gst-libav
 )
 MISSING_REQUIRED=()
 MISSING_OPTIONAL=()
