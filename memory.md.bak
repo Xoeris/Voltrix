@@ -7,3 +7,97 @@
 - `Install.sh` line 7 pointed at lowercase `recovery/`; the folder is `Recovery/` after the Title-case rename. Fixed.
 - Install with `./Install.sh --components desktop --no-restart`, then `vlt reload`.
 - Uncommitted. `Build.sh`, `Manager/vlt` and `Raven/` changes are AGY's Phase 2 work, not ours.
+
+## Welcomer First-Run OOBE Shell (2026-12-06)
+
+- Added first-time setup OOBE shell `Welcomer/` (`VoltWlc.csproj`, Avalonia 12.1.2 + `XIME.Animation.MorphAnimator` + `GlassPanel` + `AccentTheme`).
+- Window title `"Voltrix Welcomer"` is recognized by `Compositor/src/shell/xdg.rs`, `Compositor/src/shell/element.rs`, and `Compositor/src/state.rs` as a borderless fullscreen shell surface.
+- Compositor launches `VOLTRIX_WELCOMER` (`/usr/lib/voltrix/VoltWlc`) on first run when `~/.config/voltrix/welcomer-completed.json` does not exist (override with `VOLTRIX_FORCE_WELCOMER=1` or `VOLTRIX_SKIP_WELCOMER=1`), then hands off to `VoltDsk` on the `complete-welcomer` socket command.
+- Integrated into `Build.sh` (`--components welcomer`), `Install.sh`, and `Manager/start-desktop.sh`.
+- Preview standalone anytime via `./Welcomer/bin/Release/net8.0/VoltWlc --preview`.
+
+## Sidebar Inverted Corners & Overlay Blur VSync Lock (2026-12-06)
+
+- Fixed vertical seam in `SidebarShell` top/bottom inverted rounded corners (`Launcher/MainWindow.axaml.cs`: pass `radius = -1` for `SidebarShell` in Rounded theme so `Compositor/src/gpu_blur.rs` suppresses the right-edge Crystal specular bevel; `Launcher/GlassPanel.cs`: stop right border line at exact tangent `SidebarCornerR + BorderThickness.Right / 2`).
+- Fixed flicker & blur/layout desync on hovered System UI overlays:
+  - Added multicast `MorphAnimator.MorphFrameStepped` event + `HasActiveAnimations` in `libraries/XIME/linux/XIME/XIME.Animation/MorphAnimator.cs`, wired per-display in `Launcher/MainWindow.ModeSystem.cs`.
+  - Removed 16ms `_lastBlurFrameTicks` frame-drop throttle across `RefreshBackdropFrame` and 13 overlay open/close sites in `Launcher/MainWindow.axaml.cs`.
+  - Switched `WriteBlurRegions` to synchronous atomic write+rename in tmpfs so Frame N's blur regions land before Frame N's Wayland commit.
+  - Scaled blur corner `radius` & `1.5px` outline inset proportionally to live `MorphAnimator` scale, and raised fade-out blur cutoff to `Opacity < 0.12`.
+
+## Compositor Sub-Pixel Blur & Wayland Commit Lock (2026-12-06)
+
+- Previous build had not been installed into `/usr/lib/voltrix` yet when tested (`VoltDsk.dll` was still pre-edit); built & installed `desktop,welcomer` + `voltrix-compositor` via `./Install.sh --components desktop,welcomer --no-restart` and `vlt reload`.
+- Upgraded `Compositor` GPU blur pipeline (`Compositor/src/render.rs`, `Compositor/src/gpu_blur.rs`, `Compositor/src/state.rs`, `Compositor/src/shell/mod.rs`):
+  - Replaced integer `Rectangle<i32, Logical>` rounding in `BlurRegion` with exact float `[x, y, w, h]` + `sub_offset` / `exact_size` SDF uniforms and per-panel `panel_alpha` (`coverage *= panel_alpha`) so GPU blur glides at sub-pixel float precision and fades in/out in exact lockstep with Avalonia's `Opacity`.
+  - Latched `blur-regions-{idx}.tsv` directly inside `CompositorHandler::commit` when `Voltrix Overlay` commits its Wayland surface buffer (`sync_blur_regions_on_shell_commit`), preventing cursor-motion frames from rendering Frame N's blur ahead of Frame N's Wayland buffer.
+- Fixed `MorphAnimator.MorphOpen` (`libraries/XIME/{linux,windows}/XIME/XIME.Animation/MorphAnimator.cs`) polluting `OpenEdgeTargets`, so hovering across different sidebar buttons smoothly springs `SystemQuickPanel` instead of snapping/ignoring.
+
+## Render-Thread BlurCommitSyncControl & Hover Keep-Alive Union (2026-12-06)
+
+- Eliminated the remaining 1-2 frame pipeline offset & hover flicker on System UI overlays:
+  - Added `Launcher/BlurCommitSyncControl.cs` (`ICustomDrawOperation`): samples post-LayoutPass panel bounds in `Control.Render` and writes `blur-regions-{idx}.tsv` on Avalonia's Render Thread inside `ICustomDrawOperation.Render` right before `eglSwapBuffers` / `wl_surface.commit`, preventing the UI thread from overwriting Frame N's blur with Frame N+1 while Frame N is rasterizing.
+  - Added `MorphAnimator.IsOpening` + `GetUntransformedRect` (`libraries/XIME/{linux,windows}/XIME/XIME.Animation/MorphAnimator.cs`) and unioned resting destination bounds into `PublishOverlayRegions()` and `IsInOverlayHoverArea()`, preventing spurious `PointerExited` mid-open hover cancellation/re-trigger flicker.
+  - Upgraded `Compositor/src/gpu_blur.rs` (`MASK_FRAGMENT`) to per-corner `uniform vec4 radii` (`tl, tr, br, bl`), removing overlapping filler strips on `DockPanel`, `MiniDock`, `FavDock`, `DynamicIslandShell`, `NotificationCompact`, and `NotificationPanel` that double-blended bright bands during fade-in/out.
+
+## Removed Crystal Rim and Bevel (2026-12-06)
+
+- Removed Crystal rim and bevel strokes (`DrawCrystalRim`, `CrystalGeometry`, `ReducedRadius`) from `Launcher/GlassPanel.cs`.
+- Removed `rim` and `bevel` edge shading from `MASK_FRAGMENT` in `Compositor/src/gpu_blur.rs` so glass panels and inverted-corner filler strips render clean, uniform frosted blur without dark/specular edge rims or corner stripe artifacts.
+
+## 1:1 iOS 26 Liquid Glass Crystal Blur
+
+- **Capture Resolution (`Compositor/src/render.rs`)**: `BlurLevel::Realtime::capture_width()` uses `1440` when `crate::gpu_blur::crystal_style()` is active (`480` for classic `glass`), giving a crisp `1440p` GPU FBO (`scene`) alongside `chain[0]` (`720p` frosted interior).
+- **2-Pass Optical Meniscus Shader (`Compositor/src/gpu_blur.rs`)**:
+  - `MASK_FRAGMENT` adds `uniform vec4 screen_edges` (`1.0` on flush screen borders, or `(1,1,1,1)` when `*radius < 0.0` for `SidebarShell` and inverted-corner strips so `live = 0.0` keeps inverted corners seamless).
+  - `crystal = 0.0` preserves classic frosted `Glass`.
+  - `crystal = 1.0` (Pass 1 on `blurred`): 3D convex meniscus refraction (`u^2.5`) with crown-glass RGB chromatic dispersion (`0.93 / 1.02 / 1.12`) and Apple `UIVibrancy` saturation/lift, premultiplied with exact `a1 = coverage * (1 - rim_clarity) / (1 - rim_clarity * coverage)`.
+  - `crystal = 2.0` (Pass 2 on crisp `scene`, skipped when `*radius < 0.0`): optical meniscus refraction on crisp `1440p` `scene` blended over the curved lip (`rim_clarity = u^1.5 * 0.85 * live`) plus razor-thin grazing Fresnel specular lip (top-left key light + bottom-right caustic) and soft inner cushion, zero dark border.
+- **Translucent Veil & Sidebar Sync (`Launcher/GlassPanel.cs`, `Launcher/MainWindow.ModeSystem.cs`, `Launcher/MainWindow.axaml.cs`)**:
+  - Removed `DrawCrystalRim` / `CrystalGeometry` / `ReducedRadius` dark cartoon borders.
+  - Added `GlassPanel.EffectiveRealtimeTintOpacity` (`20%` of base tint in Crystal mode) and `GlassPanel.EffectiveRealtimeBgOpacity` (`0.25` in Crystal Realtime mode) so the luminous GPU Liquid Glass shines through.
+  - `UpdateSidebarInvertedCorners` refreshes the top/bottom inverted-corner wedge fills/opacities in sync with `GlassPanel` on every blur level or style change, and `SidebarShell`'s 18px corner blur strips overlap by 1px (`right - 1`, `wStrip + 1`).
+
+## Sub-Pixel & Wayland-Commit Blur Sync (2026-12-07)
+
+- **Removed 16ms throttle & async write lag (`Launcher/MainWindow.axaml.cs`)**: `PublishBlurRegions()` now runs on every `RefreshBackdropFrame` vsync tick without dropping frames, and `WriteBlurRegions()` performs a synchronous atomic write+rename in tmpfs (`<20µs`) so `blur-regions-{idx}.tsv` is always on disk before Avalonia's Wayland commit. Emits sub-pixel `0.##` coordinates and cumulative `panelOpacity` (column 13).
+- **Sub-pixel unclipped SDF (`Compositor/src/render.rs`, `Compositor/src/gpu_blur.rs`)**: `BlurRegion` stores exact float `[x, y, w, h]` + `panel_alpha`. `MASK_FRAGMENT` receives `sub_offset` and `exact_size` so off-screen sliding panels (`DockPanel`, `DynamicIslandShell`, etc.) keep their true unclipped geometry, bezel width, and sub-pixel edge positions during slide-in/out animations, and fade in lockstep via `coverage *= panel_alpha`.
+- **Wayland commit-latched blur (`Compositor/src/state.rs`, `Compositor/src/shell/mod.rs`)**: `CompositorHandler::commit` calls `self.sync_blur_regions_from_disk()` whenever `window.is_shell_surface()` commits, locking Frame N's GPU blur + Liquid Glass rim to Frame N's Avalonia layout and gold outline without altering any animation timings/curves.
+
+## Filewave Split & Merge Files (MT Manager Style)
+
+- **Core Engine (`Filewave/FileOperations.cs`)**: Added 1 MiB streaming `SplitFileWithProgress` and `MergeFilesWithProgress` with per-chunk progress callbacks and automatic cleanup of partial outputs on cancellation/error, plus `DetectSplitSeries` (auto-discovers `.001`/`.part1`/`.split1` sibling parts sorted numerically), `SuggestMergedName`, `FormatSplitPartName`, and `NaturalCompare`.
+- **MT Manager-Style Dialogs (`Filewave/MainWindow.axaml`, `Filewave/MainWindow.SplitMerge.cs`)**:
+  - `SplitLayer`: Split by chunk size (`B`/`KB`/`MB`/`GB`) or equal part count (2–2000), `.001` (7-Zip/MT) or `.part1` (MT) naming, editable output folder, live preview summary, optional delete source, conflict handling, and live `ProgressLayer` speed/ETA/Cancel.
+  - `MergeLayer`: Ordered part list with `Up`/`Down`/`Remove`, auto-detected output filename & folder, optional delete source parts, conflict handling, and live `ProgressLayer`.
+- **Context Menu (`Filewave/MainWindow.axaml.cs`)**: Added `Split file…` (1 file selected) and `Merge files…` (2+ files selected, or 1 split part whose siblings exist in the same folder), plus `Escape`/`Enter` modal key handling.
+
+## Built-in XoArx Archiver Inside Filewave
+
+- **Shared Services (`Filewave/Filewave.csproj`, `Filewave/VoltrixApps.cs`)**: Linked `XoArx/Services/{ArchiveOps,ArchiveReader,Compressor,IsoReader,SevenZipReader}.cs` directly into Filewave and switched `VoltrixApps.ExtractFromArxAsync` to in-process `ArchiveReader.Extract`. Expanded `ArchiveSuffixes` to include `.tar.xz`, `.tar.zst`, and `.tar.bz2`.
+- **In-App XoArx UI & Logic (`Filewave/MainWindow.axaml`, `Filewave/MainWindow.Archives.cs`, `Filewave/MainWindow.axaml.cs`)**:
+  - **Compress (`CompressLayer`)**: Full XoArx compress dialog (`xoarx`, `zip`, `7z`, `tar`, `tar.gz`, `tar.xz`, `tar.zst`), levels 0–9, Replace/Update, split volumes, password + encrypt file names, solid mode, test-after, live `ProgressLayer` with cancel.
+  - **Extract (`ExtractLayer` + quick extract)**: `Extract to…`, `Extract here`, `Extract here and delete`, and `Test archive` all run in-app with password unlock prompts and `ProgressLayer`.
+  - **Built-in Archive Browser (`ArchiveLayer`)**: Opening/double-clicking any archive opens it directly inside Filewave (folder navigation, search filter, preview/open entry, extract selected/all, add/delete entries on zip/tar, test integrity, password unlock) without ever launching external `VoltArx`.
+
+## Voltrix Showcaser (Live Code Motion Graphics)
+
+- **Project (`Showcaser/Showcaser.csproj`)**: Live Avalonia 12 motion-graphics app linked directly against Voltrix's live `shared/AccentTheme.cs`, `Launcher/GlassPanel.cs`, `Launcher/ChamferGeometry.cs`, `Launcher/SvgIcon.cs`, `Launcher/Assets/icons/**`, and `XIME.Animation` so it automatically regenerates alongside Voltrix updates.
+- **Motion & Live Introspection (`Showcaser/Motion.cs`, `Showcaser/VoltrixLiveSnapshot.cs`)**: `EaseOutExpo`, `EaseInOutCubic`, `EaseInOutQuart`, `EaseOutBack`, damped harmonic `Spring`, `Pulse`, and `CubicBezier` cursor paths; reads live `~/.config/voltrix/{blur,blur-style,theme}.json`, `AccentTheme`, git branch/commit, and repo components at startup.
+- **9-Scene Cinematic Stage (`Showcaser/ShowcaseStage.cs`, `Showcaser/ShowcaseWindow.cs`)**: 47s native-refresh-rate procedural choreography (`Logo Reveal`, `Reimagined Split-Morph`, `Live Desktop + Bezier Cursor + Wireless QuickPanel + Dynamic Island + Dock`, `Mode & Ecosystem Mosaic`, `Liquid Glass Pill Morph -> Filewave & 1:1 XoArx`, `Command Spotlight + Dot-Matrix Wave`, `Kinetic Beats`, `Vertical Slot-Machine Feature Reel`, `Beyond Limits Finale`) with auto-hiding HUD (`Space`, `R`, `Left`/`Right`, `F`, `Esc`).
+- **Launcher (`Preview-Showcaser.sh`)**: Rebuilds against latest Voltrix source and runs `Voltrix.Showcaser` (`--fullscreen` / `--once`).
+
+## Showcaser V2 — 173.9-BPM 3D Motion Graphics Speed Edit
+
+- Added `Preview-Showcaser-V2.sh`, launching `Voltrix.Showcaser --v2` inside an isolated home/runtime/D-Bus sandbox synced to `Camellia Official - crystallized.mp3` (starting at `47.33s`, `173.905 BPM`).
+- Upgraded `Showcaser` V2 (`Showcaser/FilmV2.cs`, `Showcaser/BeatV2.cs`, `Showcaser/RefCutV2.cs`) into a 51-bar 3D Motion Graphics Speed-Edit inspired by `/home/acelbyte/Videos/Motion Graphics`, combining real offscreen-captured `VoltDsk`, `VoltLck`, `VoltMgr`, and 14 shell panels with 3D perspective camera orbits, directional whip-pan blur, depth-of-field Z-stacked telemetry cards, bouncy pill cascades, 3D neon prompt & NLE keyframe timeline shots, 10-slice 3D extruded spinning Crystal slabs, RGB chromatic/CAD-bounded kinetic slams, and a 12-strand 3D silk light-ribbon finale while leaving `Preview-Showcaser.sh` (V1) untouched.
+
+## Showcaser V2 — Original Zero-Cut Continuous 3D Motion Graphics Loop
+
+- Redesigned `Preview-Showcaser-V2.sh` and `Showcaser` V2 (`CameraV2.cs`, `FilmV2.cs`, `RefCutV2.cs`, `BeatV2.cs`, `EpicV2.cs`, hooked via `Film.cs`) into an original, silent-by-default (`SHOWCASER_MUSIC=""`), 50-second zero-cut continuous 3D motion-graphics loop (`V2Duration = 50f`).
+- Driven by quintic speed-ramp curves (`SpeedRamp` / `Surge`), physical 3D spring-morphing with velocity squash-and-stretch (`Pose3D` / `MorphPose3D`), true 3D Liquid Crystal refraction (`Crystal.Under(m)`), and an evolving periodic prismatic caustic backdrop (`t=0s == t=50s`):
+  1. **Genesis (`0.0s–6.8s`)**: Suspended point of light splits into 3 orthogonal gyroscopic prismatic rings (`Code` Gold, `Work` Azure, `Play` Rose) that lock co-planar and fuse into a 3D extruded Liquid Crystal Monolith.
+  2. **3D Unfold & Shutter Fly-Through (`6.4s–16.4s`)**: Monolith stretches continuously into real 4K `VoltMgr`, barrel-flips 180° edge-on into real 4K `VoltLck`, and splits into 4 beveled 3D glass shutters flying past the lens to reveal real `VoltDsk`.
+  3. **Architectural Bullet-Time & Magnetic Implosion (`14.6s–25.8s`)**: Real `VoltDsk` explodes along the Z-axis in 3D isometric orbit (`SidebarShell`, `DynamicIslandShell`, `SystemQuickPanel`, `PerformanceQuickPanel`, `PowerPanel`, `NotificationPanel`, `MiniDock`, `FavDock`), then pulls magnetically into `DynamicIslandShell` at center stage (`IslandAnchor`).
+  4. **Living Glass Continuum (`25.4s–35.2s`)**: One continuous 3D Crystal body morphs `DynamicIslandShell` -> populated `DockPanel` -> `ModeConfig` (with 3D inclined orbiting `mode-code`/`work`/`play` glass medallions) -> populated `AdvancedDrawerPanel` -> `Filewave` crystal portal (`SplineEntryPose`).
+  5. **3D S-Spline Speed-Ramp Flythrough & Planetary Orbital Crown (`34.7s–50.0s`)**: Drone-banked 3D twin-rail light-ribbon flythrough of `Filewave`, `Musify`, `HIDE`, `XCU`, and `Settings`, pulling back seamlessly into an 8-screen 3D Planetary Orbital Crown around the Voltrix Crystal Core before spiraling back into the `0.0s` point of light.

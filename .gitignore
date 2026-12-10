@@ -65,3 +65,6 @@ branding/fonts/mont/*.otf
 HIDE/resources/fonts/J Audio Cassette.otf
 HIDE/resources/fonts/StoryMasterDisplay-*.otf
 HIDE/resources/fonts/Toronto-*.otf
+
+# Remo cache
+.remo/
