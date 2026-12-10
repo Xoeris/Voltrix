@@ -45,6 +45,13 @@ public partial class NowPlayingView : UserControl
             if (e.PropertyName == nameof(PlayerViewModel.RepeatMode)) BtnRepeat.Classes.Set("on", _player.RepeatMode != XIME.Media.RepeatMode.Off);
         };
         SeekBarInput.Attach(SeekSlider, _player);
+        SizeChanged += (_, _) => { if (IsVisible) AlbumBackdrop.CaptureBelow(this); };
+        _player.PropertyChanged += (_, e) =>
+        {
+            // The covered player bar changes with the track; re-snapshot once its bindings have updated.
+            if (e.PropertyName == nameof(PlayerViewModel.CurrentTrack) && IsVisible)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => AlbumBackdrop.CaptureBelow(this), Avalonia.Threading.DispatcherPriority.Background);
+        };
         LyricsDisplay.SeekRequested += timeMs => _player.SeekTo(timeMs);
         AttachedToVisualTree += (_, _) =>
         {
@@ -64,6 +71,8 @@ public partial class NowPlayingView : UserControl
         _morphSource = source ?? _morphSource;
         XIME.Animation.MorphAnimator.MorphOpen(_morphSource, this, TopLevel.GetTopLevel(this));
         IsVisible = true;
+        UpdateLayout();
+        AlbumBackdrop.CaptureBelow(this);
         AlbumBackdrop.SetAnimating(true);
         LyricsDisplay.SetAnimating(true);
         NowPlayingSpectrum.SpectrumEnabled = true;
