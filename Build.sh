@@ -121,9 +121,9 @@ build_afx() {
     publish Ariasphere/VoltAfx.csproj "$BUILD_DIR/shell/afx"
 }
 selected afx && build_afx
-# HIDE (code editor / IDE, replaces the old VoltDoc "IDE"): a copy of priv-apps/HIDE/desktop, refreshed from it first when present.
+# HIDE (code editor / IDE, replaces the old VoltDoc "IDE"): a copy of priv-apps/HIDE/Desktop, refreshed from it first when present.
 if selected hide; then
-    HIDE_SOURCE="${VOLTRIX_HIDE_SOURCE:-$ROOT_DIR/../HIDE/desktop}"
+    HIDE_SOURCE="${VOLTRIX_HIDE_SOURCE:-$ROOT_DIR/../HIDE/Desktop}"
     if [[ -f "$HIDE_SOURCE/HIDE.csproj" ]]; then
         printf '\n==> Syncing HIDE into hide\n'
         rsync -a --exclude bin/ --exclude obj/ --exclude voltrix-hide.desktop "$HIDE_SOURCE/" "$ROOT_DIR/HIDE/"
