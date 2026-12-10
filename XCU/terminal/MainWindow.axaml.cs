@@ -230,7 +230,7 @@ public partial class MainWindow : Window
         header.ContextMenu = tabMenu;
 
         Action<string> onTitle = title => { label.Text = title; if (_active == tab) Title = title + " — Terminal"; };
-        Action onExit = () => CloseTab(tab, force: true);
+        Action onExit = () => CloseTab(tab, force: true, closeWindowIfLast: true);   // `exit` in the last tab still closes the window
         Action<double> onFont = size => _fontSize = size;
         Action<string> onNotice = ShowToast;
         view.TitleChanged += onTitle;
@@ -259,7 +259,7 @@ public partial class MainWindow : Window
             dragKind: "xcu",
             dragTab: tab,
             getPayload: () => string.IsNullOrWhiteSpace(tab.View.WorkingDirectory) ? _options.WorkingDirectory : tab.View.WorkingDirectory,
-            adoptedExternally: () => CloseTab(tab, force: true));
+            adoptedExternally: () => CloseTab(tab, force: true, closeWindowIfLast: true));
         Content.Children.Add(view);
         Activate(tab);
         return tab;
@@ -436,11 +436,18 @@ public partial class MainWindow : Window
         return false;
     }
 
-    private void CloseTab(TabItem tab, bool force = false)
+    /// <summary>Closing the last tab opens a fresh default one in its place, unless the window should go with it
+    /// (the shell exited, or the tab moved to another window).</summary>
+    private void CloseTab(TabItem tab, bool force = false, bool closeWindowIfLast = false)
     {
         if (tab.IsPinned && !force) return;
         var index = _tabs.IndexOf(tab);
         if (index < 0) return;
+        if (_tabs.Count == 1 && !closeWindowIfLast)
+        {
+            NewTab(LaunchOptions.DefaultShell(), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            index = _tabs.IndexOf(tab);
+        }
         _tabs.RemoveAt(index);
         TabStrip.Children.Remove(tab.Header);
         Content.Children.Remove(tab.View);

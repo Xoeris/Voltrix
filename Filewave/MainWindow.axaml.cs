@@ -322,7 +322,7 @@ public partial class MainWindow : Window
             dragKind: _picker is null ? "filewave" : null,
             dragTab: tab,
             getPayload: () => tab.Path,
-            adoptedExternally: () => CloseTab(tab, force: true));
+            adoptedExternally: () => CloseTab(tab, force: true, closeWindowIfLast: true));
         UpdateTabHeaders();
         return tab;
     }
@@ -349,7 +349,7 @@ public partial class MainWindow : Window
         if (drag.Source is MainWindow source && drag.Tab is TabState tab && source._tabs.Contains(tab))
         {
             var adopted = AddTab(tab.Path, index);
-            source.CloseTab(tab, force: true);
+            source.CloseTab(tab, force: true, closeWindowIfLast: true);
             ActivateTab(adopted);
             Activate();
             return true;
@@ -436,12 +436,19 @@ public partial class MainWindow : Window
         SaveTabs();
     }
 
-    private void CloseTab(TabState tab, bool force = false)
+    /// <summary>Closing the last tab opens a new Home tab in its place, unless the window should go with it
+    /// (the tab moved to another window, or this is the file chooser, which has no new tabs).</summary>
+    private void CloseTab(TabState tab, bool force = false, bool closeWindowIfLast = false)
     {
         if (tab.IsPinned && !force) return;
         var index = _tabs.IndexOf(tab);
         if (index < 0) return;
-        if (_tabs.Count == 1) { Close(); return; }
+        if (_tabs.Count == 1)
+        {
+            if (closeWindowIfLast || _picker is not null) { Close(); return; }
+            NewTab(Home);
+            index = _tabs.IndexOf(tab);
+        }
         _tabs.RemoveAt(index);
         TabStrip.Children.Remove(tab.Header);
         if (tab == _tab) ActivateTab(_tabs[Math.Min(index, _tabs.Count - 1)]);
