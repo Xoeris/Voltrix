@@ -14,11 +14,13 @@ pub mod cursor;
 pub mod drawing;
 pub mod focus;
 pub mod input_handler;
+pub mod log_writer;
 #[cfg(feature = "libei")]
 pub mod libei;
 pub mod gpu_blur;
 pub mod render;
 pub mod shell;
+pub mod stall_watchdog;
 pub mod state;
 #[cfg(feature = "udev")]
 pub mod udev;
@@ -45,7 +47,7 @@ pub fn init_logging() {
     let _ = LOG_FILTER.set(handle);
     tracing_subscriber::registry()
         .with(filter)
-        .with(tracing_subscriber::fmt::layer().compact())
+        .with(tracing_subscriber::fmt::layer().compact().with_writer(|| log_writer::QueuedWriter))
         .init();
 }
 

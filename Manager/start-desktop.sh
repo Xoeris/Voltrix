@@ -49,6 +49,10 @@ fi
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/voltrix"
 mkdir -p "$state_dir"
 session_log="$state_dir/session.log"
+# Rotate an oversized log, keeping its last 50 MB. The compositor does the same while it runs.
+if [[ -f "$session_log" ]] && (( $(stat -c %s "$session_log") > 200 * 1024 * 1024 )); then
+    tail -c 50M "$session_log" > "$session_log.1" && : > "$session_log"
+fi
 exec >>"$session_log" 2>&1
 
 # Restore the per-user media graph on every service start, including a direct

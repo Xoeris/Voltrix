@@ -53,6 +53,47 @@ fn grid_cell(area: smithay::utils::Rectangle<i32, Logical>, point: Point<f64, Lo
     )
 }
 
+/// How close the pointer must get to a side edge of a screen to offer a snap.
+const EDGE_SNAP_DISTANCE: f64 = 24.0;
+
+/// Windows 11 style drag zones: the side edges snap to a half of the screen,
+/// and the top or bottom quarter of those edges snaps to a corner quadrant.
+fn edge_snap_cell(
+    output: Rectangle<i32, Logical>,
+    area: Rectangle<i32, Logical>,
+    point: Point<f64, Logical>,
+) -> Option<Rectangle<i32, Logical>> {
+    let bounds = output.to_f64();
+    if !bounds.contains(point) { return None; }
+    let on_left = point.x < bounds.loc.x + EDGE_SNAP_DISTANCE;
+    let on_right = point.x >= bounds.loc.x + bounds.size.w - EDGE_SNAP_DISTANCE;
+    if !on_left && !on_right { return None; }
+
+    let gap = 12.min((area.size.w.min(area.size.h) - 2).max(0));
+    let width = (area.size.w - gap) / 2;
+    let height = (area.size.h - gap) / 2;
+    let mut cell = area;
+    cell.size.w = if on_left { width } else { area.size.w - gap - width };
+    if on_right { cell.loc.x += width + gap; }
+    if point.y < bounds.loc.y + bounds.size.h * 0.25 {
+        cell.size.h = height;
+    } else if point.y >= bounds.loc.y + bounds.size.h * 0.75 {
+        cell.loc.y += height + gap;
+        cell.size.h = area.size.h - gap - height;
+    }
+    Some(cell)
+}
+
+fn edge_snap_at<BackendData: Backend>(
+    data: &AnvilState<BackendData>,
+    point: Point<f64, Logical>,
+) -> Option<Rectangle<i32, Logical>> {
+    data.space.outputs().find_map(|output| {
+        let geometry = data.space.output_geometry(output)?;
+        edge_snap_cell(geometry, usable_output_geometry(data, output), point)
+    })
+}
+
 fn snap_to_neighbor_windows<BackendData: Backend>(
     data: &AnvilState<BackendData>,
     dragged: &WindowElement,
@@ -145,6 +186,7 @@ pub(crate) fn apply_tile<BackendData: Backend>(data: &mut AnvilState<BackendData
     {
         let mut state = window.decoration_state();
         if state.restore_geometry.is_none() { state.restore_geometry = Some(from); }
+        state.is_snapped = true;
         state.is_maximized = false;
         state.maximized_output = None;
         state.last_title_click = None;
@@ -237,26 +279,25 @@ impl<BackendData: Backend> PointerGrab<AnvilState<BackendData>> for PointerMoveS
             self.drag_active = true;
             publish_window_drag_state(data, true);
         }
-        let now = Instant::now();
-        let preview_started = data.snap_preview
-            .filter(|preview| preview.slide_from_top)
-            .map_or(now, |preview| preview.started);
         let super_ctrl = !self.free_drag && data.logo_key_down
             && data.seat.get_keyboard().is_some_and(|keyboard| keyboard.modifier_state().ctrl);
         let output = data.space.outputs().find(|output| {
             data.space.output_geometry(output).is_some_and(|rect| rect.contains(event.location.to_i32_round()))
         }).cloned();
+        let edge_cell = edge_snap_at(data, event.location);
         data.snap_preview = if self.free_drag { None } else { output.as_ref().and_then(|output| {
             let output_geometry = data.space.output_geometry(output)?;
             let area = usable_output_geometry(data, output);
             if super_ctrl {
-                Some(WindowSnapPreview { geometry: grid_cell(area, event.location), slide_from_top: false, started: now })
-            } else if !data.logo_key_down && data.space.element_location(&self.window).is_some_and(|location| location.y <= output_geometry.loc.y)
+                Some(WindowSnapPreview { geometry: grid_cell(area, event.location), slide_from_top: false })
+            } else if let Some(geometry) = edge_cell {
+                Some(WindowSnapPreview { geometry, slide_from_top: false })
+            } else if data.space.element_location(&self.window).is_some_and(|location| location.y <= output_geometry.loc.y)
                 && event.location.y <= (output_geometry.loc.y + 48) as f64
                 && event.location.x >= output_geometry.loc.x as f64
                 && event.location.x < (output_geometry.loc.x + output_geometry.size.w) as f64
             {
-                Some(WindowSnapPreview { geometry: area, slide_from_top: true, started: preview_started })
+                Some(WindowSnapPreview { geometry: area, slide_from_top: true })
             } else {
                 None
             }
@@ -264,7 +305,9 @@ impl<BackendData: Backend> PointerGrab<AnvilState<BackendData>> for PointerMoveS
         let restore = {
             let mut decoration = self.window.decoration_state();
             decoration.last_title_click = None;
-            if decoration.is_maximized {
+            // Dragging a maximized or snapped window gives it back its old size.
+            let snapped = std::mem::take(&mut decoration.is_snapped);
+            if decoration.is_maximized || snapped {
                 decoration.is_maximized = false;
                 decoration.maximized_output = None;
                 decoration.animation = None;
@@ -351,6 +394,10 @@ impl<BackendData: Backend> PointerGrab<AnvilState<BackendData>> for PointerMoveS
                 if super_ctrl {
                     data.logo_key_used = true;
                     tile_window_drop(data, &self.window, pointer);
+                } else if let Some(geometry) = (!self.free_drag)
+                    .then(|| edge_snap_at(data, pointer)).flatten()
+                {
+                    apply_tile(data, &self.window, geometry);
                 } else if !self.free_drag {
                     let idle = self.last_motion_at.elapsed().as_secs_f64();
                     let decay = (-idle / 0.18).exp();
@@ -381,9 +428,7 @@ impl<BackendData: Backend> PointerGrab<AnvilState<BackendData>> for PointerMoveS
                             }
                         }
                     }
-                    if !data.logo_key_down {
-                        maximize_top_edge_drop(data, &self.window, pointer);
-                    }
+                    maximize_top_edge_drop(data, &self.window, pointer);
                 }
             }
             // No more buttons are pressed, release the grab.
@@ -520,9 +565,14 @@ impl<BackendData: Backend> TouchGrab<AnvilState<BackendData>> for TouchMoveSurfa
             let delta = location - self.initial_window_location;
             if delta.x.abs() + delta.y.abs() > 8 {
                 let point = self.start_data.location + delta.to_f64();
-                maximize_top_edge_drop(data, &self.window, point);
+                if let Some(geometry) = edge_snap_at(data, point) {
+                    apply_tile(data, &self.window, geometry);
+                } else {
+                    maximize_top_edge_drop(data, &self.window, point);
+                }
             }
         }
+        data.snap_preview = None;
         handle.up(data, event);
         handle.unset_grab(self, data);
     }
@@ -545,6 +595,12 @@ impl<BackendData: Backend> TouchGrab<AnvilState<BackendData>> for TouchMoveSurfa
         let new_location = self.initial_window_location.to_f64() + delta;
         data.space
             .map_element(self.window.clone(), new_location.to_i32_round(), true);
+        data.snap_preview = if delta.x.abs() + delta.y.abs() > 8.0 {
+            edge_snap_at(data, event.location)
+                .map(|geometry| WindowSnapPreview { geometry, slide_from_top: false })
+        } else {
+            None
+        };
     }
 
     fn frame(
@@ -559,6 +615,7 @@ impl<BackendData: Backend> TouchGrab<AnvilState<BackendData>> for TouchMoveSurfa
         data: &mut AnvilState<BackendData>,
         handle: &mut smithay::input::touch::TouchInnerHandle<'_, AnvilState<BackendData>>,
     ) {
+        data.snap_preview = None;
         handle.cancel(data);
         handle.unset_grab(self, data);
     }
@@ -1226,4 +1283,39 @@ impl<BackendData: Backend> TouchGrab<AnvilState<BackendData>> for TouchResizeSur
     }
 
     fn unset(&mut self, _data: &mut AnvilState<BackendData>) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(x: i32, y: i32, w: i32, h: i32) -> Rectangle<i32, Logical> {
+        Rectangle::new((x, y).into(), (w, h).into())
+    }
+
+    fn snap(x: f64, y: f64) -> Option<Rectangle<i32, Logical>> {
+        edge_snap_cell(rect(0, 0, 1920, 1080), rect(72, 12, 1836, 1056), (x, y).into())
+    }
+
+    #[test]
+    fn side_edges_snap_to_halves() {
+        assert_eq!(snap(0.0, 540.0), Some(rect(72, 12, 912, 1056)));
+        assert_eq!(snap(1919.0, 540.0), Some(rect(996, 12, 912, 1056)));
+    }
+
+    #[test]
+    fn corners_snap_to_quadrants() {
+        assert_eq!(snap(0.0, 0.0), Some(rect(72, 12, 912, 522)));
+        assert_eq!(snap(1919.0, 0.0), Some(rect(996, 12, 912, 522)));
+        assert_eq!(snap(0.0, 1079.0), Some(rect(72, 546, 912, 522)));
+        assert_eq!(snap(1919.0, 1079.0), Some(rect(996, 546, 912, 522)));
+    }
+
+    #[test]
+    fn away_from_the_side_edges_does_not_snap() {
+        assert_eq!(snap(960.0, 540.0), None);
+        assert_eq!(snap(960.0, 0.0), None);
+        assert_eq!(snap(24.0, 540.0), None);
+        assert_eq!(snap(2000.0, 540.0), None);
+    }
 }

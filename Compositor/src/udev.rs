@@ -545,7 +545,9 @@ pub fn run_udev() {
      * And run our loop
      */
 
+    let watchdog = crate::stall_watchdog::StallWatchdog::start();
     while state.running.load(Ordering::SeqCst) {
+        watchdog.beat();
         let result = event_loop.dispatch(Some(Duration::from_millis(16)), &mut state);
         if result.is_err() {
             state.running.store(false, Ordering::SeqCst);

@@ -56,6 +56,8 @@ pub struct WindowState {
     pub last_title_click: Option<(Instant, Point<f64, Logical>)>,
     pub last_super_click: Option<(Instant, Point<f64, Logical>)>,
     pub restore_geometry: Option<smithay::utils::Rectangle<i32, Logical>>,
+    /// Snapped to a half, quadrant or grid cell; the next drag restores `restore_geometry`.
+    pub is_snapped: bool,
     pub fullscreen_restore_geometry: Option<smithay::utils::Rectangle<i32, Logical>>,
     pub animation: Option<WindowAnimation>,
     pub animation_configure_pending: bool,
@@ -885,6 +887,7 @@ impl WindowElement {
                 last_title_click: None,
                 last_super_click: None,
                 restore_geometry: None,
+                is_snapped: false,
                 fullscreen_restore_geometry: None,
                 animation: None,
                 animation_configure_pending: false,

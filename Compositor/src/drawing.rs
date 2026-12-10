@@ -37,9 +37,9 @@ pub static CLEAR_COLOR_FULLSCREEN: Color32F = Color32F::new(0.0, 0.0, 0.0, 0.0);
 pub struct PointerElement {
     buffer: Option<MemoryRenderBuffer>,
     status: CursorImageStatus,
-    preview: Option<smithay::utils::Rectangle<i32, Logical>>,
-    preview_started: Instant,
-    preview_slides_from_top: bool,
+    /// This frame's snap preview rectangle (output-local) and opacity.
+    preview: Option<(smithay::utils::Rectangle<i32, Logical>, f32)>,
+    preview_morph: Option<SnapMorph>,
     preview_buffer: Option<MemoryRenderBuffer>,
     preview_buffer_size: (i32, i32),
     /// Unpadded `(width, height)` of the theme cursor image last set via `set_buffer`.
@@ -52,8 +52,7 @@ impl Default for PointerElement {
             buffer: Default::default(),
             status: CursorImageStatus::default_named(),
             preview: None,
-            preview_started: Instant::now(),
-            preview_slides_from_top: false,
+            preview_morph: None,
             preview_buffer: None,
             preview_buffer_size: (0, 0),
             image_size: (24, 24),
@@ -93,19 +92,92 @@ impl PointerElement {
         preview: Option<crate::state::WindowSnapPreview>,
         output_origin: Point<i32, Logical>,
     ) {
-        self.preview = preview.map(|preview| {
-            self.preview_started = preview.started;
-            self.preview_slides_from_top = preview.slide_from_top;
-            let mut geometry = preview.geometry;
-            geometry.loc -= output_origin;
-            let size = (geometry.size.w.max(1), geometry.size.h.max(1));
-            if self.preview_buffer_size != size {
+        let now = Instant::now();
+        self.preview_morph = SnapMorph::retarget(self.preview_morph, preview, now);
+        self.preview = self.preview_morph.map(|morph| {
+            // Drawn at the destination size once, then stretched while it morphs.
+            let size = (morph.to.size.w.round().max(1.0) as i32, morph.to.size.h.round().max(1.0) as i32);
+            if morph.to_alpha > 0.0 && self.preview_buffer_size != size {
                 self.preview_buffer = Some(snap_preview_buffer(size));
                 self.preview_buffer_size = size;
             }
-            geometry
+            let (rect, alpha) = morph.at(now);
+            let mut geometry = rect.to_i32_round::<i32>();
+            geometry.loc -= output_origin;
+            (geometry, alpha)
         });
     }
+}
+
+const SNAP_MORPH_SECONDS: f64 = 0.26;
+type Area = smithay::utils::Rectangle<f64, Logical>;
+
+/// The snap preview in flight between two zones, in global coordinates.
+#[derive(Debug, Clone, Copy)]
+struct SnapMorph {
+    from: Area,
+    to: Area,
+    from_alpha: f32,
+    to_alpha: f32,
+    started: Instant,
+}
+
+impl SnapMorph {
+    /// Starts a new morph whenever the zone changes, from wherever the preview
+    /// is right now. Returns `None` once a dismissed preview has faded out.
+    fn retarget(
+        current: Option<Self>,
+        preview: Option<crate::state::WindowSnapPreview>,
+        now: Instant,
+    ) -> Option<Self> {
+        let finished = |morph: &Self| now.saturating_duration_since(morph.started).as_secs_f64() >= SNAP_MORPH_SECONDS;
+        let current = current.filter(|morph| morph.to_alpha > 0.0 || !finished(morph));
+        let Some(preview) = preview else {
+            return current.map(|morph| {
+                if morph.to_alpha == 0.0 { return morph; }
+                let (from, from_alpha) = morph.at(now);
+                Self { from, to: shrink(from), from_alpha, to_alpha: 0.0, started: now }
+            });
+        };
+        let to = preview.geometry.to_f64();
+        if let Some(morph) = current.filter(|morph| morph.to_alpha > 0.0 && morph.to == to) {
+            return Some(morph);
+        }
+        let (from, from_alpha) = match current {
+            Some(morph) => morph.at(now),
+            None => {
+                let mut from = shrink(to);
+                // Maximize slides down from the top edge.
+                if preview.slide_from_top { from.loc.y -= to.size.h * 0.5; }
+                (from, 0.0)
+            }
+        };
+        Some(Self { from, to, from_alpha, to_alpha: 1.0, started: now })
+    }
+
+    fn at(&self, now: Instant) -> (Area, f32) {
+        let t = (now.saturating_duration_since(self.started).as_secs_f64() / SNAP_MORPH_SECONDS).clamp(0.0, 1.0);
+        if t >= 1.0 { return (self.to, self.to_alpha); }
+        if t <= 0.0 { return (self.from, self.from_alpha); }
+        // Ease out with a slight overshoot, so the shape settles like a spring.
+        let u = t - 1.0;
+        let shape = 1.0 + 1.9 * u * u * u + 0.9 * u * u;
+        let mix = |a: f64, b: f64| a + (b - a) * shape;
+        let rect = Area::new(
+            (mix(self.from.loc.x, self.to.loc.x), mix(self.from.loc.y, self.to.loc.y)).into(),
+            (mix(self.from.size.w, self.to.size.w).max(1.0), mix(self.from.size.h, self.to.size.h).max(1.0)).into(),
+        );
+        let fade = (1.0 - u * u * u * u) as f32;
+        (rect, self.from_alpha + (self.to_alpha - self.from_alpha) * fade)
+    }
+}
+
+/// The rectangle at 88% size around the same center.
+fn shrink(rect: Area) -> Area {
+    Area::new(
+        (rect.loc.x + rect.size.w * 0.06, rect.loc.y + rect.size.h * 0.06).into(),
+        (rect.size.w * 0.88, rect.size.h * 0.88).into(),
+    )
 }
 
 fn snap_preview_buffer(size: (i32, i32)) -> MemoryRenderBuffer {
@@ -301,21 +373,15 @@ where
                 }
             }
         };
-        if let Some(mut geometry) = self.preview {
-            let mut reveal = 1.0;
-            if self.preview_slides_from_top {
-                let progress = (self.preview_started.elapsed().as_secs_f64() / 0.20).clamp(0.0, 1.0);
-                reveal = 1.0 - (1.0 - progress).powi(3);
-                geometry.loc.y -= ((1.0 - reveal) * geometry.size.h as f64) as i32;
-            }
+        if let Some((geometry, alpha)) = self.preview {
             if let Some(buffer) = self.preview_buffer.as_ref() {
                 if let Ok(preview) = MemoryRenderBufferRenderElement::from_buffer(
                     renderer,
                     geometry.loc.to_f64().to_physical(scale),
                     buffer,
-                    Some(reveal as f32),
+                    Some(alpha),
                     None,
-                    None,
+                    Some(geometry.size),
                     Kind::Unspecified,
                 ) {
                     elements.push(PointerRenderElement::Memory(preview));
@@ -597,4 +663,43 @@ pub fn match_client_cursor(
     .flatten();
     *CACHE.lock().unwrap() = Some((key.0, key.1, key.2, icon));
     icon
+}
+
+#[cfg(test)]
+mod snap_morph_tests {
+    use super::*;
+    use crate::state::WindowSnapPreview;
+    use std::time::Duration;
+
+    fn zone(x: i32, w: i32, h: i32) -> Option<WindowSnapPreview> {
+        Some(WindowSnapPreview {
+            geometry: smithay::utils::Rectangle::new((x, 0).into(), (w, h).into()),
+            slide_from_top: false,
+        })
+    }
+
+    #[test]
+    fn morphs_from_one_zone_to_the_next_and_fades_out() {
+        let start = Instant::now();
+        let ms = |n| start + Duration::from_millis(n);
+        let shown = SnapMorph::retarget(None, zone(0, 900, 1000), start).unwrap();
+        assert_eq!(shown.at(start).1, 0.0);
+        assert_eq!(shown.at(ms(500)), (shown.to, 1.0));
+
+        // Same zone again keeps the running animation.
+        let same = SnapMorph::retarget(Some(shown), zone(0, 900, 1000), ms(500)).unwrap();
+        assert_eq!(same.started, start);
+
+        // A new zone starts exactly where the preview currently is.
+        let moved = SnapMorph::retarget(Some(same), zone(912, 900, 500), ms(500)).unwrap();
+        assert_eq!(moved.at(ms(500)), (shown.to, 1.0));
+        let halfway = moved.at(ms(560)).0;
+        assert!(halfway.loc.x > 0.0 && halfway.loc.x < 912.0);
+        assert!(halfway.size.h < 1000.0);
+        assert_eq!(moved.at(ms(1000)).0, moved.to);
+
+        let leaving = SnapMorph::retarget(Some(moved), None, ms(1000)).unwrap();
+        assert_eq!(leaving.at(ms(1500)).1, 0.0);
+        assert!(SnapMorph::retarget(Some(leaving), None, ms(1500)).is_none());
+    }
 }

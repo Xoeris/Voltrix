@@ -665,7 +665,6 @@ pub struct DndIcon {
 pub struct WindowSnapPreview {
     pub geometry: Rectangle<i32, Logical>,
     pub slide_from_top: bool,
-    pub started: Instant,
 }
 
 impl<BackendData: Backend> DataDeviceHandler for AnvilState<BackendData> {

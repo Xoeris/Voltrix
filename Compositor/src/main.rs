@@ -64,8 +64,11 @@ fn main() {
         // Backend state has dropped and released its seat/sockets before exec.
         let executable = std::env::current_exe().expect("Cannot locate compositor executable");
         let path = executable.to_string_lossy().trim_end_matches(" (deleted)").to_owned();
+        voltrix_compositor::log_writer::flush();
         let error = std::process::Command::new(path).args(std::env::args_os().skip(1)).exec();
         tracing::error!(%error, "Could not restart Voltrix");
+        voltrix_compositor::log_writer::flush();
         std::process::exit(1);
     }
+    voltrix_compositor::log_writer::flush();
 }
