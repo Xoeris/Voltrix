@@ -274,6 +274,7 @@ public sealed class ModeTransitionOverlay : Control
         IsHitTestVisible = false;
         IsVisible = false;
         CacheIpcPaths();
+        SystemUiVolume.KeepOutputAwake(() => SelectedStyle() == 1);
     }
 
     private void CacheIpcPaths()
