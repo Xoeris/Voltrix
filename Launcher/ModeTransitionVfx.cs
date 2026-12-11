@@ -414,6 +414,7 @@ public sealed class ModeTransitionOverlay : Control
         _compositorBlackholeCapable = DetectCompositorBlackholeCapability();
         _style = SelectedStyle();
         if (_style != 0) _playLightning = false;
+        if (_style == 1 && isPrimaryController) PlaySlicerSound();
 
         var seed = (uint)(Environment.TickCount64 ^ (target.Index * 0x45D9F3Bu) ^ 0x5EED1CE7u);
         _rng = new Rng(seed == 0 ? 0x5EED1CE7u : seed);
@@ -1625,6 +1626,29 @@ public sealed class ModeTransitionOverlay : Control
     // ---- Compositor GPU blackhole IPC ---------------------------------------------------------
 
     private static bool DetectCompositorBlackholeCapability() => DetectCompositorCapability("mode-blackhole");
+
+    private static string? _slicerSoundPath;
+
+    /// <summary>Plays the Slicer effect sound through PipeWire without holding up the animation.</summary>
+    private static void PlaySlicerSound() => Task.Run(() =>
+    {
+        try
+        {
+            if (_slicerSoundPath is null || !File.Exists(_slicerSoundPath))
+            {
+                var dir = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") ?? Path.GetTempPath();
+                var path = Path.Combine(dir, "voltrix-slicer.wav");
+                using (var source = Avalonia.Platform.AssetLoader.Open(new Uri("avares://VoltDsk/Assets/sounds/slicer.wav")))
+                using (var target = File.Create(path))
+                    source.CopyTo(target);
+                _slicerSoundPath = path;
+            }
+            var play = new ProcessStartInfo("pw-play") { UseShellExecute = false };
+            play.ArgumentList.Add(_slicerSoundPath);
+            using var process = Process.Start(play);
+        }
+        catch (Exception ex) { Console.Error.WriteLine($"Slicer sound failed: {ex.Message}"); }
+    });
 
     /// <summary>`vlt set mode-transition`; Black Hole unless the file names a style this compositor can draw.</summary>
     private static int SelectedStyle()
