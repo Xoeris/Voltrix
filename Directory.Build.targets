@@ -3,4 +3,11 @@
   <ItemGroup Condition="('$(OutputType)' == 'WinExe' Or '$(OutputType)' == 'Exe') And !$(MSBuildProjectDirectory.Replace('\', '/').Contains('/libraries/'))">
     <Compile Include="$(MSBuildThisFileDirectory)shared/GpuVendorHint.cs" Link="Shared/GpuVendorHint.cs" />
   </ItemGroup>
+  <!-- The desktop apps draw menus, popups and dialogs as blurred glass; see shared/GlassBlur.cs. -->
+  <PropertyGroup>
+    <_VoltrixGlass>;VoltDsk;Filewave;Medialux;Voltrix.Settings;Aurevia;VoltAfx;VoltArx;VoltMsc;HIDE;Voltrix.Terminal;VoltMgr;VoltWlc;Voltrix.Launcher;</_VoltrixGlass>
+  </PropertyGroup>
+  <ItemGroup Condition="$(_VoltrixGlass.Contains(';$(MSBuildProjectName);'))">
+    <Compile Include="$(MSBuildThisFileDirectory)shared/GlassBlur.cs" Link="Shared/GlassBlur.cs" />
+  </ItemGroup>
 </Project>
