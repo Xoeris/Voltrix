@@ -245,7 +245,7 @@
     </Border>
 
     <!-- Dialog overlay used for rename, new item, confirm and properties -->
-    <Grid Name="DialogLayer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="50">
+    <Grid Name="DialogLayer" Classes="glass-layer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="50">
       <Border Width="440" MaxWidth="560" Padding="22" HorizontalAlignment="Center" VerticalAlignment="Center"
               Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
         <StackPanel Spacing="14">
@@ -263,7 +263,7 @@
       </Border>
     </Grid>
     <!-- Package installer dialog (.pkg.tar.zst, .deb, .rpm) with metadata, progress bar and live log -->
-    <Grid Name="PackageInstallLayer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="55">
+    <Grid Name="PackageInstallLayer" Classes="glass-layer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="55">
       <Border Width="540" MaxWidth="640" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center"
               Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
         <StackPanel Spacing="14">
@@ -305,7 +305,7 @@
       </Border>
     </Grid>
     <!-- MT Manager-style Split File dialog -->
-    <Grid Name="SplitLayer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="56">
+    <Grid Name="SplitLayer" Classes="glass-layer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="56">
       <Border Width="490" MaxWidth="580" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center"
               Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
         <StackPanel Spacing="13">
@@ -364,7 +364,7 @@
       </Border>
     </Grid>
     <!-- MT Manager-style Merge Files dialog -->
-    <Grid Name="MergeLayer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="56">
+    <Grid Name="MergeLayer" Classes="glass-layer" Grid.RowSpan="5" IsVisible="False" Background="#B0000000" ZIndex="56">
       <Border Width="520" MaxWidth="620" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center"
               Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="14">
         <StackPanel Spacing="13">
@@ -412,7 +412,7 @@
       </Border>
     </Grid>
     <!-- Built-in 1:1 XoArx Archive Viewer (hosts the exact VoltArx ArchiveViewerView inside Filewave) -->
-    <Grid Name="ArchiveLayer" Grid.RowSpan="5" IsVisible="False" Background="#CC000000" ZIndex="54">
+    <Grid Name="ArchiveLayer" Classes="glass-layer" Grid.RowSpan="5" IsVisible="False" Background="#CC000000" ZIndex="54">
       <Border Margin="24,48,24,24" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
               Background="#181818" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
         <Grid RowDefinitions="Auto,*">
@@ -436,7 +436,7 @@
       </Border>
     </Grid>
     <!-- In-app HIDE-Lite editor -->
-    <Grid Name="EditorLayer" Grid.RowSpan="5" IsVisible="False" Background="#CC000000" ZIndex="46">
+    <Grid Name="EditorLayer" Classes="glass-layer" Grid.RowSpan="5" IsVisible="False" Background="#CC000000" ZIndex="46">
       <Border Margin="24,48,24,24" Background="#181818" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
         <Grid RowDefinitions="Auto,*,Auto">
           <Border Grid.Row="0" Background="#202024" BorderBrush="#2E2E36" BorderThickness="0,0,0,1" Padding="14,8">

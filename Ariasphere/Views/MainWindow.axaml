@@ -276,7 +276,7 @@
       </Grid>
 
       <!-- MODAL OVERLAY: SAVE CUSTOM PRESET / ABOUT -->
-      <Border x:Name="ModalOverlay" Grid.Row="1" Background="#B006060A" IsVisible="False" ZIndex="50">
+      <Border x:Name="ModalOverlay" Classes="glass-layer" Grid.Row="1" Background="#B006060A" IsVisible="False" ZIndex="50">
         <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="400" Background="#1A1A22"
                 BorderBrush="#353545" BorderThickness="1" CornerRadius="12" Padding="22,18" BoxShadow="0 12 36 0 #99000000">
           <StackPanel Spacing="12">
