@@ -2162,6 +2162,11 @@ public partial class MainWindow : Window
             }
 
             AddAudioSectionLabel("Per-App Volume Mixer");
+            AddQuickProgressSlider(SystemUiVolume.StreamName, SystemUiVolume.Percent, maximum: 100, level => $"{level}%", percent =>
+            {
+                SystemUiVolume.Percent = percent;
+                return Task.CompletedTask;
+            }, minimum: 0);
             if (apps.Count == 0) AddQuickItem(usesWpctl
                 ? "Per-app controls require the PulseAudio compatibility service"
                 : "No active audio streams", "", () => Task.CompletedTask);
@@ -2531,6 +2536,7 @@ public partial class MainWindow : Window
                 var name = nameNode.GetString() ?? "";
                 if (name.Length == 0 || (!includeMonitors && name.EndsWith(".monitor", StringComparison.OrdinalIgnoreCase))) continue;
                 var description = item.TryGetProperty("description", out var desc) ? desc.GetString() : null;
+                if (name == SystemUiVolume.StreamName) continue; // has its own always-visible slider
                 var volume = item.TryGetProperty("volume", out var volumeNode) ? ParseAudioVolume(volumeNode) : 100;
                 var activePort = item.TryGetProperty("active_port", out var activePortNode) && activePortNode.ValueKind == JsonValueKind.String
                     ? activePortNode.GetString() ?? ""
