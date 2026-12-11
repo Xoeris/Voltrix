@@ -96,6 +96,8 @@ public sealed class ModeTransitionOverlay : Control
     private const double InnerOpenStart = SwapAt + 0.016; // Immediately fade out black disk as Next Mode fades in
     private const double LightningEndAt = 1.00;   // Lightning strike must be 100% gone by 1.0s
     private const double TotalDuration = 1.36;    // Growing blackhole passes all 4 corners of the screen
+    private const double SlicerDuration = 64.0 / 60.0; // Matches the frame timeline in Compositor/src/slicer.frag
+    private const double SlicerSwapAt = 0.45;     // Pieces hang almost still here, so a swap hitch does not show
 
     private readonly Stopwatch _clock = new();
     private double _lastSeconds;
@@ -106,6 +108,8 @@ public sealed class ModeTransitionOverlay : Control
     private bool _isPrimaryController;
     private bool _playLightning;
     private bool _compositorBlackholeCapable;
+    private bool _slicer;
+    private bool _slicerTick;
     private DesktopModeDefinition _target = ModeSystemManager.Modes[0];
     private Color _wsOuter = Color.FromRgb(0xFF, 0xC8, 0x2E);
     private Color _wsInner = Color.FromRgb(0xFF, 0xE9, 0x8A);
@@ -406,6 +410,8 @@ public sealed class ModeTransitionOverlay : Control
         _sparks.Clear();
         if (_modeTransitionPath is null) CacheIpcPaths();
         _compositorBlackholeCapable = DetectCompositorBlackholeCapability();
+        _slicer = DetectCompositorCapability("mode-slicer") && SlicerSelected();
+        if (_slicer) _playLightning = false;
 
         var seed = (uint)(Environment.TickCount64 ^ (target.Index * 0x45D9F3Bu) ^ 0x5EED1CE7u);
         _rng = new Rng(seed == 0 ? 0x5EED1CE7u : seed);
@@ -515,6 +521,12 @@ public sealed class ModeTransitionOverlay : Control
 
         if (_primaryBolt.Live) _primaryBolt.End = center;
         if (_echoBolt.Live) _echoBolt.End = center;
+
+        if (_slicer)
+        {
+            OnSlicerFrame();
+            return;
+        }
 
         // 1. Advance fractal lightning bolts (starts right after clean outgoing desktop capture, strictly gone by 1.0s)
         if (_playLightning && _elapsed >= CaptureHoldEnd && _elapsed < LightningEndAt)
@@ -644,6 +656,36 @@ public sealed class ModeTransitionOverlay : Control
         if (_isPrimaryController && (_bhPhase >= 0f || _bhPhase != _lastWrittenPhase))
             WriteCompositorBlackhole(_bhPhase, _bhRadiusNorm, _bhTwist, _target.Color, _bhRingAlpha, (float)_elapsed);
 
+        InvalidateVisual();
+        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
+    }
+
+    /// <summary>The Slicer is drawn entirely by the compositor; this only drives its clock and swaps the mode.</summary>
+    private void OnSlicerFrame()
+    {
+        var t = _elapsed - CaptureHoldEnd;
+        if (t >= SlicerDuration)
+        {
+            _running = false;
+            if (_isPrimaryController) ClearCompositorBlackhole();
+            IsVisible = false;
+            IsHitTestVisible = false;
+            InvalidateVisual();
+            try { _onComplete?.Invoke(); } catch { }
+            return;
+        }
+
+        if (_isPrimaryController)
+        {
+            WriteCompositorBlackhole(t < 0 ? -1f : 0f, 0f, 0f, _target.Color, 0f, (float)Math.Max(0, t));
+            if (!_swapped && t >= SlicerSwapAt)
+            {
+                _swapped = true;
+                try { _onSwap?.Invoke(); } catch { }
+            }
+        }
+
+        _slicerTick = !_slicerTick;
         InvalidateVisual();
         TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
     }
@@ -1096,6 +1138,13 @@ public sealed class ModeTransitionOverlay : Control
         var w = Bounds.Width;
         var h = Bounds.Height;
         if (w <= 1 || h <= 1) return;
+
+        if (_slicer && !_workspaceLightningMode)
+        {
+            // An invisible pixel that changes every frame keeps the compositor repainting.
+            ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(_slicerTick ? (byte)1 : (byte)2, 0, 0, 0)), new Rect(0, 0, 1, 1));
+            return;
+        }
 
         // Fallback Avalonia Blackhole ring (only when compositor GPU shader isn't available)
         if (!_workspaceLightningMode && !_compositorBlackholeCapable && _elapsed >= SwapAt)
@@ -1572,14 +1621,27 @@ public sealed class ModeTransitionOverlay : Control
 
     // ---- Compositor GPU blackhole IPC ---------------------------------------------------------
 
-    private static bool DetectCompositorBlackholeCapability()
+    private static bool DetectCompositorBlackholeCapability() => DetectCompositorCapability("mode-blackhole");
+
+    /// <summary>`vlt set mode-transition slicer|blackhole`; Black Hole unless the file says otherwise.</summary>
+    private static bool SlicerSelected()
+    {
+        try
+        {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "voltrix", "mode-transition.json");
+            return File.Exists(path) && File.ReadAllText(path).Contains("\"slicer\"", StringComparison.Ordinal);
+        }
+        catch { return false; }
+    }
+
+    private static bool DetectCompositorCapability(string name)
     {
         var dir = Environment.GetEnvironmentVariable("VOLTRIX_FRAME_ASSET_DIR");
         if (string.IsNullOrWhiteSpace(dir)) return false;
         try
         {
             var capPath = Path.Combine(dir, "capabilities");
-            return File.Exists(capPath) && File.ReadAllText(capPath).Contains("mode-blackhole", StringComparison.Ordinal);
+            return File.Exists(capPath) && File.ReadAllText(capPath).Contains(name, StringComparison.Ordinal);
         }
         catch { return false; }
     }
@@ -1592,10 +1654,10 @@ public sealed class ModeTransitionOverlay : Control
         {
             var payload = string.Format(
                 CultureInfo.InvariantCulture,
-                "{0:F3} {1:F4} {2:F3} {3:F3} {4:F3} {5:F3} {6:F3} {7:F3}",
+                "{0:F3} {1:F4} {2:F3} {3:F3} {4:F3} {5:F3} {6:F3} {7:F3} {8}",
                 phase, radiusNorm, twist,
                 tint.R / 255f, tint.G / 255f, tint.B / 255f,
-                ringAlpha, time);
+                ringAlpha, time, _slicer ? 1 : 0);
             File.WriteAllText(_modeTransitionTmpPath, payload);
             File.Move(_modeTransitionTmpPath, _modeTransitionPath, overwrite: true);
             _lastWrittenPhase = phase;

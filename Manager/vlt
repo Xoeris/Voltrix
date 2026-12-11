@@ -96,6 +96,8 @@ HELP = """Usage:
   vlt set blur realtime|high|balanced|wallpaper|off   # panel blur quality (balanced is the default); vlt get blur shows it
   vlt set recording audio system|mic|both|none          # sound in screen recordings (system = what the computer plays; default system)
   vlt set blur-style glass|crystal                    # panel material (Crystal is the default)
+  vlt set mode-transition blackhole|slicer            # Mode-System switch effect (Black Hole is the default)
+  vlt get mode-transition
   vlt set desktop-theme voltrix|windows11|macos       # desktop layout: Voltrix, taskbar, or menu bar and dock; vlt get desktop-theme
   vlt set theme light|dark                           # global Light/Dark mode for Voltrix apps
   vlt set memory zram off|25%|50%|100%|<N>G         # compressed RAM swap (like Windows memory compression); vlt get memory shows usage
@@ -1971,6 +1973,26 @@ def main():
         except OSError:
             text = ""
         print("glass" if '"glass"' in text else "crystal")
+        return 0
+    if args[:2] == ["set", "mode-transition"]:
+        choice = "".join(args[2:]).lower().replace("-", "").replace("_", "").replace(" ", "")
+        if choice not in {"blackhole", "slicer"}:
+            print("Usage: vlt set mode-transition blackhole|slicer", file=sys.stderr)
+            return 2
+        target = config_dir() / "mode-transition.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text('{"transition": "%s"}\n' % choice)
+        temporary.replace(target)
+        label = "Slicer" if choice == "slicer" else "Black Hole"
+        print(f"Mode Transition set to {label}. The next mode switch uses it.")
+        return 0
+    if args[:2] == ["get", "mode-transition"]:
+        try:
+            text = (config_dir() / "mode-transition.json").read_text()
+        except OSError:
+            text = ""
+        print("slicer" if '"slicer"' in text else "blackhole")
         return 0
     if args[:2] == ["set", "desktop-theme"]:
         if len(args) != 3 or args[2] not in {"voltrix", "windows11", "macos"}:

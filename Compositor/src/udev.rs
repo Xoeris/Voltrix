@@ -2709,7 +2709,9 @@ fn update_gpu_lens(output: &Output, renderer: &mut UdevRenderer<'_>, space: &Spa
     }
     let mut blur_guard = cell.blur.borrow_mut();
     let Some(blur) = blur_guard.as_mut() else { return; };
-    let result = if let Some(mode_bh) = transition {
+    let result = if let Some(slice) = transition.as_ref().filter(|t| t.slicer) {
+        blur.mode_slicer(gles, &texture, result_size, slice.phase, slice.time)
+    } else if let Some(mode_bh) = transition {
         let center = (physical.w as f32 * 0.5, physical.h as f32 * 0.5);
         let half_diag = ((physical.w as f32).hypot(physical.h as f32)) * 0.5;
         blur.mode_blackhole(
