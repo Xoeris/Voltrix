@@ -319,6 +319,8 @@ void main() {
 /// Zenith on/off distortion wave: bends and softens the whole screen along a ring that leaves (or returns to) its source.
 const SLICER_FRAGMENT: &str = include_str!("slicer.frag");
 
+const PIXEL_SCAN_FRAGMENT: &str = include_str!("pixel_scan.frag");
+
 const WAVE_FRAGMENT: &str = r#"#version 100
 //_DEFINES_
 precision highp float;
@@ -422,6 +424,7 @@ pub(crate) struct GpuBlur {
     /// Mode-System growing blackhole transition shader.
     mode_bh: Option<GlesTexProgram>,
     slicer: Option<GlesTexProgram>,
+    pixel_scan: Option<GlesTexProgram>,
     wave: Option<GlesTexProgram>,
     wave_result: Option<GlesTexture>,
     wave_size: Size<i32, Buffer>,
@@ -563,6 +566,11 @@ impl GpuBlur {
             UniformName::new("size", UniformType::_2f),
             UniformName::new("frame", UniformType::_1f),
         ]).ok();
+        let pixel_scan = renderer.compile_custom_texture_shader(PIXEL_SCAN_FRAGMENT, &[
+            UniformName::new("size", UniformType::_2f),
+            UniformName::new("time", UniformType::_1f),
+            UniformName::new("tint", UniformType::_3f),
+        ]).ok();
         let wave = renderer.compile_custom_texture_shader(WAVE_FRAGMENT, &[
             UniformName::new("size", UniformType::_2f),
             UniformName::new("wave_front", UniformType::_1f),
@@ -570,7 +578,7 @@ impl GpuBlur {
             UniformName::new("wave_signed", UniformType::_1f),
         ]).ok();
         Some(Self {
-            down, up, mask, mode_bh, slicer, wave,
+            down, up, mask, mode_bh, slicer, pixel_scan, wave,
             wave_result: None,
             wave_size: (0, 0).into(),
             mode_old_scene: None,
@@ -768,17 +776,22 @@ impl GpuBlur {
         Some(())
     }
 
-    /// The Mode-System "Slicer": the live incoming desktop (`scene`) with the sliced, frozen outgoing one on top.
-    /// A negative `phase` still captures the outgoing desktop; `time` is seconds since the first slash.
-    pub(crate) fn mode_slicer(
+    /// The Mode-System "Slicer" and "Pixel Scan": the live incoming desktop (`scene`) with the frozen outgoing one
+    /// drawn over it by the style's shader. A negative `phase` still captures the outgoing desktop; `time` is seconds
+    /// since the effect started.
+    pub(crate) fn mode_overlay(
         &mut self,
         renderer: &mut GlesRenderer,
         scene: &GlesTexture,
         out: Size<i32, Buffer>,
         phase: f32,
         time: f32,
+        style: crate::mode_transition::TransitionStyle,
+        tint: (f32, f32, f32),
     ) -> Option<GlesTexture> {
-        let program = self.slicer.clone()?;
+        use crate::mode_transition::TransitionStyle;
+        let pixel_scan = style == TransitionStyle::PixelScan;
+        let program = if pixel_scan { self.pixel_scan.clone() } else { self.slicer.clone() }?;
         if phase < -0.5 || !self.mode_old_captured {
             let _ = self.capture_mode_old_scene(renderer, scene);
         }
@@ -804,10 +817,12 @@ impl GpuBlur {
             frame.render_texture_from_to(scene, new_src, full, &[full], &[], Transform::Normal, 1.0, None, &[]).ok()?;
             let old_size = old_scene.size();
             let old_src = Rectangle::<f64, Buffer>::from_size((f64::from(old_size.w), f64::from(old_size.h)).into());
-            let uniforms = [
-                Uniform::new("size", (out.w as f32, out.h as f32)),
-                Uniform::new("frame", (time * 60.0).clamp(0.0, 64.0)),
-            ];
+            let size = Uniform::new("size", (out.w as f32, out.h as f32));
+            let uniforms = if pixel_scan {
+                vec![size, Uniform::new("time", time.clamp(0.0, 1.15)), Uniform::new("tint", tint)]
+            } else {
+                vec![size, Uniform::new("frame", (time * 60.0).clamp(0.0, 64.0))]
+            };
             frame.render_texture_from_to(&old_scene, old_src, full, &[full], &[], Transform::Normal, 1.0, Some(&program), &uniforms).ok()?;
             let _ = frame.finish().ok()?;
         }

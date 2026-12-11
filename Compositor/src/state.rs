@@ -2850,7 +2850,7 @@ impl<BackendData: Backend + 'static> AnvilState<BackendData> {
     /// What this build can do, for the shell to check before it relies on it.
     fn publish_capabilities(&self) {
         if let Some(capabilities) = self.frame_asset_dir.as_ref().map(|dir| dir.join("capabilities")) {
-            if !capabilities.exists() { let _ = fs::write(capabilities, "mode-blackhole\nmode-slicer\n"); }
+            if !capabilities.exists() { let _ = fs::write(capabilities, "mode-blackhole\nmode-slicer\nmode-pixelscan\n"); }
         }
     }
 

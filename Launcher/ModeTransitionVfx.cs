@@ -98,6 +98,8 @@ public sealed class ModeTransitionOverlay : Control
     private const double TotalDuration = 1.36;    // Growing blackhole passes all 4 corners of the screen
     private const double SlicerDuration = 64.0 / 60.0; // Matches the frame timeline in Compositor/src/slicer.frag
     private const double SlicerSwapAt = 0.45;     // Pieces hang almost still here, so a swap hitch does not show
+    private const double PixelScanDuration = 1.15; // Matches Compositor/src/pixel_scan.frag
+    private const double PixelScanSwapAt = 0.02;   // The new mode must be live before the scan uncovers it
 
     private readonly Stopwatch _clock = new();
     private double _lastSeconds;
@@ -108,8 +110,8 @@ public sealed class ModeTransitionOverlay : Control
     private bool _isPrimaryController;
     private bool _playLightning;
     private bool _compositorBlackholeCapable;
-    private bool _slicer;
-    private bool _slicerTick;
+    private int _style;      // 0 Black Hole, 1 Slicer, 2 Pixel Scan (the ninth IPC field)
+    private bool _overlayTick;
     private DesktopModeDefinition _target = ModeSystemManager.Modes[0];
     private Color _wsOuter = Color.FromRgb(0xFF, 0xC8, 0x2E);
     private Color _wsInner = Color.FromRgb(0xFF, 0xE9, 0x8A);
@@ -410,8 +412,8 @@ public sealed class ModeTransitionOverlay : Control
         _sparks.Clear();
         if (_modeTransitionPath is null) CacheIpcPaths();
         _compositorBlackholeCapable = DetectCompositorBlackholeCapability();
-        _slicer = DetectCompositorCapability("mode-slicer") && SlicerSelected();
-        if (_slicer) _playLightning = false;
+        _style = SelectedStyle();
+        if (_style != 0) _playLightning = false;
 
         var seed = (uint)(Environment.TickCount64 ^ (target.Index * 0x45D9F3Bu) ^ 0x5EED1CE7u);
         _rng = new Rng(seed == 0 ? 0x5EED1CE7u : seed);
@@ -522,9 +524,9 @@ public sealed class ModeTransitionOverlay : Control
         if (_primaryBolt.Live) _primaryBolt.End = center;
         if (_echoBolt.Live) _echoBolt.End = center;
 
-        if (_slicer)
+        if (_style != 0)
         {
-            OnSlicerFrame();
+            OnOverlayFrame();
             return;
         }
 
@@ -660,11 +662,12 @@ public sealed class ModeTransitionOverlay : Control
         TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
     }
 
-    /// <summary>The Slicer is drawn entirely by the compositor; this only drives its clock and swaps the mode.</summary>
-    private void OnSlicerFrame()
+    /// <summary>Slicer and Pixel Scan are drawn entirely by the compositor; this only drives their clock and swaps the mode.</summary>
+    private void OnOverlayFrame()
     {
         var t = _elapsed - CaptureHoldEnd;
-        if (t >= SlicerDuration)
+        var (duration, swapAt) = _style == 2 ? (PixelScanDuration, PixelScanSwapAt) : (SlicerDuration, SlicerSwapAt);
+        if (t >= duration)
         {
             _running = false;
             if (_isPrimaryController) ClearCompositorBlackhole();
@@ -678,14 +681,14 @@ public sealed class ModeTransitionOverlay : Control
         if (_isPrimaryController)
         {
             WriteCompositorBlackhole(t < 0 ? -1f : 0f, 0f, 0f, _target.Color, 0f, (float)Math.Max(0, t));
-            if (!_swapped && t >= SlicerSwapAt)
+            if (!_swapped && t >= swapAt)
             {
                 _swapped = true;
                 try { _onSwap?.Invoke(); } catch { }
             }
         }
 
-        _slicerTick = !_slicerTick;
+        _overlayTick = !_overlayTick;
         InvalidateVisual();
         TopLevel.GetTopLevel(this)?.RequestAnimationFrame(OnFrame);
     }
@@ -1139,10 +1142,10 @@ public sealed class ModeTransitionOverlay : Control
         var h = Bounds.Height;
         if (w <= 1 || h <= 1) return;
 
-        if (_slicer && !_workspaceLightningMode)
+        if (_style != 0 && !_workspaceLightningMode)
         {
             // An invisible pixel that changes every frame keeps the compositor repainting.
-            ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(_slicerTick ? (byte)1 : (byte)2, 0, 0, 0)), new Rect(0, 0, 1, 1));
+            ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(_overlayTick ? (byte)1 : (byte)2, 0, 0, 0)), new Rect(0, 0, 1, 1));
             return;
         }
 
@@ -1623,15 +1626,19 @@ public sealed class ModeTransitionOverlay : Control
 
     private static bool DetectCompositorBlackholeCapability() => DetectCompositorCapability("mode-blackhole");
 
-    /// <summary>`vlt set mode-transition slicer|blackhole`; Black Hole unless the file says otherwise.</summary>
-    private static bool SlicerSelected()
+    /// <summary>`vlt set mode-transition`; Black Hole unless the file names a style this compositor can draw.</summary>
+    private static int SelectedStyle()
     {
         try
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "voltrix", "mode-transition.json");
-            return File.Exists(path) && File.ReadAllText(path).Contains("\"slicer\"", StringComparison.Ordinal);
+            if (!File.Exists(path)) return 0;
+            var text = File.ReadAllText(path);
+            if (text.Contains("\"slicer\"", StringComparison.Ordinal) && DetectCompositorCapability("mode-slicer")) return 1;
+            if (text.Contains("\"pixelscan\"", StringComparison.Ordinal) && DetectCompositorCapability("mode-pixelscan")) return 2;
         }
-        catch { return false; }
+        catch { }
+        return 0;
     }
 
     private static bool DetectCompositorCapability(string name)
@@ -1657,7 +1664,7 @@ public sealed class ModeTransitionOverlay : Control
                 "{0:F3} {1:F4} {2:F3} {3:F3} {4:F3} {5:F3} {6:F3} {7:F3} {8}",
                 phase, radiusNorm, twist,
                 tint.R / 255f, tint.G / 255f, tint.B / 255f,
-                ringAlpha, time, _slicer ? 1 : 0);
+                ringAlpha, time, _style);
             File.WriteAllText(_modeTransitionTmpPath, payload);
             File.Move(_modeTransitionTmpPath, _modeTransitionPath, overwrite: true);
             _lastWrittenPhase = phase;

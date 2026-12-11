@@ -177,13 +177,17 @@ internal sealed class AppearancePage : SettingsPage
         var transitionBox = new ComboBox { MinWidth = 170 };
         transitionBox.Items.Add("Black Hole (default)");
         transitionBox.Items.Add("Slicer");
+        transitionBox.Items.Add("Pixel Scan");
+        string[] transitionValues = { "blackhole", "slicer", "pixelscan" };
+        string[] transitionNames = { "Black Hole", "Slicer", "Pixel Scan" };
         var transitionPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "voltrix", "mode-transition.json");
-        transitionBox.SelectedIndex = File.Exists(transitionPath) && File.ReadAllText(transitionPath).Contains("\"slicer\"") ? 1 : 0;
+        var transitionText = File.Exists(transitionPath) ? File.ReadAllText(transitionPath) : "";
+        transitionBox.SelectedIndex = transitionText.Contains("\"slicer\"") ? 1 : transitionText.Contains("\"pixelscan\"") ? 2 : 0;
         var applyTransition = Ui.Action("Apply", async () =>
         {
-            var slicer = transitionBox.SelectedIndex == 1;
-            var result = await Shell.Vlt("set", "mode-transition", slicer ? "slicer" : "blackhole");
-            Ui.Report(effectsStatus, result.Ok, result.Ok ? $"Mode Transition set to {(slicer ? "Slicer" : "Black Hole")}." : result.Message);
+            var choice = Math.Max(0, transitionBox.SelectedIndex);
+            var result = await Shell.Vlt("set", "mode-transition", transitionValues[choice]);
+            Ui.Report(effectsStatus, result.Ok, result.Ok ? $"Mode Transition set to {transitionNames[choice]}." : result.Message);
         }, primary: true);
 
         var desktopBox = new ComboBox { MinWidth = 170 };
