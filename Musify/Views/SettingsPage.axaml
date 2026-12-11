@@ -18,6 +18,16 @@
         </DockPanel>
       </Border>
 
+      <Border Classes="dashCard" Padding="20" Margin="0,0,0,28" Cursor="Arrow">
+        <DockPanel>
+          <ContentControl DockPanel.Dock="Right" x:Name="BlurStyleHost" Width="220" VerticalAlignment="Center"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Blur style" Foreground="#F0F0F5" FontSize="14" FontWeight="Bold"/>
+            <TextBlock Text="Crystal or Glass, for menus, popups and dialogs." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,3,16,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
       <!-- LIBRARY -->
       <TextBlock Text="Library &amp; Scanning" Foreground="{StaticResource TextPrimaryBrush}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
       <Border Classes="dashCard" Padding="20" Margin="0,0,0,28">

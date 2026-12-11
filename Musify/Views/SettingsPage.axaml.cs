@@ -20,6 +20,9 @@ public partial class SettingsPage : UserControl
 
         DataContext = App.Services.GetRequiredService<SettingsViewModel>();
         DownloaderSettingsPanel.Populate(DownloaderSettingsHost);
+        var blurStyle = Xoeris.Shared.GlassBlur.Picker();
+        blurStyle.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        BlurStyleHost.Content = blurStyle;
         var version = typeof(SettingsPage).Assembly.GetName().Version;
         if (version != null) VersionText.Text = $"Version {version.Major}.{version.Minor}.{version.Build}";
     }
