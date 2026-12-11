@@ -1643,9 +1643,7 @@ public sealed class ModeTransitionOverlay : Control
                     source.CopyTo(target);
                 _slicerSoundPath = path;
             }
-            var play = new ProcessStartInfo("pw-play") { UseShellExecute = false };
-            play.ArgumentList.Add(_slicerSoundPath);
-            using var process = Process.Start(play);
+            SystemUiVolume.Play(_slicerSoundPath);
         }
         catch (Exception ex) { Console.Error.WriteLine($"Slicer sound failed: {ex.Message}"); }
     });
