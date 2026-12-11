@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs>
-  <filter id="blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
-  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#232509"/><stop offset="0.6" stop-color="#111204"/><stop offset="1" stop-color="#060601"/>
-  </linearGradient>
-  <radialGradient id="ambient" cx="0.5" cy="0.46" r="0.54">
-    <stop offset="0" stop-color="#FBFE02" stop-opacity="0.26"/><stop offset="0.6" stop-color="#C9CC12" stop-opacity="0.08"/>
-    <stop offset="1" stop-color="#111204" stop-opacity="0"/>
-  </radialGradient>
-  <radialGradient id="vignette" cx="0.5" cy="0.45" r="0.75">
-    <stop offset="0.55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.65"/>
-  </radialGradient>
-  <linearGradient id="mark" gradientUnits="userSpaceOnUse" x1="120" y1="52" x2="119" y2="198">
-    <stop offset="0" stop-color="#77776C"/><stop offset="0.33" stop-color="#A1A455"/>
-    <stop offset="0.75" stop-color="#DFE237"/><stop offset="1" stop-color="#FBFE02"/>
-  </linearGradient>
-</defs><clipPath id="tile"><rect x="8" y="8" width="240" height="240" rx="58"/></clipPath><g clip-path="url(#tile)"><rect width="256" height="256" fill="url(#bg)"/><circle cx="128" cy="128" r="108" fill="url(#ambient)"/><g transform="translate(128 128) scale(1.08) translate(-120 -124)"><g opacity="0.30" filter="url(#blur)" fill="#FBFE02"><path d="M116.88,150.64l.05-62.23c9.42-10.59,18.69-21.31,28.15-31.85,1.98-2.21,3.96-4.45,6.12-6.48-.04.92.01,1.85.01,2.77.03,19.98-.05,38.46,0,57.58.06,23.41.02,46.82-.12,70.22-7.17,11.12-20.37,18.63-33.85,17.03-8.56-1.02-18.78-6.27-24.12-13.08-13.85-17.66,6.37-34.06,23.75-33.95Z"/></g><g fill="url(#mark)"><path d="M116.88,150.64l.05-62.23c9.42-10.59,18.69-21.31,28.15-31.85,1.98-2.21,3.96-4.45,6.12-6.48-.04.92.01,1.85.01,2.77.03,19.98-.05,38.46,0,57.58.06,23.41.02,46.82-.12,70.22-7.17,11.12-20.37,18.63-33.85,17.03-8.56-1.02-18.78-6.27-24.12-13.08-13.85-17.66,6.37-34.06,23.75-33.95Z"/></g></g><rect width="256" height="256" fill="url(#vignette)"/></g><rect x="9.5" y="9.5" width="237" height="237" rx="56.5" fill="none" stroke="#FBFE02" stroke-opacity="0.38" stroke-width="2.2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><g fill="#161704"><rect x="8" y="8" width="240" height="240" rx="58"/></g><g transform="translate(128 128) scale(1.08) translate(-120 -124)" fill="#FBFE02"><path d="M116.88,150.64l.05-62.23c9.42-10.59,18.69-21.31,28.15-31.85,1.98-2.21,3.96-4.45,6.12-6.48-.04.92.01,1.85.01,2.77.03,19.98-.05,38.46,0,57.58.06,23.41.02,46.82-.12,70.22-7.17,11.12-20.37,18.63-33.85,17.03-8.56-1.02-18.78-6.27-24.12-13.08-13.85-17.66,6.37-34.06,23.75-33.95Z"/></g></svg>
