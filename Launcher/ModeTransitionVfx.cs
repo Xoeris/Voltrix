@@ -274,7 +274,7 @@ public sealed class ModeTransitionOverlay : Control
         IsHitTestVisible = false;
         IsVisible = false;
         CacheIpcPaths();
-        SystemUiVolume.KeepOutputAwake(() => SelectedStyle() == 1);
+        ShellAudio.KeepOutputAwake(() => SelectedStyle() == 1);
     }
 
     private void CacheIpcPaths()
@@ -1644,7 +1644,7 @@ public sealed class ModeTransitionOverlay : Control
                     source.CopyTo(target);
                 _slicerSoundPath = path;
             }
-            SystemUiVolume.Play(_slicerSoundPath);
+            ShellAudio.Play(_slicerSoundPath);
         }
         catch (Exception ex) { Console.Error.WriteLine($"Slicer sound failed: {ex.Message}"); }
     });
