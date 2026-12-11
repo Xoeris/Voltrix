@@ -317,6 +317,8 @@ void main() {
 
 /// Bends a window picture into the gravity funnel of `ssd::Funnel`, one smooth pass with anti-aliased edges (no strips).
 /// Zenith on/off distortion wave: bends and softens the whole screen along a ring that leaves (or returns to) its source.
+const SLICER_FRAGMENT: &str = include_str!("slicer.frag");
+
 const WAVE_FRAGMENT: &str = r#"#version 100
 //_DEFINES_
 precision highp float;
@@ -419,6 +421,7 @@ pub(crate) struct GpuBlur {
     mask: GlesTexProgram,
     /// Mode-System growing blackhole transition shader.
     mode_bh: Option<GlesTexProgram>,
+    slicer: Option<GlesTexProgram>,
     wave: Option<GlesTexProgram>,
     wave_result: Option<GlesTexture>,
     wave_size: Size<i32, Buffer>,
@@ -556,6 +559,10 @@ impl GpuBlur {
             UniformName::new("tint_ring", UniformType::_4f),
             UniformName::new("time", UniformType::_1f),
         ]).ok();
+        let slicer = renderer.compile_custom_texture_shader(SLICER_FRAGMENT, &[
+            UniformName::new("size", UniformType::_2f),
+            UniformName::new("frame", UniformType::_1f),
+        ]).ok();
         let wave = renderer.compile_custom_texture_shader(WAVE_FRAGMENT, &[
             UniformName::new("size", UniformType::_2f),
             UniformName::new("wave_front", UniformType::_1f),
@@ -563,7 +570,7 @@ impl GpuBlur {
             UniformName::new("wave_signed", UniformType::_1f),
         ]).ok();
         Some(Self {
-            down, up, mask, mode_bh, wave,
+            down, up, mask, mode_bh, slicer, wave,
             wave_result: None,
             wave_size: (0, 0).into(),
             mode_old_scene: None,
@@ -759,6 +766,52 @@ impl GpuBlur {
         let _ = frame.finish().ok()?;
         self.mode_old_captured = true;
         Some(())
+    }
+
+    /// The Mode-System "Slicer": the live incoming desktop (`scene`) with the sliced, frozen outgoing one on top.
+    /// A negative `phase` still captures the outgoing desktop; `time` is seconds since the first slash.
+    pub(crate) fn mode_slicer(
+        &mut self,
+        renderer: &mut GlesRenderer,
+        scene: &GlesTexture,
+        out: Size<i32, Buffer>,
+        phase: f32,
+        time: f32,
+    ) -> Option<GlesTexture> {
+        let program = self.slicer.clone()?;
+        if phase < -0.5 || !self.mode_old_captured {
+            let _ = self.capture_mode_old_scene(renderer, scene);
+        }
+        if phase < 0.0 {
+            return None;
+        }
+        let old_scene = self.mode_old_scene.clone()?;
+
+        let out: Size<i32, Buffer> = (out.w.max(1), out.h.max(1)).into();
+        if self.mode_result.is_none() || self.mode_result_size != out {
+            self.mode_result = Some(Self::texture(renderer, out)?);
+            self.mode_result_size = out;
+        }
+        let mut target = self.mode_result.clone()?;
+        let physical: Size<i32, Physical> = (out.w, out.h).into();
+        let full = Rectangle::<i32, Physical>::from_size(physical);
+        {
+            let mut framebuffer = renderer.bind(&mut target).ok()?;
+            let mut frame = renderer.render(&mut framebuffer, physical, Transform::Normal).ok()?;
+            frame.clear(Color32F::new(0.0, 0.0, 0.0, 1.0), &[full]).ok()?;
+            let new_size = scene.size();
+            let new_src = Rectangle::<f64, Buffer>::from_size((f64::from(new_size.w), f64::from(new_size.h)).into());
+            frame.render_texture_from_to(scene, new_src, full, &[full], &[], Transform::Normal, 1.0, None, &[]).ok()?;
+            let old_size = old_scene.size();
+            let old_src = Rectangle::<f64, Buffer>::from_size((f64::from(old_size.w), f64::from(old_size.h)).into());
+            let uniforms = [
+                Uniform::new("size", (out.w as f32, out.h as f32)),
+                Uniform::new("frame", (time * 60.0).clamp(0.0, 64.0)),
+            ];
+            frame.render_texture_from_to(&old_scene, old_src, full, &[full], &[], Transform::Normal, 1.0, Some(&program), &uniforms).ok()?;
+            let _ = frame.finish().ok()?;
+        }
+        Some(target)
     }
 
     /// Render the fullscreen Mode-System growing blackhole shader:

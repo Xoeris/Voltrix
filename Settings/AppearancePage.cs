@@ -174,6 +174,18 @@ internal sealed class AppearancePage : SettingsPage
             Ui.Report(effectsStatus, result.Ok, result.Ok ? $"Theme set to {label}." : result.Message);
         }, primary: true);
 
+        var transitionBox = new ComboBox { MinWidth = 170 };
+        transitionBox.Items.Add("Black Hole (default)");
+        transitionBox.Items.Add("Slicer");
+        var transitionPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "voltrix", "mode-transition.json");
+        transitionBox.SelectedIndex = File.Exists(transitionPath) && File.ReadAllText(transitionPath).Contains("\"slicer\"") ? 1 : 0;
+        var applyTransition = Ui.Action("Apply", async () =>
+        {
+            var slicer = transitionBox.SelectedIndex == 1;
+            var result = await Shell.Vlt("set", "mode-transition", slicer ? "slicer" : "blackhole");
+            Ui.Report(effectsStatus, result.Ok, result.Ok ? $"Mode Transition set to {(slicer ? "Slicer" : "Black Hole")}." : result.Message);
+        }, primary: true);
+
         var desktopBox = new ComboBox { MinWidth = 170 };
         string[] desktopValues = { "voltrix", "windows11", "macos" };
         desktopBox.Items.Add("Voltrix (default)");
@@ -221,6 +233,7 @@ internal sealed class AppearancePage : SettingsPage
                 Ui.Row("Panel material", "Switch between Crystal and Glass panel styling.", Ui.Buttons(blurStyleBox, applyBlurStyle)),
                 Ui.Row("Desktop theme", "Voltrix, a Windows 11 style taskbar, or a macOS style menu bar and dock.", Ui.Buttons(desktopBox, applyDesktop)),
                 Ui.Row("Panel theme", "Switch between Sharped (Sci-Fi) and Rounded panel shapes.", Ui.Buttons(themeBox, applyTheme)),
+                Ui.Row("Mode Transition", "The effect played when switching Mode-System.", Ui.Buttons(transitionBox, applyTransition)),
                 Ui.Row("Cursor theme", "Apply a custom Xoeris .xcurs cursor theme or restore the default.", cursorRow),
                 Ui.Row("Cursor scale", "Scale cursor size (e.g. 1.00 = default, 1.50 = 36px).",
                     Ui.Buttons(cursorSize, Ui.Action("Apply", async () =>

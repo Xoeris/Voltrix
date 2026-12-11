@@ -14,6 +14,8 @@ pub struct ModeTransitionState {
     pub b: f32,
     pub ring_alpha: f32,
     pub time: f32,
+    /// Optional ninth field: absent or 0 is Black Hole, 1 is Slicer.
+    pub slicer: bool,
 }
 
 pub fn mode_transition_state(display_index: usize) -> Option<ModeTransitionState> {
@@ -42,7 +44,8 @@ pub fn mode_transition_state(display_index: usize) -> Option<ModeTransitionState
     let b = numbers.next()?.clamp(0.0, 1.0);
     let ring_alpha = numbers.next()?.clamp(0.0, 1.0);
     let time = numbers.next().unwrap_or(0.0);
-    Some(ModeTransitionState { phase, radius, twist, r, g, b, ring_alpha, time })
+    let slicer = numbers.next().is_some_and(|style| style > 0.5);
+    Some(ModeTransitionState { phase, radius, twist, r, g, b, ring_alpha, time, slicer })
 }
 
 pub fn any_mode_transition_active() -> bool {
