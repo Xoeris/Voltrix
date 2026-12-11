@@ -234,7 +234,7 @@ internal sealed class AppearancePage : SettingsPage
         return Ui.Page(
             Ui.Card("Effects & cursor",
                 Ui.Row("Panel blur quality", "Choose how shell and app panels blur behind windows.", Ui.Buttons(blurBox, applyBlur)),
-                Ui.Row("Panel material", "Switch between Crystal and Glass panel styling.", Ui.Buttons(blurStyleBox, applyBlurStyle)),
+                Ui.Row("Panel material", "Crystal or Glass, for panels, menus, popups and dialogs.", Ui.Buttons(blurStyleBox, applyBlurStyle)),
                 Ui.Row("Desktop theme", "Voltrix, a Windows 11 style taskbar, or a macOS style menu bar and dock.", Ui.Buttons(desktopBox, applyDesktop)),
                 Ui.Row("Panel theme", "Switch between Sharped (Sci-Fi) and Rounded panel shapes.", Ui.Buttons(themeBox, applyTheme)),
                 Ui.Row("Mode Transition", "The effect played when switching Mode-System.", Ui.Buttons(transitionBox, applyTransition)),
