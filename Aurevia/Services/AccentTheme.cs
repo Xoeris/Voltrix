@@ -8,12 +8,12 @@ public static class AccentTheme
 {
     public static readonly (string Name, string Hex)[] Presets =
     {
-        ("Horizone Gold", "#FFC94A"), ("GX Classic", "#FA1E4E"), ("Ultra Violet", "#9B59FF"),
+        ("Cyan", "#22D3EE"), ("Horizone Gold", "#FFC94A"), ("GX Classic", "#FA1E4E"), ("Ultra Violet", "#9B59FF"),
         ("Hackerman", "#32F18A"), ("Sub Zero", "#00D2D3"), ("Frutti", "#FF7A45"), ("Rose Quartz", "#FF6FAE"),
     };
 
     private static readonly Color Base = Color.Parse("#141418");
-    public static Color Accent { get; private set; } = Color.Parse("#FFC94A");
+    public static Color Accent { get; private set; } = Color.Parse("#22D3EE");
     public static event Action? Changed;
 
     public static void ApplyAccent(string hex)

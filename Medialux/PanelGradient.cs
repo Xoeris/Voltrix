@@ -52,8 +52,8 @@ public static class PanelGradient
             EndPoint = new RelativePoint(end, RelativeUnit.Absolute),
             GradientStops =
             {
-                new GradientStop(Color.Parse("#FFC94A"), 0.0),
-                new GradientStop(Color.Parse("#FFB020"), 0.08),
+                new GradientStop(Color.Parse("#0A84C6"), 0.0),
+                new GradientStop(Color.Parse("#0972AA"), 0.08),
                 new GradientStop(Color.Parse("#3A3A4A"), 0.45),
                 new GradientStop(Color.Parse("#1E1E2A"), 0.8),
                 new GradientStop(Color.Parse("#1E1E2A"), 1.0),

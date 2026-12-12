@@ -8,7 +8,7 @@
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark" Accent="#FFC94A"/>
+        <ColorPaletteResources x:Key="Dark" Accent="#0A84C6"/>
       </FluentTheme.Palettes>
     </FluentTheme>
   </Application.Styles>
@@ -144,8 +144,8 @@
       <Color x:Key="BgSidebar">#111116</Color>
       <Color x:Key="BgSidebarActive">#1E2030</Color>
       <Color x:Key="AccentGreen">#6DBE47</Color>
-      <Color x:Key="AccentYellow">#FFC94A</Color>
-      <Color x:Key="AccentYellowDark">#FFB020</Color>
+      <Color x:Key="AccentYellow">#0A84C6</Color>
+      <Color x:Key="AccentYellowDark">#0972AA</Color>
       <Color x:Key="TextPrimary">#F0F0F5</Color>
       <Color x:Key="TextSecondary">#888899</Color>
       <Color x:Key="TextMuted">#4A4A5A</Color>

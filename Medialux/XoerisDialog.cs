@@ -23,7 +23,7 @@ namespace Medialux;
 //   Window  - square corners, 1px gold gradient border (PanelGradient), 32px title bar with the IDE's caption
 //             close button (#E81123 hover), Esc closes, drag by the title bar.
 //   Body    - IDE DialogPanelBrush #1F1F1F, text #ECECEC 12.5px, 20px padding, buttons right-aligned.
-//   Buttons - IDE IDEStyles.axaml: primary gold #FFC94A (hover #FFD770, pressed #E6B23F, text #1E1E1E),
+//   Buttons - IDE IDEStyles.axaml: primary gold #0A84C6 (hover #409FD3, pressed #0A84C6, text #1E1E1E),
 //             secondary green #2EE56B, inactive #25272C / border #33353B / text #CCCCCC (hover #2D3139),
 //             danger red; 6px radius, 26px min height, 12px SemiBold.
 //   Toast   - IDE ResourceToast: bottom-right card #1F1F1F / #333333, 8px radius, 12px padding, 380px wide,
@@ -105,7 +105,7 @@ public static class XoerisDialog
     {
         box.Background = B("#181818"); box.Foreground = B("#ECECEC"); box.BorderBrush = B("#33353B");
         box.BorderThickness = new Thickness(1); box.CornerRadius = new CornerRadius(6);
-        box.Padding = new Thickness(8, 5); box.FontSize = 12.5; box.MinHeight = 28; box.CaretBrush = B("#FFC94A");
+        box.Padding = new Thickness(8, 5); box.FontSize = 12.5; box.MinHeight = 28; box.CaretBrush = B("#0A84C6");
     }
 
     public static Button MakeButton(string text, XoerisButtonStyle style)
@@ -162,7 +162,7 @@ public static class XoerisDialog
                 Setters = { new Setter(TemplatedControl.BackgroundProperty, B(pressed)), new Setter(TemplatedControl.BorderBrushProperty, B(cls == "inactive" ? border : pressed)) },
             });
         }
-        Look("primary", "#FFC94A", "#FFC94A", "#1E1E1E", "#FFD770", "#E6B23F");
+        Look("primary", "#0A84C6", "#0A84C6", "#1E1E1E", "#409FD3", "#0A84C6");
         Look("secondary", "#2EE56B", "#2EE56B", "#1E1E1E", "#5CF08D", "#25C058");
         Look("inactive", "#25272C", "#33353B", "#CCCCCC", "#2D3139", "#1F2126");
         Look("danger", "#E5484D", "#E5484D", "#FFFFFF", "#F06368", "#C93A3F");
@@ -220,10 +220,10 @@ public static class XoerisDialog
         var (glyph, color) = kind switch
         {
             XoerisKind.Success => ("M4,8.5 L7,11.5 L12.5,5", "#2EE56B"),
-            XoerisKind.Warning => ("M8,4.5 L8,9 M8,11.2 L8,11.6", "#FFC94A"),
+            XoerisKind.Warning => ("M8,4.5 L8,9 M8,11.2 L8,11.6", "#0A84C6"),
             XoerisKind.Error => ("M5.5,5.5 L10.5,10.5 M10.5,5.5 L5.5,10.5", "#FF6B6B"),
-            XoerisKind.Question => ("M6,6.2 C6,4.6 10,4.6 10,6.4 C10,7.8 8,7.8 8,9.4 M8,11.4 L8,11.8", "#FFC94A"),
-            _ => ("M8,7.2 L8,11.5 M8,4.6 L8,5", "#FFC94A"),
+            XoerisKind.Question => ("M6,6.2 C6,4.6 10,4.6 10,6.4 C10,7.8 8,7.8 8,9.4 M8,11.4 L8,11.8", "#0A84C6"),
+            _ => ("M8,7.2 L8,11.5 M8,4.6 L8,5", "#0A84C6"),
         };
         var g = new Grid { Width = size, Height = size };
         g.Children.Add(new Viewbox

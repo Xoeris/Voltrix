@@ -202,9 +202,9 @@ public sealed class MusifyWebDashboard : IDisposable
 <html lang="en"><head><meta charset="utf-8"><title>Musify Management Dashboard</title>
 <style>
 body{margin:0;font-family:system-ui,sans-serif;background:#111116;color:#f0f0f5;padding:24px}
-h1{color:#ffc94a;margin:0 0 8px} .card{background:#1b1b22;border:1px solid #2e2e38;border-radius:12px;padding:16px;margin:14px 0}
+h1{color:#2F7BFF;margin:0 0 8px} .card{background:#1b1b22;border:1px solid #2e2e38;border-radius:12px;padding:16px;margin:14px 0}
 input,button{background:#24242d;color:#f0f0f5;border:1px solid #3a3a48;border-radius:8px;padding:8px 12px}
-button{background:#ffc94a;color:#111;font-weight:600;cursor:pointer;border:none}
+button{background:#2F7BFF;color:#111;font-weight:600;cursor:pointer;border:none}
 pre{background:#141419;padding:12px;border-radius:8px;overflow:auto;max-height:260px}
 </style></head><body>
 <h1>Musify Management Dashboard</h1>

@@ -58,7 +58,7 @@ public sealed class DownloaderSettingsPanel : UserControl
             Spacing = 2,
             Children =
             {
-                new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#FFC94A")) },
+                new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#0A84C6")) },
                 new TextBlock { Text = subtitle, FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#888899")) },
             }
         });

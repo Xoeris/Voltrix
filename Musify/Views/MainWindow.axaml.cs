@@ -152,9 +152,9 @@ public partial class MainWindow : Window
                 Content = "Close to Tray-System",
                 MinWidth = 148,
                 Padding = new Thickness(14, 7),
-                Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#28FFC94A")),
-                Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFC94A")),
-                BorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#88FFC94A")),
+                Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#282F7BFF")),
+                Foreground = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2F7BFF")),
+                BorderBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#882F7BFF")),
                 BorderThickness = new Thickness(1),
                 HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
             };

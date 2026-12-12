@@ -15,8 +15,8 @@
       <Ellipse Width="400" Height="400" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-200,-200,0">
         <Ellipse.Fill>
           <RadialGradientBrush>
-            <GradientStop Color="#22FFC94A" Offset="0"/>
-            <GradientStop Color="#00FFC94A" Offset="1"/>
+            <GradientStop Color="#220A84C6" Offset="0"/>
+            <GradientStop Color="#000A84C6" Offset="1"/>
           </RadialGradientBrush>
         </Ellipse.Fill>
         <Ellipse.Effect>
@@ -28,7 +28,7 @@
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
         <Image Source="avares://Medialux/Assets/logo.ico" Width="80" Height="80" Margin="0,0,0,20">
           <Image.Effect>
-            <DropShadowEffect Color="#FFC94A" BlurRadius="20" OffsetX="0" OffsetY="0" Opacity="0.5"/>
+            <DropShadowEffect Color="#0A84C6" BlurRadius="20" OffsetX="0" OffsetY="0" Opacity="0.5"/>
           </Image.Effect>
         </Image>
         <!-- Medialux has no wordmark SVG yet; the name uses the top bar's lettering. -->
@@ -37,7 +37,7 @@
 
         <!-- XimeProgressBar, Segments style (style 2): percent on the right, filled step by step while loading -->
         <local:XimeProgressBar Name="ProgressBar" ProgressStyle="Segments" Width="340" Margin="0,30,0,0"
-                               Value="0" Maximum="100" ProgressColor="#FFC94A" TrackColor="#2E2E38"/>
+                               Value="0" Maximum="100" ProgressColor="#0A84C6" TrackColor="#2E2E38"/>
       </StackPanel>
 
       <!-- Footer -->

@@ -191,7 +191,7 @@ public static class Extensions
           const show = (v) => {
             if (!badge) {
               badge = document.createElement('div');
-              badge.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;background:#141418;color:#FFC94A;font:600 14px sans-serif;padding:6px 10px;border-radius:6px;border:1px solid #FFC94A;pointer-events:none;transition:opacity .4s';
+              badge.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;background:#141418;color:#22D3EE;font:600 14px sans-serif;padding:6px 10px;border-radius:6px;border:1px solid #22D3EE;pointer-events:none;transition:opacity .4s';
               document.documentElement.appendChild(badge);
             }
             badge.textContent = v.toFixed(2) + 'x';

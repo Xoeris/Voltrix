@@ -101,7 +101,7 @@ public partial class CollectionsPage : UserControl, IActivatablePage
         {
             Width = 30,
             Height = 30,
-            Foreground = new SolidColorBrush(Color.Parse(isSmart ? "#FFC94A" : "#5A5A6A")),
+            Foreground = new SolidColorBrush(Color.Parse(isSmart ? "#0A84C6" : "#5A5A6A")),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Data = Geometry.Parse(album.Key switch
@@ -161,15 +161,15 @@ public partial class CollectionsPage : UserControl, IActivatablePage
             CornerRadius = new CornerRadius(14),
             ClipToBounds = true,
             Background = new SolidColorBrush(Color.Parse(isSmart ? "#1F1D18" : "#1D1D24")),
-            BorderBrush = new SolidColorBrush(Color.Parse(isSmart ? "#44FFC94A" : "#2D2D38")),
+            BorderBrush = new SolidColorBrush(Color.Parse(isSmart ? "#440A84C6" : "#2D2D38")),
             BorderThickness = new Thickness(1),
             Margin = new Thickness(0, 0, 12, 12),
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = grid
         };
 
-        card.PointerEntered += (_, _) => card.BorderBrush = new SolidColorBrush(Color.Parse("#FFC94A"));
-        card.PointerExited += (_, _) => card.BorderBrush = new SolidColorBrush(Color.Parse(isSmart ? "#44FFC94A" : "#2D2D38"));
+        card.PointerEntered += (_, _) => card.BorderBrush = new SolidColorBrush(Color.Parse("#0A84C6"));
+        card.PointerExited += (_, _) => card.BorderBrush = new SolidColorBrush(Color.Parse(isSmart ? "#440A84C6" : "#2D2D38"));
         card.PointerPressed += (_, e) =>
         {
             if (e.GetCurrentPoint(card).Properties.IsLeftButtonPressed)

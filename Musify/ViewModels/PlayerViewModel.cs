@@ -50,7 +50,7 @@ public partial class PlayerViewModel : ViewModelBase
     public string LikeIcon => Svg + (IsCurrentLiked ? "xoeris_heart_filled.svg" : "xoeris_heart.svg");
     public bool HasTrack => CurrentTrack != null;
     public Avalonia.Media.IBrush LikeBrush => IsCurrentLiked ? LikedBrush : UnlikedBrush;
-    private static readonly Avalonia.Media.IBrush LikedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFC94A"));
+    private static readonly Avalonia.Media.IBrush LikedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2F7BFF"));
     private static readonly Avalonia.Media.IBrush UnlikedBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#888899"));
     /// <summary>Seek-bar maximum; 1 while nothing is loaded so an empty bar sits at the start instead of looking full.</summary>
     public double SeekMaximum => Duration > 0 ? Duration : 1;

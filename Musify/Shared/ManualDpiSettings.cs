@@ -117,7 +117,7 @@ public sealed class DpiSettingsSection : Border
         edit.Children.Add(_slider);
         Grid.SetColumn(_percentBox, 1);
         edit.Children.Add(_percentBox);
-        var apply = new Button { Content = "Apply", Padding = new Thickness(14, 6), Background = Brush.Parse("#FFC94A"), Foreground = Brush.Parse("#151515"), CornerRadius = new CornerRadius(5) };
+        var apply = new Button { Content = "Apply", Padding = new Thickness(14, 6), Background = Brush.Parse("#2F7BFF"), Foreground = Brush.Parse("#151515"), CornerRadius = new CornerRadius(5) };
         var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 12, 0, 0) };
         footer.Children.Add(_error);
         Grid.SetColumn(apply, 1);

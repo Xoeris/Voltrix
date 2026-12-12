@@ -87,8 +87,8 @@
 
     <!-- Accent flat yellow button for Upgrade Plan / Sign In -->
     <Style Selector="Button.accentFlat">
-      <Setter Property="Background" Value="#FFC94A"/>
-      <Setter Property="BorderBrush" Value="#FFC94A"/>
+      <Setter Property="Background" Value="#0A84C6"/>
+      <Setter Property="BorderBrush" Value="#0A84C6"/>
       <Setter Property="Foreground" Value="#1E1E1E"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -103,10 +103,10 @@
       </Setter>
     </Style>
     <Style Selector="Button.accentFlat:pointerover /template/ Border#Bd">
-      <Setter Property="Background" Value="#FFD770"/>
+      <Setter Property="Background" Value="#409FD3"/>
     </Style>
     <Style Selector="Button.accentFlat:pressed /template/ Border#Bd">
-      <Setter Property="Background" Value="#E6B23F"/>
+      <Setter Property="Background" Value="#0A84C6"/>
     </Style>
   </Window.Styles>
 
@@ -176,19 +176,19 @@
     <!-- ANIMATED BLOB LAYER -->
     <Canvas Name="BlobCanvas" Grid.Row="1" Grid.RowSpan="2" Grid.ColumnSpan="2" Background="{DynamicResource BgMainBrush}" IsHitTestVisible="False" ClipToBounds="True">
       <Ellipse Name="Blob1" Width="500" Height="500" Canvas.Left="-120" Canvas.Top="-160">
-        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#CCFFC94A" Offset="0"/><GradientStop Color="#00FFC94A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#CC0A84C6" Offset="0"/><GradientStop Color="#000A84C6" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       </Ellipse>
       <Ellipse Name="Blob2" Width="560" Height="560" Canvas.Left="640" Canvas.Top="120">
         <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#AA3B82F6" Offset="0"/><GradientStop Color="#003B82F6" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       </Ellipse>
       <Ellipse Name="Blob3" Width="420" Height="420" Canvas.Left="-60" Canvas.Top="360">
-        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#88FFB020" Offset="0"/><GradientStop Color="#00FFB020" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#880972AA" Offset="0"/><GradientStop Color="#000972AA" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       </Ellipse>
       <Ellipse Name="Blob4" Width="440" Height="440" Canvas.Left="820" Canvas.Top="-130">
         <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#776366D4" Offset="0"/><GradientStop Color="#006366D4" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       </Ellipse>
       <Ellipse Name="Blob5" Width="320" Height="320" Canvas.Left="160" Canvas.Top="180">
-        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#55FFC94A" Offset="0"/><GradientStop Color="#00FFC94A" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#550A84C6" Offset="0"/><GradientStop Color="#000A84C6" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
       </Ellipse>
     </Canvas>
 
@@ -256,8 +256,8 @@
     <Border Name="MainPageBorder" Grid.Row="1" Grid.Column="1" BorderThickness="1,1,0,0" Background="{DynamicResource BgMainBrush}">
       <Border.BorderBrush>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-          <GradientStop Color="#FFC94A" Offset="0.0"/>
-          <GradientStop Color="#FFB020" Offset="0.05"/>
+          <GradientStop Color="#0A84C6" Offset="0.0"/>
+          <GradientStop Color="#0972AA" Offset="0.05"/>
           <GradientStop Color="#3A3A4A" Offset="0.35"/>
           <GradientStop Color="#1E1E2A" Offset="0.6"/>
           <GradientStop Color="#1E1E2A" Offset="1.0"/>

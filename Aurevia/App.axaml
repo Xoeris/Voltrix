@@ -34,7 +34,7 @@
             <SolidColorBrush x:Key="T_ECECEC" Color="#ECECEC"/>
             <SolidColorBrush x:Key="T_FF6B6B" Color="#FF6B6B"/>
             <SolidColorBrush x:Key="T_FFFFFF" Color="#FFFFFF"/>
-            <SolidColorBrush x:Key="Accent" Color="#FFC94A"/>
+            <SolidColorBrush x:Key="Accent" Color="#22D3EE"/>
             <SolidColorBrush x:Key="OnAccent" Color="#1E1E1E"/>
             <SolidColorBrush x:Key="IconHoverBackgroundBrush" Color="#2D3139"/>
             <SolidColorBrush x:Key="IconPressedBackgroundBrush" Color="#252830"/>

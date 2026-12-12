@@ -10,7 +10,7 @@
     </Style>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark" Accent="#FFC94A" />
+        <ColorPaletteResources x:Key="Dark" Accent="#D97757" />
       </FluentTheme.Palettes>
     </FluentTheme>
 
@@ -96,11 +96,11 @@
       <Setter Property="MinWidth" Value="64" />
       <Setter Property="MaxWidth" Value="112" />
       <Setter Property="Padding" Value="10,0,10,0" />
-      <Setter Property="Background" Value="#28FFC94A" />
+      <Setter Property="Background" Value="#28D97757" />
       <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
     <Style Selector="Border.tab.pinned.active">
-      <Setter Property="Background" Value="#42FFC94A" />
+      <Setter Property="Background" Value="#42D97757" />
     </Style>
 
     <!-- Search box: the accent outline shows while it has focus (set from code on GotFocus/LostFocus) -->
@@ -120,7 +120,7 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.squareButton.accent">
-      <Setter Property="Background" Value="#FFC94A" />
+      <Setter Property="Background" Value="#D97757" />
       <Setter Property="Foreground" Value="#0A0A0F" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="18,0" />

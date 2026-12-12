@@ -72,7 +72,7 @@ public static class MediaTileBuilder
                 Padding = new Thickness(7, 3),
                 CornerRadius = new CornerRadius(10),
                 Background = new SolidColorBrush(Color.Parse("#CC111116")),
-                BorderBrush = new SolidColorBrush(Color.Parse("#44FFC94A")),
+                BorderBrush = new SolidColorBrush(Color.Parse("#440A84C6")),
                 BorderThickness = new Thickness(1),
                 IsHitTestVisible = false,
                 Child = new StackPanel
@@ -85,7 +85,7 @@ public static class MediaTileBuilder
                         {
                             Width = 9,
                             Height = 9,
-                            Foreground = new SolidColorBrush(Color.Parse("#FFC94A")),
+                            Foreground = new SolidColorBrush(Color.Parse("#0A84C6")),
                             Data = Geometry.Parse("M8,5.14V19.14L19,12.14L8,5.14Z")
                         },
                         new TextBlock
@@ -107,7 +107,7 @@ public static class MediaTileBuilder
             Width = 13,
             Height = 13,
             Foreground = item.IsFavorite
-                ? new SolidColorBrush(Color.Parse("#FFC94A"))
+                ? new SolidColorBrush(Color.Parse("#0A84C6"))
                 : new SolidColorBrush(Color.Parse("#CCFFFFFF")),
             Data = Geometry.Parse("M12,21.35L10.55,20.03C5.4,15.36 2,12.27 2,8.5C2,5.41 4.42,3 7.5,3C9.24,3 10.91,3.81 12,5.08C13.09,3.81 14.76,3 16.5,3C19.58,3 22,5.41 22,8.5C22,12.27 18.6,15.36 13.45,20.03L12,21.35Z")
         };
@@ -138,7 +138,7 @@ public static class MediaTileBuilder
                 gallery.ToggleFavorite(item);
             }
             favIcon.Foreground = item.IsFavorite
-                ? new SolidColorBrush(Color.Parse("#FFC94A"))
+                ? new SolidColorBrush(Color.Parse("#0A84C6"))
                 : new SolidColorBrush(Color.Parse("#CCFFFFFF"));
             favBtn.Opacity = item.IsFavorite ? 1.0 : 0.85;
         };
@@ -173,7 +173,7 @@ public static class MediaTileBuilder
 
         card.PointerEntered += (_, _) =>
         {
-            card.BorderBrush = new SolidColorBrush(Color.Parse("#FFC94A"));
+            card.BorderBrush = new SolidColorBrush(Color.Parse("#0A84C6"));
             favBtn.Opacity = 1.0;
         };
         card.PointerExited += (_, _) =>

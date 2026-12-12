@@ -115,7 +115,7 @@ public partial class DownloadPage : UserControl, IActivatablePage
 
         var badge = new TextBlock { FontSize = 10.5, FontWeight = FontWeight.Bold, Margin = new Thickness(0, 0, 8, 0) };
         badge.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(DownloadJobViewModel.StatusBadge)));
-        badge.Foreground = new SolidColorBrush(Color.Parse(j.IsFailed ? "#FF3B30" : j.IsCanceled ? "#FF9800" : "#FFD600"));
+        badge.Foreground = new SolidColorBrush(Color.Parse(j.IsFailed ? "#FF3B30" : j.IsCanceled ? "#FF9800" : "#2F7BFF"));
 
         var stage = new TextBlock { FontSize = 11, Opacity = 0.72, TextTrimming = TextTrimming.CharacterEllipsis };
         stage.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(DownloadJobViewModel.Stage)));

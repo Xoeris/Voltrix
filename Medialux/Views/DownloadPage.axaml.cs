@@ -160,7 +160,7 @@ public partial class DownloadPage : UserControl, IActivatablePage
             badge.Foreground = job.IsFailed ? new SolidColorBrush(Color.Parse("#FF6B6B"))
                 : job.IsCompleted ? new SolidColorBrush(Color.Parse("#6DBE47"))
                 : job.IsCanceled ? new SolidColorBrush(Color.Parse("#F5A623"))
-                : new SolidColorBrush(Color.Parse("#FFC94A"));
+                : new SolidColorBrush(Color.Parse("#0A84C6"));
         }
         UpdateBadgeColor();
         job.PropertyChanged += (_, _) => Dispatcher.UIThread.Post(UpdateBadgeColor);
@@ -176,7 +176,7 @@ public partial class DownloadPage : UserControl, IActivatablePage
         bar.Bind(IsVisibleProperty, new Binding(nameof(MediaDownloadJobViewModel.IsActive)) { Source = job });
         root.Children.Add(bar);
 
-        var summary = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#FFC94A")) };
+        var summary = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#0A84C6")) };
         summary.Bind(TextBlock.TextProperty, new Binding(nameof(MediaDownloadJobViewModel.Summary)) { Source = job });
         summary.Bind(IsVisibleProperty, new Binding(nameof(MediaDownloadJobViewModel.IsCompleted)) { Source = job });
         root.Children.Add(summary);

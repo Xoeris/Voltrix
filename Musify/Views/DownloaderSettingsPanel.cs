@@ -161,7 +161,7 @@ public static class DownloaderSettingsPanel
     private static TextBlock MakeSubHeader(string text) => new()
     {
         Text = text,
-        Foreground = Brush("#FFD600"),
+        Foreground = Brush("#2F7BFF"),
         FontSize = 12,
         FontWeight = FontWeight.Bold,
         Margin = new Thickness(0, 10, 0, 2),

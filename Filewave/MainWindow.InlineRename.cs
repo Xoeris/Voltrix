@@ -115,7 +115,7 @@ public partial class MainWindow
             Padding = new Thickness(4, 1),
             Background = new SolidColorBrush(Color.Parse("#2A2A33")),
             Foreground = new SolidColorBrush(Color.Parse("#F4F0FA")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#FFDE00")),
+            BorderBrush = new SolidColorBrush(Color.Parse("#D97757")),
             BorderThickness = new Thickness(1),
             HorizontalAlignment = inDetailsGrid ? HorizontalAlignment.Stretch : HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,

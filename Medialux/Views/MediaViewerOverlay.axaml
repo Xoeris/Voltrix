@@ -54,7 +54,7 @@
     <Border x:Name="InfoDrawer" Grid.Row="1" Grid.Column="1" Width="290" IsVisible="False"
             Background="#DD14141B" BorderBrush="#26FFFFFF" BorderThickness="1,0,0,0" Padding="18">
       <StackPanel Spacing="12">
-        <TextBlock Text="MEDIA DETAILS" FontSize="11" FontWeight="Bold" Foreground="#FFC94A"/>
+        <TextBlock Text="MEDIA DETAILS" FontSize="11" FontWeight="Bold" Foreground="#0A84C6"/>
         <StackPanel Spacing="3">
           <TextBlock Text="File name" FontSize="11" Foreground="#888899"/>
           <TextBlock x:Name="InfoName" FontSize="13" Foreground="White" TextWrapping="Wrap"/>

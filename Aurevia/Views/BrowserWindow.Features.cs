@@ -125,7 +125,7 @@ public partial class BrowserWindow
             {
                 "finished" => ("Download finished", "#4ADE80", Downloads.Size(item.Received) + "  ·  Saved to Downloads"),
                 "failed" => ("Download failed", "#F87171", string.IsNullOrWhiteSpace(item.Error) ? "Transfer interrupted" : item.Error!),
-                _ => ("Download started", "#FFC94A", item.Total > 0 ? Downloads.Size(item.Total) : "Downloading…"),
+                _ => ("Download started", "#22D3EE", item.Total > 0 ? Downloads.Size(item.Total) : "Downloading…"),
             };
 
             var accent = new SolidColorBrush(Color.Parse(accentHex));
@@ -336,7 +336,7 @@ public partial class BrowserWindow
         var list = new StackPanel();
         var items = Downloads.SnapshotItems();
         int activeCount = items.Count(i => i.Active);
-        var accentColor = ThemeColor("Accent", "#FFC94A");
+        var accentColor = ThemeColor("Accent", "#22D3EE");
         var onAccentColor = ThemeColor("OnAccent", "#0A0A0F");
 
         if (activeCount > 0)
@@ -806,7 +806,7 @@ public partial class BrowserWindow
     private static void AnimateTornOffWindowOpen(BrowserWindow window) { }
 
     private Color TabAccentColor()
-        => this.TryFindResource("Accent", out var res) && res is ISolidColorBrush sb ? sb.Color : Color.Parse("#FFDE00");
+        => this.TryFindResource("Accent", out var res) && res is ISolidColorBrush sb ? sb.Color : Color.Parse("#22D3EE");
 
     private static string DragTabOverlayFile()
     {

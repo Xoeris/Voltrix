@@ -86,7 +86,7 @@ public partial class PhotosPage : UserControl, IActivatablePage
             });
             headerRow.Children.Add(new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#22FFC94A")),
+                Background = new SolidColorBrush(Color.Parse("#220A84C6")),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(8, 2),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -95,7 +95,7 @@ public partial class PhotosPage : UserControl, IActivatablePage
                     Text = group.Count().ToString(),
                     FontSize = 11,
                     FontWeight = FontWeight.SemiBold,
-                    Foreground = new SolidColorBrush(Color.Parse("#FFC94A"))
+                    Foreground = new SolidColorBrush(Color.Parse("#0A84C6"))
                 }
             });
 

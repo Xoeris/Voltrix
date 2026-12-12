@@ -459,7 +459,7 @@
           <Border Name="EditorHost" Grid.Row="1" />
           <Border Grid.Row="2" Background="#202024" Padding="14,5">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Name="EditorDiscardHint" IsVisible="False" Text="Unsaved changes. Close again to discard them, or press Ctrl+S to save." FontSize="12" Foreground="#FFC94A" />
+              <TextBlock Name="EditorDiscardHint" IsVisible="False" Text="Unsaved changes. Close again to discard them, or press Ctrl+S to save." FontSize="12" Foreground="#D97757" />
               <TextBlock Name="EditorCaretText" Grid.Column="1" FontSize="12" Foreground="#9A9AA8" />
             </Grid>
           </Border>

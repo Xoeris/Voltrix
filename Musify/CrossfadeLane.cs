@@ -26,9 +26,9 @@ public sealed class CrossfadeLane : Control
     /// <summary>0..1 while a crossfade runs, -1 otherwise.</summary>
     public double Progress { get => GetValue(ProgressProperty); set => SetValue(ProgressProperty, value); }
 
-    private static readonly IBrush Zone = new SolidColorBrush(Color.Parse("#FFC94A"), 0.28);
-    private static readonly IBrush FadeTrack = new SolidColorBrush(Color.Parse("#FFC94A"), 0.22);
-    private static readonly IBrush FadeFill = new SolidColorBrush(Color.Parse("#FFC94A"));
+    private static readonly IBrush Zone = new SolidColorBrush(Color.Parse("#2F7BFF"), 0.28);
+    private static readonly IBrush FadeTrack = new SolidColorBrush(Color.Parse("#2F7BFF"), 0.22);
+    private static readonly IBrush FadeFill = new SolidColorBrush(Color.Parse("#2F7BFF"));
 
     static CrossfadeLane()
     {
