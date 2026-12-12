@@ -92,8 +92,12 @@ public static class AccentTheme
 
     public static string ToHex(Color color) => $"#{color.R:X2}{color.G:X2}{color.B:X2}";
 
+    /// <summary>Set by apps with a colour of their own, which the system accent must not replace.</summary>
+    private static bool _ownColor;
+
     private static Color? ReadOverride()
     {
+        if (_ownColor) return null;
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllText(ConfigPath));
@@ -173,10 +177,11 @@ public static class AccentTheme
     }
 
     /// <summary>Call from <c>App.Initialize()</c> after the XAML is loaded.</summary>
-    public static void Initialize(Application app, Color defaultAccent)
+    public static void Initialize(Application app, Color defaultAccent, bool ownColor = false)
     {
         _app = app;
         _default = defaultAccent;
+        _ownColor = ownColor;
         _accent = ReadOverride() ?? defaultAccent;
         _isLight = false;
         Apply(raise: false);

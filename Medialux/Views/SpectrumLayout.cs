@@ -14,7 +14,7 @@ namespace Medialux;
 public class SpectrumLayout : ContentControl, IOnSpectrumChangeListener
 {
     public static readonly StyledProperty<Color> BarColorProperty =
-        AvaloniaProperty.Register<SpectrumLayout, Color>(nameof(BarColor), Color.FromArgb(0x40, 0xFF, 0xC9, 0x4A));
+        AvaloniaProperty.Register<SpectrumLayout, Color>(nameof(BarColor), Color.FromArgb(0x40, 0x0A, 0x84, 0xC6));
 
     public static readonly StyledProperty<bool> SpectrumEnabledProperty =
         AvaloniaProperty.Register<SpectrumLayout, bool>(nameof(SpectrumEnabled), true);

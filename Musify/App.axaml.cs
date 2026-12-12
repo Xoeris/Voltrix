@@ -21,7 +21,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        Voltrix.Shared.AccentTheme.Initialize(this, Avalonia.Media.Color.Parse("#2F7BFF"));
+        Voltrix.Shared.AccentTheme.Initialize(this, Avalonia.Media.Color.Parse("#2F7BFF"), ownColor: true);
         SyncThemeMode();
         Voltrix.Shared.AccentTheme.ThemeModeChanged += SyncThemeMode;
     }
